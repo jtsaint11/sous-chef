@@ -96,6 +96,7 @@ export async function performAction(user: SessionUser, body: Body) {
   if (type === "block") return block(user, required(body.username, 20, "Choose a cook."), true);
   if (type === "unblock") return block(user, required(body.username, 20, "Choose a cook."), false);
   if (type === "createRecipe") return createRecipe(user, body);
+  if (type === "updateRecipe") return updateRecipe(user, body);
   if (type === "createPost") return createPost(user, body);
   if (type === "enterChallenge") return enterChallenge(user, body);
   if (type === "vote") return vote(user, required(body.entryId, 80, "Pick an entry."), true);
@@ -383,6 +384,77 @@ async function createRecipe(user: SessionUser, body: Body) {
     }
   }
   return { ok: true, slug, id, ...reward };
+}
+
+async function updateRecipe(user: SessionUser, body: Body) {
+  const slug = required(body.slug, 80, "That recipe is missing.");
+  const existing = await one<{ id: string; author_id: string }>(`select id, author_id from recipes where slug = $1`, [slug]);
+  if (!existing) throw new HttpError(404, "That recipe is gone.");
+  if (existing.author_id !== user.id) throw new HttpError(403, "Only the author can edit this recipe.");
+  const title = required(body.title, 100, "Give the recipe a title.");
+  if (title.length < 3) throw new HttpError(400, "Give the recipe a title.");
+  const description = text(body.description, 2000);
+  const slides = await slidesFrom(user.id, body);
+  const cover = slides.find((slide) => slide.kind === "image")?.url ?? slides[0]?.url;
+  if (!cover) throw new HttpError(400, "Add a photo or a video.");
+  const prep = numberIn(body.prepMinutes, 0, 1440, "Prep time looks off.");
+  const cook = numberIn(body.cookMinutes, 0, 1440, "Cook time looks off.");
+  const servings = numberIn(body.servings, 1, 50, "Servings should be between 1 and 50.");
+  const difficulty = body.difficulty === "medium" || body.difficulty === "chef" ? body.difficulty : "easy";
+  const ingredients = listOf(body.ingredients, 40, "Add at least one ingredient.");
+  const steps = listOf(body.steps, 30, "Add at least one step.");
+  const tags = cleanTags(body.tags);
+  const preparedIngredients = ingredients.map((item) => ({
+    name: required(item.name, 80, "Every ingredient needs a name."),
+    amount: text(item.amount, 20),
+    unit: text(item.unit, 20),
+    note: text(item.note, 80),
+  }));
+  const preparedSteps = steps.map((step) => ({
+    body: required(step.body, 800, "Every step needs instructions."),
+    timer:
+      step.timerSeconds == null || step.timerSeconds === ""
+        ? null
+        : numberIn(step.timerSeconds, 0, 86_400, "That timer is too long."),
+  }));
+  const id = existing.id;
+  await transaction(async (q) => {
+    await q(
+      `update recipes
+       set title = $2, description = $3, cover_url = $4, image_alt = $5, prep_minutes = $6, cook_minutes = $7, servings = $8, difficulty = $9
+       where id = $1 and author_id = $10`,
+      [id, title, description, cover, title, prep, cook, servings, difficulty, user.id],
+    );
+    await q(`delete from ingredients where recipe_id = $1`, [id]);
+    await q(`delete from steps where recipe_id = $1`, [id]);
+    await q(`delete from recipe_tags where recipe_id = $1`, [id]);
+    await q(`delete from gallery where target_type = 'recipe' and target_id = $1`, [id]);
+    for (let i = 0; i < preparedIngredients.length; i++) {
+      const item = preparedIngredients[i];
+      await q(
+        `insert into ingredients (id, recipe_id, position, amount, unit, name, note) values ($1,$2,$3,$4,$5,$6,$7)`,
+        [crypto.randomUUID(), id, i + 1, item.amount, item.unit, item.name, item.note],
+      );
+    }
+    for (let i = 0; i < preparedSteps.length; i++) {
+      const step = preparedSteps[i];
+      await q(
+        `insert into steps (id, recipe_id, position, body, timer_seconds) values ($1,$2,$3,$4,$5)`,
+        [crypto.randomUUID(), id, i + 1, step.body, step.timer],
+      );
+    }
+    for (const tag of tags) {
+      await q(`insert into recipe_tags (recipe_id, tag) values ($1,$2)`, [id, tag]);
+    }
+    for (let i = 0; i < slides.length; i += 1) {
+      const slide = slides[i];
+      await q(
+        `insert into gallery (id, target_type, target_id, position, url, kind, alt) values ($1,'recipe',$2,$3,$4,$5,$6)`,
+        [crypto.randomUUID(), id, i + 1, slide.url, slide.kind, title],
+      );
+    }
+  });
+  return { ok: true, slug, id };
 }
 
 function tweakLabels(raw: unknown, parent: Record<string, unknown> | null, prep: number, cook: number) {

@@ -6,6 +6,7 @@ import { BlockButton, FollowButton, LikeButton, ReportButton, SubmitButton } fro
 import { IngredientList } from "@/components/ingredients";
 import { SendButton } from "@/components/share";
 import { Thread } from "@/components/thread";
+import { PencilIcon } from "@/components/icons";
 import { AuthorLine, Photo } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { getChallenge, getRecipe } from "@/lib/data";
@@ -53,7 +54,14 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
   return (
     <article className="mx-auto max-w-[640px]">
       <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{recipe.tags.slice(0, 3).join(" · ")}</p>
-      <h1 className="mt-2 font-display text-4xl leading-[1.05] tracking-[-0.03em] sm:text-5xl">{recipe.title}</h1>
+      <div className="mt-2 flex items-start justify-between gap-3">
+        <h1 className="font-display text-4xl leading-[1.05] tracking-[-0.03em] sm:text-5xl">{recipe.title}</h1>
+        {recipe.isAuthor ? (
+          <Link href={`/recipes/${recipe.slug}/edit`} className="btn btn-ghost shrink-0">
+            <PencilIcon size={16} /> Edit
+          </Link>
+        ) : null}
+      </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <AuthorLine
           username={recipe.author.username}

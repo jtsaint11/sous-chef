@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ProfileHeader } from "@/components/edit-profile";
-import { AwardIcon } from "@/components/icons";
+import { AwardIcon, PencilIcon } from "@/components/icons";
 import { Avatar, Photo } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { getProfile } from "@/lib/data";
@@ -56,7 +56,7 @@ async function Profile({
   const remixes = profile.recipes.filter((recipe) => recipe.remixed);
 
   return (
-    <div className="mx-auto max-w-[640px] pt-6 sm:pt-8">
+    <div className="mx-auto max-w-[640px]">
       <ProfileHeader
         key={profile.isSelf && query.edit === "1" ? "editing" : "profile"}
         startOpen={profile.isSelf && query.edit === "1"}
@@ -90,8 +90,8 @@ async function Profile({
           </nav>
           <div className="mt-px">
             {tab === "dishes" ? <Grid items={dishes.map((post) => ({ href: `/p/${post.id}`, image: post.image, alt: post.imageAlt, title: post.notes || ago(post.createdAt) }))} empty="No plates yet." /> : null}
-            {tab === "recipes" ? <Grid items={recipes.map((recipe) => ({ href: `/recipes/${recipe.slug}`, image: recipe.image, alt: recipe.imageAlt, title: recipe.title }))} empty="No recipes yet." /> : null}
-            {tab === "remixes" ? <Grid items={remixes.map((recipe) => ({ href: `/recipes/${recipe.slug}`, image: recipe.image, alt: recipe.imageAlt, title: recipe.title }))} empty="No remixes yet." /> : null}
+            {tab === "recipes" ? <Grid items={recipes.map((recipe) => ({ href: `/recipes/${recipe.slug}`, image: recipe.image, alt: recipe.imageAlt, title: recipe.title, editHref: profile.isSelf ? `/recipes/${recipe.slug}/edit` : undefined }))} empty="No recipes yet." /> : null}
+            {tab === "remixes" ? <Grid items={remixes.map((recipe) => ({ href: `/recipes/${recipe.slug}`, image: recipe.image, alt: recipe.imageAlt, title: recipe.title, editHref: profile.isSelf ? `/recipes/${recipe.slug}/edit` : undefined }))} empty="No remixes yet." /> : null}
             {tab === "followers" ? <People people={profile.followerList} empty="No followers yet." /> : null}
             {tab === "following" ? <People people={profile.followingList} empty="Not following anyone yet." /> : null}
           </div>
@@ -137,12 +137,17 @@ function Tab({ href, active, label }: { href: string; active: boolean; label: st
   );
 }
 
-function Grid({ items, empty }: { items: { href: string; image: string; alt: string; title: string }[]; empty: string }) {
+function Grid({ items, empty }: { items: { href: string; image: string; alt: string; title: string; editHref?: string }[]; empty: string }) {
   if (items.length === 0) return <p className="py-8 text-sm text-muted">{empty}</p>;
   return (
     <ul className="grid grid-cols-3 gap-px bg-line">
       {items.map((item) => (
-        <li key={item.href} className="bg-white">
+        <li key={item.href} className="relative bg-white">
+          {item.editHref ? (
+            <Link href={item.editHref} aria-label={`Edit ${item.title || "recipe"}`} className="absolute right-1.5 top-1.5 z-10 grid h-8 w-8 place-items-center border border-line bg-white/95">
+              <PencilIcon size={14} />
+            </Link>
+          ) : null}
           <Link href={item.href} className="block">
             <Photo src={item.image} alt={item.alt} className="aspect-square" />
           </Link>

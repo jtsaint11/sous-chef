@@ -104,7 +104,7 @@ export function SiteChrome({
             </div>
           ) : null}
         </header>
-        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:overflow-visible lg:px-0 lg:py-8 lg:pb-16">{children}</div>
+        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-6 sm:pt-8 lg:overflow-visible lg:px-0 lg:py-8 lg:pb-16">{children}</div>
       </div>
 
       <aside className="sticky top-0 hidden h-screen overflow-auto px-5 py-8 xl:block">

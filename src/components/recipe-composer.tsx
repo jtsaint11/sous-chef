@@ -27,6 +27,8 @@ export type RecipeDraft = {
   steps: { body: string; minutes: string; seconds: string }[];
   forkedFromId: string | null;
   attribution: { username: string; title: string; slug: string } | null;
+  media?: { url: string; kind: "image" | "video" }[];
+  slug?: string;
 };
 
 const AMOUNTS = ["¼", "½", "¾", "1", "1½", "2", "3", "4"];
@@ -156,7 +158,7 @@ const TEMPLATES: {
   { label: "Blank", title: "", prep: 15, cook: 20, servings: 4, difficulty: "easy", tags: [], steps: [] },
 ];
 
-export function RecipeForm({ draft, challengeOpen }: { draft: RecipeDraft; challengeOpen: boolean }) {
+export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: RecipeDraft; challengeOpen: boolean; editing?: boolean }) {
   const router = useRouter();
   const seq = useRef(1);
   const quickRef = useRef<HTMLInputElement>(null);
@@ -165,7 +167,9 @@ export function RecipeForm({ draft, challengeOpen }: { draft: RecipeDraft; chall
   const nameRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const [title, setTitle] = useState(draft.title);
   const [description, setDescription] = useState(draft.description);
-  const [slides, setSlides] = useState<DraftSlide[]>(() => (draft.coverUrl ? [{ url: draft.coverUrl, kind: "image" }] : []));
+  const [slides, setSlides] = useState<DraftSlide[]>(() =>
+    draft.media?.length ? draft.media : draft.coverUrl ? [{ url: draft.coverUrl, kind: "image" }] : [],
+  );
   const [prep, setPrep] = useState(draft.prepMinutes);
   const [cook, setCook] = useState(draft.cookMinutes);
   const [servings, setServings] = useState(draft.servings || 4);
@@ -343,7 +347,8 @@ export function RecipeForm({ draft, challengeOpen }: { draft: RecipeDraft; chall
     setError("");
     try {
       const result = (await act({
-        type: "createRecipe",
+        type: editing ? "updateRecipe" : "createRecipe",
+        slug: draft.slug,
         title,
         description,
         coverUrl: slides.find((slide) => slide.kind === "image")?.url ?? slides[0]?.url ?? "",
@@ -381,13 +386,15 @@ export function RecipeForm({ draft, challengeOpen }: { draft: RecipeDraft; chall
         </p>
       ) : null}
 
-      <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1">
-        {TEMPLATES.map((template) => (
-          <button key={template.label} type="button" className="tap shrink-0 rounded-full bg-white px-3 py-2 text-sm font-semibold" onClick={() => applyTemplate(template)}>
-            {template.label}
-          </button>
-        ))}
-      </div>
+      {editing ? null : (
+        <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1">
+          {TEMPLATES.map((template) => (
+            <button key={template.label} type="button" className="tap shrink-0 rounded-full bg-white px-3 py-2 text-sm font-semibold" onClick={() => applyTemplate(template)}>
+              {template.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       <DictatePanel onOrganize={applyOrganized} />
       {organized ? <p className="rounded-2xl bg-white px-4 py-3 text-sm shadow-sm">{organized}</p> : null}
@@ -746,9 +753,14 @@ export function RecipeForm({ draft, challengeOpen }: { draft: RecipeDraft; chall
           {slides.length ? `${slides.length} media` : "No media"} · {namedIngredients.length} ingredients · {readySteps.length} steps
           {error ? <span className="mt-0.5 block text-terra">{error}</span> : null}
         </p>
-        <button className="btn btn-primary shrink-0" type="submit" disabled={pending || !ready}>
-          {pending ? "Publishing…" : draft.forkedFromId ? "Publish remix" : "Publish recipe"}
-        </button>
+        <div className="flex shrink-0 gap-2">
+          {editing && draft.slug ? (
+            <Link href={`/recipes/${draft.slug}`} className="btn btn-ghost">Cancel</Link>
+          ) : null}
+          <button className="btn btn-primary" type="submit" disabled={pending || !ready}>
+            {pending ? "Saving…" : editing ? "Save changes" : draft.forkedFromId ? "Publish remix" : "Publish recipe"}
+          </button>
+        </div>
       </div>
     </form>
   );
