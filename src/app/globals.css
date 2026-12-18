@@ -33,7 +33,16 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
-  overflow-x: hidden;
+  overflow-x: clip;
+}
+
+@keyframes drawer-in {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+
+.drawer-in {
+  animation: drawer-in 180ms ease-out;
 }
 
 h1,
@@ -177,5 +186,5 @@ summary::-webkit-details-marker {
 .no-scrollbar { scrollbar-width: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .tap, .tap:active, .press, .press:active, .skeleton { transition: none; transform: none; animation: none; }
+  .tap, .tap:active, .press, .press:active, .skeleton, .drawer-in { transition: none; transform: none; animation: none; }
 }

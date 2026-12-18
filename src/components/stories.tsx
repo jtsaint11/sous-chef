@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { ChefHatIcon, CloseIcon, FlameIcon, SparkIcon, UtensilsIcon } from "@/components/icons";
 import { act } from "@/lib/client";
 import type { StoryCook } from "@/lib/types";
+import { Avatar } from "./ui";
 
 const FLOATS = [
   { key: "fire", label: "Flame", icon: FlameIcon, persist: "fire" },
@@ -23,11 +24,16 @@ export function Stories({ stories, signedIn }: { stories: StoryCook[]; signedIn:
         <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">In the kitchen</p>
         <div className="no-scrollbar -mx-4 mt-3 flex gap-4 overflow-x-auto px-4 md:mx-0 md:px-0">
           {stories.map((story, index) => (
-            <button key={story.username} type="button" className="w-16 shrink-0 text-center" onClick={() => setOpen(index)} aria-label={story.displayName.split(" ")[0]}>
-              <span className={`mx-auto grid h-16 w-16 place-items-center rounded-full p-px ${story.seen ? "bg-line" : "bg-terra"}`}>
-                <span className="block h-full w-full overflow-hidden rounded-full border-2 border-bg">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={story.slides[0]?.image} alt="" className="h-full w-full object-cover" />
+            <button key={story.username} type="button" className="relative w-16 shrink-0 text-center" onClick={() => setOpen(index)} aria-label={story.displayName.split(" ")[0]}>
+              <span className="relative mx-auto grid h-16 w-16 place-items-center">
+                <span className={`grid h-16 w-16 place-items-center rounded-full p-px ${story.seen ? "bg-line" : "bg-terra"}`}>
+                  <span className="block h-full w-full overflow-hidden rounded-full border-2 border-bg">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={story.slides[0]?.image} alt="" className="h-full w-full object-cover" />
+                  </span>
+                </span>
+                <span className="absolute -bottom-0.5 -right-0.5 rounded-full border border-bg">
+                  <Avatar name={story.displayName} hue={story.hue} size={18} src={story.avatarUrl} />
                 </span>
               </span>
               <span className="mt-1.5 block truncate text-[11px] text-muted">{story.displayName.split(" ")[0]}</span>

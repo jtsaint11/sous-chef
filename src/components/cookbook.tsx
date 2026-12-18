@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { Avatar } from "@/components/ui";
 import { act } from "@/lib/client";
 import { minutesLabel } from "@/lib/format";
 import { tap } from "@/lib/haptics";
@@ -170,7 +171,10 @@ function SavedRow({
       </Link>
       <div className="min-w-0 flex-1">
         <Link href={item.href} className="block truncate font-display text-xl leading-tight">{item.title}</Link>
-        <p className="nums text-xs text-muted">@{item.username}{item.minutes ? ` · ${minutesLabel(item.minutes)}` : ""}</p>
+        <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
+          <Avatar name={item.displayName || item.username} hue={item.hue} size={16} src={item.avatarUrl} />
+          <span className="nums">@{item.username}{item.minutes ? ` · ${minutesLabel(item.minutes)}` : ""}</span>
+        </p>
         {collectionId ? (
           <textarea
             className="field mt-2 min-h-14 text-sm"

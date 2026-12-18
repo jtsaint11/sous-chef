@@ -7,7 +7,7 @@ import { BookmarkIcon, CloseIcon, SendIcon } from "@/components/icons";
 import { act } from "@/lib/client";
 import { tap } from "@/lib/haptics";
 
-type Cook = { username: string; display_name: string; hue: number };
+type Cook = { username: string; display_name: string; hue: number; avatar_url?: string };
 type Collection = { id: string; name: string; checked: boolean };
 
 export function SaveButton({

@@ -32,7 +32,7 @@ async function Inbox() {
         {items.map((item) => (
           <li key={item.id}>
             <Link href={item.href} className={`flex items-start gap-3 rounded-3xl px-4 py-3 ${item.read ? "bg-paper" : "bg-chip"}`}>
-              {item.username && item.hue != null ? <Avatar name={item.username} hue={item.hue} size={36} /> : <span className="h-9 w-9 shrink-0 rounded-full bg-line" />}
+              {item.username && item.hue != null ? <Avatar name={item.username} hue={item.hue} size={36} src={item.avatarUrl ?? ""} /> : <span className="h-9 w-9 shrink-0 rounded-full bg-line" />}
               <span>
                 <span className="block leading-snug">{item.message}</span>
                 <time className="text-sm text-muted" dateTime={item.createdAt}>

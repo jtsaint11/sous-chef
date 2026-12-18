@@ -1,7 +1,13 @@
 import Link from "next/link";
 import type { Role } from "@/lib/types";
 
-export function Avatar({ name, hue, size = 40 }: { name: string; hue: number; size?: number }) {
+export function Avatar({ name, hue, size = 40, src = "" }: { name: string; hue: number; size?: number; src?: string }) {
+  if (src) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={src} alt="" width={size} height={size} className="inline-block shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />
+    );
+  }
   const letter = name.trim().charAt(0).toUpperCase() || "C";
   return (
     <span
@@ -38,16 +44,18 @@ export function AuthorLine({
   displayName,
   hue,
   role,
+  avatarUrl = "",
 }: {
   username: string;
   displayName: string;
   hue: number;
   role: Role;
+  avatarUrl?: string;
   neighborhood?: string;
 }) {
   return (
     <Link href={`/u/${username}`} className="flex min-w-0 items-center gap-3">
-      <Avatar name={displayName} hue={hue} size={42} />
+      <Avatar name={displayName} hue={hue} size={42} src={avatarUrl} />
       <span className="min-w-0">
         <span className="flex flex-wrap items-center gap-2">
           <span className="truncate font-semibold">{displayName}</span>

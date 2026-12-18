@@ -60,6 +60,7 @@ function mapUser(row: Record<string, unknown>): SessionUser {
     neighborhood: String(row.neighborhood),
     hue: Number(row.hue),
     bio: String(row.bio ?? ""),
+    avatarUrl: String(row.avatar_url ?? ""),
     isDemo: asFlag(row.is_demo),
   };
 }
@@ -68,7 +69,7 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   const token = await ready();
   if (!/^[a-f0-9]{64}$/.test(token)) return null;
   const row = await one<Record<string, unknown>>(
-    `select id, username, display_name, role, neighborhood, hue, bio, is_demo
+    `select id, username, display_name, role, neighborhood, hue, bio, avatar_url, is_demo
      from users u
      where exists (
        select 1 from sessions s

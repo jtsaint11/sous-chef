@@ -29,7 +29,7 @@ async function Blocked() {
         {people.map((person) => (
           <li key={person.username} className="flex items-center justify-between gap-3 rounded-3xl bg-paper p-3">
             <Link href={`/u/${person.username}`} className="flex min-w-0 items-center gap-3">
-              <Avatar name={person.displayName} hue={person.hue} />
+              <Avatar name={person.displayName} hue={person.hue} src={person.avatarUrl} />
               <span className="min-w-0">
                 <span className="flex items-center gap-2">
                   <span className="truncate font-semibold">{person.displayName}</span>

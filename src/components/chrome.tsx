@@ -9,6 +9,7 @@ import {
   BookmarkIcon,
   CloseIcon,
   HomeIcon,
+  MenuIcon,
   MessageIcon,
   PlusIcon,
   SearchIcon,
@@ -42,12 +43,14 @@ export function SiteChrome({
   void _kitchen;
   const path = usePathname();
   const params = useSearchParams();
+  const [menuPath, setMenuPath] = useState<string | null>(null);
+  const menu = menuPath === path;
   const profile = user ? `/u/${user.username}` : "/sign-in";
   const following = path === "/" && params.get("feed") === "following";
   const followingHref = user ? "/?feed=following" : "/sign-in?next=%2F%3Ffeed%3Dfollowing";
   return (
-    <div className="md:grid md:grid-cols-[188px_minmax(0,1fr)] xl:mx-auto xl:max-w-[1120px] xl:grid-cols-[188px_560px_272px]">
-      <aside className="sticky top-0 hidden h-screen flex-col border-r border-line bg-bg px-3 py-6 md:flex">
+    <div className="lg:grid lg:grid-cols-[188px_minmax(0,1fr)] xl:mx-auto xl:max-w-[1120px] xl:grid-cols-[188px_560px_272px]">
+      <aside className="sticky top-0 hidden h-screen flex-col border-r border-line bg-bg px-3 py-6 lg:flex">
         <Link href="/" aria-label="Sous Chef" className="px-2">
           <Wordmark />
         </Link>
@@ -60,7 +63,7 @@ export function SiteChrome({
             Messages
             {messages ? <span className="nums ml-auto text-xs font-semibold text-terra">{messages}</span> : null}
           </RailLink>
-          <RailLink href={profile} active={Boolean(user) && path === profile} icon={user ? <Avatar name={user.displayName} hue={user.hue} size={22} /> : <span className="h-[22px] w-[22px] rounded-full border border-line" />}>
+          <RailLink href={profile} active={Boolean(user) && path === profile} icon={user ? <Avatar name={user.displayName} hue={user.hue} size={22} src={user.avatarUrl} /> : <span className="h-[22px] w-[22px] rounded-full border border-line" />}>
             Profile
           </RailLink>
         </nav>
@@ -74,16 +77,24 @@ export function SiteChrome({
         </div>
       </aside>
 
-      <div className="flex h-dvh min-w-0 flex-col md:block md:h-auto">
-        <header className="sticky top-0 z-40 shrink-0 border-b border-line bg-[#FAF9F6]/90 backdrop-blur-md md:hidden">
-          <div className="flex h-12 items-center justify-between px-4">
-            <Link href="/" aria-label="Sous Chef">
-              <span className="font-display text-[1.35rem] leading-none tracking-[-0.03em]">Sous Chef</span>
-            </Link>
-            <div className="flex items-center gap-1">
-              <Link href="/notifications" className="relative grid h-9 w-9 place-items-center" aria-label="Alerts">
+      <div className="flex h-dvh min-w-0 flex-col lg:block lg:h-auto">
+        <header className="sticky top-0 z-40 shrink-0 border-b border-line bg-[#FAF9F6]/90 backdrop-blur-md lg:hidden">
+          <div className="flex h-12 items-center justify-between gap-2 px-3">
+            <div className="flex min-w-0 items-center gap-1">
+              <button type="button" className="grid h-10 w-10 shrink-0 place-items-center" aria-label="Menu" aria-expanded={menu} onClick={() => setMenuPath(path)}>
+                <MenuIcon size={22} />
+              </button>
+              <Link href="/" aria-label="Sous Chef" className="min-w-0 truncate">
+                <span className="font-display text-[1.35rem] leading-none tracking-[-0.03em]">Sous Chef</span>
+              </Link>
+            </div>
+            <div className="flex items-center">
+              <Link href="/explore" className="grid h-10 w-10 place-items-center" aria-label="Search">
+                <SearchIcon size={20} />
+              </Link>
+              <Link href="/notifications" className="relative grid h-10 w-10 place-items-center" aria-label="Alerts">
                 <BellIcon size={20} />
-                {unread ? <span className="nums absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-terra" /> : null}
+                {unread ? <span className="nums absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-terra" /> : null}
               </Link>
               <AccountButton user={user} demos={demos} compact />
             </div>
@@ -95,7 +106,7 @@ export function SiteChrome({
             </div>
           ) : null}
         </header>
-        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 pb-24 md:overflow-visible md:px-0 md:py-8 md:pb-16">{children}</div>
+        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:overflow-visible lg:px-0 lg:py-8 lg:pb-16">{children}</div>
       </div>
 
       <aside className="sticky top-0 hidden h-screen overflow-auto px-5 py-8 xl:block">
@@ -103,21 +114,28 @@ export function SiteChrome({
         <p className="mt-8 text-[11px] leading-relaxed text-muted">Food photography from Unsplash. The cooks are fictional.</p>
       </aside>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/85 backdrop-blur-md md:hidden">
-        <div className="grid h-14 grid-cols-5 items-end pb-[max(0.35rem,env(safe-area-inset-bottom))]">
+      <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-[#FAF9F6]/92 backdrop-blur-md lg:hidden">
+        <div className="grid h-16 grid-cols-5 items-center pb-[env(safe-area-inset-bottom)]">
           <Tab href="/" label="Home" active={path === "/"}><HomeIcon size={22} /></Tab>
-          <Tab href="/explore" label="Explore" active={path.startsWith("/explore")}><SearchIcon size={22} /></Tab>
-          <Link href="/new" className="grid place-items-center pb-1" aria-label="Create" onClick={() => tap(8)}>
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-terra text-white">
-              <PlusIcon size={20} />
-            </span>
-          </Link>
           <Tab href="/cookbook" label="Cookbook" active={path.startsWith("/cookbook")}><BookmarkIcon size={22} /></Tab>
+          <Link href="/new" className="grid place-items-center gap-0.5 text-[10px] font-semibold text-ink" aria-label="Create" onClick={() => tap(8)}>
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-terra text-white">
+              <PlusIcon size={18} />
+            </span>
+            Create
+          </Link>
+          <Tab href="/messages" label="Messages" active={path.startsWith("/messages")}>
+            <span className="relative">
+              <MessageIcon size={22} />
+              {messages ? <span className="nums absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-terra px-1 text-[9px] font-semibold text-white">{messages > 9 ? "9+" : messages}</span> : null}
+            </span>
+          </Tab>
           <Tab href={profile} label="Profile" active={Boolean(user) && path === profile}>
-            {user ? <Avatar name={user.displayName} hue={user.hue} size={22} /> : <span className="h-5 w-5 rounded-full border border-line" />}
+            {user ? <Avatar name={user.displayName} hue={user.hue} size={22} src={user.avatarUrl} /> : <span className="h-5 w-5 rounded-full border border-line" />}
           </Tab>
         </div>
       </nav>
+      {menu ? <MobileMenu user={user} profile={profile} path={path} messages={messages} unread={unread} onClose={() => setMenuPath(null)} /> : null}
       <RewardHost />
     </div>
   );
@@ -134,9 +152,94 @@ function FeedTab({ href, active, children }: { href: string; active: boolean; ch
 
 function Tab({ href, label, active, children }: { href: string; label: string; active: boolean; children: ReactNode }) {
   return (
-    <Link href={href} onClick={() => tap(8)} aria-label={label} className={`grid h-full place-items-center ${active ? "text-ink" : "text-muted"}`}>
+    <Link href={href} onClick={() => tap(8)} aria-label={label} className={`grid h-full place-items-center gap-0.5 text-[10px] font-semibold ${active ? "text-ink" : "text-muted"}`}>
       {children}
+      <span>{label}</span>
     </Link>
+  );
+}
+
+function MobileMenu({
+  user,
+  profile,
+  path,
+  messages,
+  unread,
+  onClose,
+}: {
+  user: SessionUser | null;
+  profile: string;
+  path: string;
+  messages: number;
+  unread: number;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, []);
+  return createPortal(
+    <div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+      <button type="button" className="absolute inset-0 bg-black/40" aria-label="Close menu" onClick={onClose} />
+      <div
+        className="drawer-in absolute inset-y-0 left-0 flex w-[min(20rem,88vw)] flex-col overflow-y-auto border-r border-line bg-[#FAF9F6] px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4"
+        onClick={(event) => {
+          if ((event.target as HTMLElement).closest("a, button") && !(event.target as HTMLElement).closest("[data-keep-open]")) onClose();
+        }}
+      >
+        <div className="flex items-center justify-between">
+          <span className="font-display text-2xl tracking-[-0.03em]">Menu</span>
+          <button type="button" data-keep-open className="grid h-10 w-10 place-items-center" aria-label="Close" onClick={onClose}>
+            <CloseIcon size={18} />
+          </button>
+        </div>
+        {user ? (
+          <div className="mt-4 border-b border-line pb-4">
+            <Link href={profile} className="flex items-center gap-3">
+              <Avatar name={user.displayName} hue={user.hue} size={44} src={user.avatarUrl} />
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">{user.displayName}</span>
+                <span className="block truncate text-sm text-muted">@{user.username}</span>
+              </span>
+            </Link>
+            <Link href={`/u/${user.username}?edit=1`} className="mt-3 inline-block text-sm font-semibold text-terra">
+              Edit profile
+            </Link>
+          </div>
+        ) : (
+          <div className="mt-4 flex gap-2 border-b border-line pb-4">
+            <Link href="/sign-in" className="btn btn-ghost flex-1">Sign in</Link>
+            <Link href="/sign-up" className="btn btn-primary flex-1">Join</Link>
+          </div>
+        )}
+        <nav className="mt-3 grid text-[15px]">
+          <RailLink href="/" active={path === "/"} icon={<HomeIcon size={22} />}>Home</RailLink>
+          <RailLink href="/explore" active={path.startsWith("/explore")} icon={<SearchIcon size={22} />}>Explore</RailLink>
+          <RailLink href="/new" active={path === "/new"} icon={<PlusIcon size={22} />}>Create</RailLink>
+          <RailLink href="/cookbook" active={path.startsWith("/cookbook")} icon={<BookmarkIcon size={22} />}>Cookbook</RailLink>
+          <RailLink href="/messages" active={path.startsWith("/messages")} icon={<MessageIcon size={22} />}>
+            Messages
+            {messages ? <span className="nums ml-auto text-xs font-semibold text-terra">{messages}</span> : null}
+          </RailLink>
+          <RailLink href={profile} active={Boolean(user) && path === profile} icon={user ? <Avatar name={user.displayName} hue={user.hue} size={22} src={user.avatarUrl} /> : <span className="h-[22px] w-[22px] rounded-full border border-line" />}>
+            Profile
+          </RailLink>
+          <RailLink href="/notifications" active={path.startsWith("/notifications")} icon={<BellIcon size={22} />}>
+            Alerts
+            {unread ? <span className="nums ml-auto text-xs font-semibold text-terra">{unread}</span> : null}
+          </RailLink>
+        </nav>
+        {user ? (
+          <div className="mt-auto border-t border-line pt-4">
+            <SignOut />
+          </div>
+        ) : null}
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -154,7 +257,7 @@ function AccountButton({ user, demos, compact }: { user: SessionUser | null; dem
   return (
     <>
       <button type="button" className={compact ? "grid h-9 w-9 place-items-center" : "flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-white"} onClick={() => setOpen(true)} aria-label="Account">
-        <Avatar name={user?.displayName ?? "Guest"} hue={user?.hue ?? 24} size={compact ? 28 : 36} />
+        <Avatar name={user?.displayName ?? "Guest"} hue={user?.hue ?? 24} size={compact ? 28 : 36} src={user?.avatarUrl} />
         {compact ? null : (
           <span className="min-w-0">
             <span className="block truncate text-sm font-semibold">{user ? user.displayName : "Step in"}</span>
@@ -215,7 +318,7 @@ function RightRail({ rail, suggested }: { rail: Rail; suggested: DemoCook[] }) {
           {suggested.slice(0, 3).map((cook) => (
             <li key={cook.username}>
               <Link href={`/u/${cook.username}`} className="flex items-start gap-3">
-                <Avatar name={cook.displayName} hue={cook.hue} size={36} />
+                <Avatar name={cook.displayName} hue={cook.hue} size={36} src={cook.avatarUrl} />
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold">{cook.displayName}</span>
                   <span className="block truncate text-xs text-muted">@{cook.username}</span>
@@ -299,7 +402,7 @@ function SwitchCard({ demo, active }: { demo: DemoCook; active: boolean }) {
         }
       }}
     >
-      <Avatar name={demo.displayName} hue={demo.hue} size={40} />
+      <Avatar name={demo.displayName} hue={demo.hue} size={40} src={demo.avatarUrl} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold">{demo.displayName}</span>
         <span className="block truncate text-xs text-muted">@{demo.username}</span>

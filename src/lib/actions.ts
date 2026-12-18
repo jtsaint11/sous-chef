@@ -117,7 +117,17 @@ export async function performAction(user: SessionUser, body: Body) {
   if (type === "saveNote") return saveNote(user, body);
   if (type === "send") return sendTo(user, body);
   if (type === "markThread") return markThread(user, required(body.conversationId, 80, "Choose a conversation."));
+  if (type === "updateProfile") return updateProfile(user, body);
   throw new HttpError(400, "Unknown action.");
+}
+
+async function updateProfile(user: SessionUser, body: Body) {
+  const displayName = text(body.displayName, 60).replace(/\s+/g, " ");
+  const bio = typeof body.bio === "string" ? body.bio.trim() : "";
+  if (displayName.length < 2 || displayName.length > 60) throw new HttpError(400, "Add a name people will recognize.");
+  if (bio.length > 280) throw new HttpError(400, "Keep the bio under 280 characters.");
+  await sql(`update users set display_name = $2, bio = $3 where id = $1`, [user.id, displayName, bio]);
+  return { ok: true };
 }
 
 async function userByUsername(username: string) {

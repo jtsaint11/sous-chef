@@ -8,6 +8,7 @@ export type SessionUser = {
   neighborhood: string;
   hue: number;
   bio: string;
+  avatarUrl: string;
   isDemo: boolean;
 };
 
@@ -18,6 +19,7 @@ export type DemoCook = {
   neighborhood: string;
   hue: number;
   bio: string;
+  avatarUrl: string;
 };
 
 export type Slide = { url: string; kind: "image" | "video"; alt: string };
@@ -35,6 +37,7 @@ export type FeedItem = {
   role: Role;
   neighborhood: string;
   hue: number;
+  avatarUrl: string;
   recipeId: string | null;
   recipeTitle: string | null;
   recipeSlug: string | null;
@@ -81,6 +84,7 @@ export type Comment = {
   username: string;
   displayName: string;
   hue: number;
+  avatarUrl: string;
   mine: boolean;
 };
 
@@ -120,6 +124,7 @@ export type StoryCook = {
   username: string;
   displayName: string;
   hue: number;
+  avatarUrl: string;
   neighborhood: string;
   seen: boolean;
   slides: StorySlide[];
@@ -148,6 +153,7 @@ export type NotificationItem = {
   read: boolean;
   username: string | null;
   hue: number | null;
+  avatarUrl: string | null;
 };
 
 export type ChallengeEntry = {

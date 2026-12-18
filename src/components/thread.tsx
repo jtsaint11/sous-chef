@@ -23,7 +23,7 @@ export function Thread({
         {comments.map((comment) => (
           <li key={comment.id} className="flex gap-3">
             <Link href={`/u/${comment.username}`} aria-label={comment.displayName}>
-              <Avatar name={comment.displayName} hue={comment.hue} />
+              <Avatar name={comment.displayName} hue={comment.hue} src={comment.avatarUrl} />
             </Link>
             <div>
               <p>

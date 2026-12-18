@@ -33,7 +33,7 @@ async function Inbox({ searchParams }: { searchParams: Promise<{ to?: string }> 
         {threads.map((thread) => (
           <li key={thread.id}>
             <Link href={`/messages/${thread.id}`} className="flex items-center gap-3 px-3 py-3">
-              <Avatar name={thread.displayName} hue={thread.hue} size={44} />
+              <Avatar name={thread.displayName} hue={thread.hue} size={44} src={thread.avatarUrl} />
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-2">
                   <span className="truncate font-semibold">{thread.displayName}</span>

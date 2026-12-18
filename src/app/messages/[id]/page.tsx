@@ -26,7 +26,7 @@ async function Thread({ params }: { params: Promise<{ id: string }> }) {
     <div className="mx-auto flex max-w-[560px] flex-col py-2">
       <div className="flex items-center gap-3 border-b border-line pb-3">
         <Link href="/messages" className="text-sm font-semibold text-muted">Messages</Link>
-        <Avatar name={thread.displayName} hue={thread.hue} size={36} />
+        <Avatar name={thread.displayName} hue={thread.hue} size={36} src={thread.avatarUrl} />
         <Link href={`/u/${thread.username}`} className="font-semibold">{thread.displayName}</Link>
       </div>
       <Chat conversationId={thread.id} username={thread.username} initial={thread.messages} />

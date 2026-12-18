@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { BlockButton, FollowButton } from "@/components/engage";
+import { ProfileHeader } from "@/components/edit-profile";
 import { AwardIcon } from "@/components/icons";
-import { Avatar, Badge, Photo } from "@/components/ui";
+import { Avatar, Photo } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { getProfile } from "@/lib/data";
 import { getKitchen } from "@/lib/progress";
@@ -17,7 +17,7 @@ export default function Page({
   searchParams,
 }: {
   params: Promise<{ username: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; edit?: string }>;
 }) {
   return (
     <Suspense fallback={<div className="h-96 animate-pulse rounded-[1.75rem] bg-chip" />}>
@@ -31,7 +31,7 @@ async function Profile({
   searchParams,
 }: {
   params: Promise<{ username: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; edit?: string }>;
 }) {
   const [{ username }, query] = await Promise.all([params, searchParams]);
   if (!/^[a-z0-9_]{3,20}$/.test(username)) notFound();
@@ -57,31 +57,20 @@ async function Profile({
 
   return (
     <div className="mx-auto max-w-[640px]">
-      <header className="flex items-start gap-4 border-b border-line pb-5">
-        <Avatar name={profile.displayName} hue={profile.hue} size={84} />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-4xl leading-none tracking-[-0.03em]">{profile.displayName}</h1>
-            <Badge role={profile.role} />
-          </div>
-          <p className="mt-1 text-sm text-muted">@{profile.username}</p>
-          {profile.bio ? <p className="mt-3 max-w-xl font-display text-lg italic leading-snug">{profile.bio}</p> : null}
-          <div className="mt-4 flex flex-wrap gap-2">
-            {profile.isSelf ? (
-              <>
-                <Link href="/cookbook" className="btn btn-ghost">Cookbook</Link>
-                <Link href="/recipes/new" className="btn btn-primary">New recipe</Link>
-              </>
-            ) : (
-              <>
-                {profile.blockedByMe ? null : <FollowButton username={profile.username} following={profile.following} signedIn={signedIn} />}
-                <Link href={`/messages?to=${profile.username}`} className="btn btn-ghost">Message</Link>
-                <BlockButton username={profile.username} blocked={profile.blockedByMe} signedIn={signedIn} />
-              </>
-            )}
-          </div>
-        </div>
-      </header>
+      <ProfileHeader
+        key={profile.isSelf && query.edit === "1" ? "editing" : "profile"}
+        startOpen={profile.isSelf && query.edit === "1"}
+        displayName={profile.displayName}
+        username={profile.username}
+        bio={profile.bio}
+        hue={profile.hue}
+        role={profile.role}
+        avatarUrl={profile.avatarUrl}
+        isSelf={profile.isSelf}
+        following={profile.following}
+        signedIn={signedIn}
+        blockedByMe={profile.blockedByMe}
+      />
 
       <dl className="grid grid-cols-4 border-b border-line py-4 text-center">
         <Stat href={`/u/${profile.username}`} label="Dishes" value={profile.cookedCount} />
@@ -170,7 +159,7 @@ function People({ people, empty }: { people: DemoCook[]; empty: string }) {
       {people.map((person) => (
         <li key={person.username}>
           <Link href={`/u/${person.username}`} className="flex items-center gap-3 border-b border-line py-3">
-            <Avatar name={person.displayName} hue={person.hue} />
+            <Avatar name={person.displayName} hue={person.hue} src={person.avatarUrl} />
             <span>
               <span className="block font-semibold">{person.displayName}</span>
               <span className="block text-sm text-muted">@{person.username}</span>

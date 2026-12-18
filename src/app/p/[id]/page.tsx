@@ -51,6 +51,7 @@ async function Dish({ params }: { params: Promise<{ id: string }> }) {
           hue={post.author.hue}
           role={post.author.role}
           neighborhood={post.author.neighborhood}
+          avatarUrl={post.author.avatarUrl}
         />
         <div className="flex items-center gap-2">
           <LikeButton targetType="post" targetId={post.id} liked={post.liked} count={post.likeCount} signedIn={signedIn} />

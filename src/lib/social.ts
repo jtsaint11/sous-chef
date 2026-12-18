@@ -129,6 +129,9 @@ export type SavedItem = {
   tags: string[];
   note: string;
   username: string;
+  displayName: string;
+  hue: number;
+  avatarUrl: string;
 };
 
 export type CollectionCard = {
@@ -183,7 +186,7 @@ export async function listSaved(userId: string, collectionId?: string): Promise<
             case when i.target_type = 'recipe' then '/recipes/' || r.slug else '/p/' || p.id end as href,
             coalesce(r.prep_minutes + r.cook_minutes, pr.prep_minutes + pr.cook_minutes, 0) as minutes,
             coalesce((select string_agg(t.tag, ',' order by t.tag) from recipe_tags t where t.recipe_id = coalesce(r.id, p.recipe_id)), '') as tags,
-            u.username
+            u.username, u.display_name, u.hue, u.avatar_url
          from collection_items i
          join collections c on c.id = i.collection_id and c.user_id = $1
          left join recipes r on i.target_type = 'recipe' and r.id = i.target_id
@@ -201,7 +204,7 @@ export async function listSaved(userId: string, collectionId?: string): Promise<
             case when b.target_type = 'recipe' then '/recipes/' || r.slug else '/p/' || p.id end as href,
             coalesce(r.prep_minutes + r.cook_minutes, pr.prep_minutes + pr.cook_minutes, 0) as minutes,
             coalesce((select string_agg(t.tag, ',' order by t.tag) from recipe_tags t where t.recipe_id = coalesce(r.id, p.recipe_id)), '') as tags,
-            u.username
+            u.username, u.display_name, u.hue, u.avatar_url
          from bookmarks b
          left join recipes r on b.target_type = 'recipe' and r.id = b.target_id
          left join posts p on b.target_type = 'post' and p.id = b.target_id
@@ -228,6 +231,9 @@ function mapSaved(row: Record<string, unknown>): SavedItem {
       .filter(Boolean),
     note: String(row.note ?? ""),
     username: String(row.username ?? ""),
+    displayName: String(row.display_name ?? ""),
+    hue: asNum(row.hue),
+    avatarUrl: String(row.avatar_url ?? ""),
   };
 }
 
@@ -237,8 +243,8 @@ export async function collectionName(userId: string, id: string) {
 }
 
 export async function listCooks(viewerId: string) {
-  return sql<{ username: string; display_name: string; hue: number }>(
-    `select username, display_name, hue
+  return sql<{ username: string; display_name: string; hue: number; avatar_url: string }>(
+    `select username, display_name, hue, avatar_url
      from users
      where id <> $1
        and id not in (
@@ -272,6 +278,7 @@ export type ThreadPreview = {
   username: string;
   displayName: string;
   hue: number;
+  avatarUrl: string;
   snippet: string;
   createdAt: string;
   unread: boolean;
@@ -279,7 +286,7 @@ export type ThreadPreview = {
 
 export async function listThreads(userId: string): Promise<ThreadPreview[]> {
   const rows = await sql<Record<string, unknown>>(
-    `select c.id, u.username, u.display_name, u.hue, c.updated_at,
+    `select c.id, u.username, u.display_name, u.hue, u.avatar_url, c.updated_at,
         m.body, m.share_type,
         (m.created_at > coalesce(me.last_read_at, 'epoch') and m.sender_id <> $1) as unread
      from conversation_members me
@@ -302,6 +309,7 @@ export async function listThreads(userId: string): Promise<ThreadPreview[]> {
     username: String(row.username),
     displayName: String(row.display_name),
     hue: asNum(row.hue),
+    avatarUrl: String(row.avatar_url ?? ""),
     snippet: row.share_type ? "Shared a recipe" : String(row.body ?? ""),
     createdAt: asIso(row.updated_at),
     unread: asFlag(row.unread),
@@ -340,7 +348,7 @@ export async function getThread(userId: string, conversationId: string) {
   );
   if (!member) return null;
   const other = await one<Record<string, unknown>>(
-    `select u.username, u.display_name, u.hue
+    `select u.username, u.display_name, u.hue, u.avatar_url
      from conversation_members m join users u on u.id = m.user_id
      where m.conversation_id = $1 and m.user_id <> $2`,
     [conversationId, userId],
@@ -352,6 +360,7 @@ export async function getThread(userId: string, conversationId: string) {
     username: String(other.username),
     displayName: String(other.display_name),
     hue: asNum(other.hue),
+    avatarUrl: String(other.avatar_url ?? ""),
     messages,
   };
 }

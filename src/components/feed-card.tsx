@@ -125,7 +125,7 @@ export function FeedCard({ item, signedIn, self }: { item: FeedItem; signedIn: b
     <article ref={card} className="border-b border-line bg-white md:border md:border-line">
       <header className="flex items-center gap-3 px-3 py-2.5">
         <Link href={`/u/${item.username}`} className="shrink-0">
-          <Avatar name={item.displayName} hue={item.hue} size={34} />
+          <Avatar name={item.displayName} hue={item.hue} size={34} src={item.avatarUrl} />
         </Link>
         <span className="min-w-0 flex-1">
           <Link href={`/u/${item.username}`} className="flex min-w-0 items-baseline gap-1.5">

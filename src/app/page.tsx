@@ -42,7 +42,7 @@ async function Home({ searchParams }: { searchParams: Promise<{ feed?: string }>
         </section>
       )}
       <Stories stories={stories} signedIn={Boolean(user)} />
-      <div className="relative hidden gap-8 border-b border-line text-sm font-semibold md:flex">
+      <div className="relative hidden gap-8 border-b border-line text-sm font-semibold lg:flex">
         <Link href="/" className={`relative py-2.5 ${following ? "text-muted" : "text-ink"}`}>
           For You
           {following ? null : <span className="absolute inset-x-0 -bottom-px h-px bg-ink" />}
@@ -69,7 +69,7 @@ async function Home({ searchParams }: { searchParams: Promise<{ feed?: string }>
           {suggested.slice(0, 3).map((person) => (
             <li key={person.username} className="flex items-start justify-between gap-3">
               <Link href={`/u/${person.username}`} className="flex min-w-0 items-start gap-3">
-                <Avatar name={person.displayName} hue={person.hue} size={36} />
+                <Avatar name={person.displayName} hue={person.hue} size={36} src={person.avatarUrl} />
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold">{person.displayName}</span>
                   <span className="block text-xs text-muted">@{person.username}</span>

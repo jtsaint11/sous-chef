@@ -61,6 +61,7 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
           hue={recipe.author.hue}
           role={recipe.author.role}
           neighborhood={recipe.author.neighborhood}
+          avatarUrl={recipe.author.avatarUrl}
         />
         <div className="flex items-center gap-3">
           {recipe.isAuthor ? null : <FollowButton username={recipe.author.username} following={recipe.following} signedIn={signedIn} variant="text" />}

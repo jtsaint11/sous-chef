@@ -58,6 +58,7 @@ function mapFeed(row: Record<string, unknown>): FeedItem {
     role: asRole(row.role),
     neighborhood: String(row.neighborhood),
     hue: asNum(row.hue),
+    avatarUrl: String(row.avatar_url ?? ""),
     recipeId: row.recipe_id ? String(row.recipe_id) : null,
     recipeTitle: row.recipe_title ? String(row.recipe_title) : null,
     recipeSlug: row.recipe_slug ? String(row.recipe_slug) : null,
@@ -111,6 +112,7 @@ export async function getFeed(mode: "foryou" | "following" | "explore", viewerId
         u.role,
         u.neighborhood,
         u.hue,
+        u.avatar_url,
         r.id as recipe_id,
         r.title as recipe_title,
         r.slug as recipe_slug,
@@ -153,6 +155,7 @@ export async function getFeed(mode: "foryou" | "following" | "explore", viewerId
         u.role,
         u.neighborhood,
         u.hue,
+        u.avatar_url,
         r.id,
         r.title,
         r.slug,
@@ -202,7 +205,7 @@ export async function getSuggested(viewerId: string) {
   await prepareDb();
   const viewer = viewerId || "";
   const rows = await sql<Record<string, unknown>>(
-    `select u.username, u.display_name, u.role, u.neighborhood, u.hue, u.bio,
+    `select u.username, u.display_name, u.role, u.neighborhood, u.hue, u.bio, u.avatar_url,
         (select count(*)::int from follows f where f.following_id = u.id) as followers
      from users u
      where ($1 = '' or u.id <> $1)
@@ -223,13 +226,14 @@ function mapPerson(row: Record<string, unknown>): DemoCook {
     neighborhood: String(row.neighborhood),
     hue: asNum(row.hue),
     bio: String(row.bio ?? ""),
+    avatarUrl: String(row.avatar_url ?? ""),
   };
 }
 
 export const listDemos = cache(async (): Promise<DemoCook[]> => {
   await prepareDb();
   const rows = await sql<Record<string, unknown>>(
-    `select username, display_name, role, neighborhood, hue, bio from users where is_demo`,
+    `select username, display_name, role, neighborhood, hue, bio, avatar_url from users where is_demo`,
   );
   const order = ["maya", "dre", "linh", "sofia", "camille", "marcus", "priya", "elena"];
   return rows
@@ -248,7 +252,7 @@ export async function unreadCount(userId: string) {
 
 async function loadComments(type: "post" | "recipe", id: string, viewerId: string): Promise<Comment[]> {
   const rows = await sql<Record<string, unknown>>(
-    `select c.id, c.body, c.created_at, u.username, u.display_name, u.hue, (u.id = $1 and $1 <> '') as mine
+    `select c.id, c.body, c.created_at, u.username, u.display_name, u.hue, u.avatar_url, (u.id = $1 and $1 <> '') as mine
      from comments c
      join users u on u.id = c.author_id
      where c.target_type = $2 and c.target_id = $3 and ${notBlocked("u.id")}
@@ -263,6 +267,7 @@ async function loadComments(type: "post" | "recipe", id: string, viewerId: strin
     username: String(row.username),
     displayName: String(row.display_name),
     hue: asNum(row.hue),
+    avatarUrl: String(row.avatar_url ?? ""),
     mine: asFlag(row.mine),
   }));
 }
@@ -271,7 +276,7 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
   await prepareDb();
   const viewerId = viewer?.id ?? "";
   const row = await one<Record<string, unknown>>(
-    `select r.*, u.username, u.display_name, u.role, u.neighborhood, u.hue, u.bio,
+    `select r.*, u.username, u.display_name, u.role, u.neighborhood, u.hue, u.bio, u.avatar_url,
         (select count(*)::int from likes l where l.target_type = 'recipe' and l.target_id = r.id) as like_count,
         exists(select 1 from likes l where l.user_id = $2 and l.target_type = 'recipe' and l.target_id = r.id) as liked,
         exists(select 1 from follows f where f.follower_id = $2 and f.following_id = r.author_id) as following,
@@ -355,6 +360,7 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
       neighborhood: String(row.neighborhood),
       hue: asNum(row.hue),
       bio: String(row.bio ?? ""),
+      avatarUrl: String(row.avatar_url ?? ""),
     },
     tags: tags.map((tag) => tag.tag),
     ingredients: ingredients.map(
@@ -414,7 +420,7 @@ export async function getPost(id: string, viewer: SessionUser | null) {
   await prepareDb();
   const viewerId = viewer?.id ?? "";
   const row = await one<Record<string, unknown>>(
-    `select p.*, u.username, u.display_name, u.role, u.neighborhood, u.hue,
+    `select p.*, u.username, u.display_name, u.role, u.neighborhood, u.hue, u.avatar_url,
         r.slug as recipe_slug, r.title as recipe_title, r.forked_from_id,
         (select count(*)::int from likes l where l.target_type = 'post' and l.target_id = p.id) as like_count,
         exists(select 1 from likes l where l.user_id = $2 and l.target_type = 'post' and l.target_id = p.id) as liked,
@@ -446,6 +452,7 @@ export async function getPost(id: string, viewer: SessionUser | null) {
       role: asRole(row.role),
       neighborhood: String(row.neighborhood),
       hue: asNum(row.hue),
+      avatarUrl: String(row.avatar_url ?? ""),
     },
     likeCount: asNum(row.like_count),
     liked: asFlag(row.liked),
@@ -489,14 +496,14 @@ export async function getProfile(username: string, viewer: SessionUser | null) {
           [id],
         ),
         sql<Record<string, unknown>>(
-          `select u.username, u.display_name, u.role, u.neighborhood, u.hue, u.bio
+          `select u.username, u.display_name, u.role, u.neighborhood, u.hue, u.bio, u.avatar_url
            from follows f join users u on u.id = f.follower_id
            where f.following_id = $2 and ${notBlocked("u.id")}
            order by f.created_at desc limit 80`,
           [viewerId, id],
         ),
         sql<Record<string, unknown>>(
-          `select u.username, u.display_name, u.role, u.neighborhood, u.hue, u.bio
+          `select u.username, u.display_name, u.role, u.neighborhood, u.hue, u.bio, u.avatar_url
            from follows f join users u on u.id = f.following_id
            where f.follower_id = $2 and ${notBlocked("u.id")}
            order by f.created_at desc limit 80`,
@@ -508,6 +515,7 @@ export async function getProfile(username: string, viewer: SessionUser | null) {
     username: String(row.username),
     displayName: String(row.display_name),
     bio: String(row.bio ?? ""),
+    avatarUrl: String(row.avatar_url ?? ""),
     role: asRole(row.role),
     neighborhood: String(row.neighborhood),
     hue: asNum(row.hue),
@@ -537,7 +545,7 @@ export async function getProfile(username: string, viewer: SessionUser | null) {
 export async function getNotifications(userId: string): Promise<NotificationItem[]> {
   await prepareDb();
   const rows = await sql<Record<string, unknown>>(
-    `select n.id, n.kind, n.href, n.message, n.created_at, n.read_at, u.username, u.hue
+    `select n.id, n.kind, n.href, n.message, n.created_at, n.read_at, u.username, u.hue, u.avatar_url
      from notifications n
      left join users u on u.id = n.actor_id
      where n.user_id = $1
@@ -562,6 +570,7 @@ export async function getNotifications(userId: string): Promise<NotificationItem
     read: row.read_at != null,
     username: row.username ? String(row.username) : null,
     hue: row.hue == null ? null : asNum(row.hue),
+    avatarUrl: row.avatar_url ? String(row.avatar_url) : null,
   }));
 }
 
@@ -680,7 +689,7 @@ export async function listRecipeChoices() {
 export async function getBlocked(userId: string) {
   await prepareDb();
   const rows = await sql<Record<string, unknown>>(
-    `select u.username, u.display_name, u.role, u.neighborhood, u.hue, u.bio
+    `select u.username, u.display_name, u.role, u.neighborhood, u.hue, u.bio, u.avatar_url
      from blocks b join users u on u.id = b.blocked_id
      where b.blocker_id = $1
      order by b.created_at desc`,
@@ -693,7 +702,7 @@ export async function getStories(viewerId: string): Promise<StoryCook[]> {
   await prepareDb();
   const viewer = viewerId || "";
   const rows = await sql<Record<string, unknown>>(
-    `select u.username, u.display_name, u.hue, u.neighborhood,
+    `select u.username, u.display_name, u.hue, u.avatar_url, u.neighborhood,
         item.kind, item.id, item.image, item.image_alt, item.title, item.created_at, item.slug,
         s.seen_at
      from (
@@ -721,6 +730,7 @@ export async function getStories(viewerId: string): Promise<StoryCook[]> {
         username,
         displayName: String(row.display_name),
         hue: asNum(row.hue),
+        avatarUrl: String(row.avatar_url ?? ""),
         neighborhood: String(row.neighborhood),
         seen: false,
         slides: [],

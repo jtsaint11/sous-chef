@@ -9,7 +9,7 @@ import { tap } from "@/lib/haptics";
 import type { ChatMessage } from "@/lib/social";
 import { Avatar } from "./ui";
 
-type Cook = { username: string; display_name: string; hue: number };
+type Cook = { username: string; display_name: string; hue: number; avatar_url?: string };
 
 export function NewMessage({ initialUsername = "" }: { initialUsername?: string }) {
   const router = useRouter();
@@ -49,7 +49,7 @@ export function NewMessage({ initialUsername = "" }: { initialUsername?: string 
             {shown.map((cook) => (
               <li key={cook.username}>
                 <button type="button" className={`flex w-full items-center gap-2 rounded-2xl px-2 py-2 text-left ${picked === cook.username ? "bg-chip" : ""}`} onClick={() => setPicked(cook.username)}>
-                  <Avatar name={cook.display_name} hue={cook.hue} size={32} />
+                  <Avatar name={cook.display_name} hue={cook.hue} size={32} src={cook.avatar_url} />
                   <span className="font-semibold">{cook.display_name}</span>
                   <span className="text-sm text-muted">@{cook.username}</span>
                 </button>
