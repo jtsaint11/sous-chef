@@ -43,6 +43,42 @@ async function loadImage(file: File): Promise<{ source: CanvasImageSource; width
   }
 }
 
+export async function uploadVideo(file: File, onProgress?: (percent: number) => void) {
+  if (file.size <= 0) throw new Error("That video file is empty.");
+  if (file.size > 50_000_000) throw new Error("That video is over 50 MB. Trim it and try again.");
+  const started = (await postJson("/api/upload", { name: file.name, size: file.size, type: file.type })) as { id?: string };
+  if (!started.id) throw new Error("Couldn't start the video upload.");
+  const chunkSize = 1_048_576;
+  let offset = 0;
+  while (offset < file.size) {
+    const end = Math.min(file.size, offset + chunkSize);
+    const res = await fetch(`/api/upload/${started.id}`, {
+      method: "PUT",
+      headers: { "content-type": "application/octet-stream", "x-upload-offset": String(offset) },
+      body: file.slice(offset, end),
+    });
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) throw new Error(data.error || "The video upload stopped. Try again.");
+    offset = end;
+    onProgress?.(Math.max(1, Math.round((offset / file.size) * 96)));
+  }
+  const done = (await postJson(`/api/upload/${started.id}`, {})) as { url?: string };
+  if (!done.url) throw new Error("The video didn't finish saving. Try again.");
+  onProgress?.(100);
+  return done.url;
+}
+
+async function postJson(url: string, body: unknown) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) throw new Error(data.error || "The video upload stopped. Try again.");
+  return data;
+}
+
 export function uploadPhoto(file: File, onProgress?: (percent: number) => void) {
   return new Promise<string>((resolve, reject) => {
     const xhr = new XMLHttpRequest();

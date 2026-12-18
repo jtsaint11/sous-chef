@@ -3,7 +3,8 @@
 import { useRef, useState } from "react";
 import { CloseIcon } from "@/components/icons";
 import { tap } from "@/lib/haptics";
-import { compressPhoto, uploadPhoto } from "@/lib/photos";
+import { isVideoFile } from "@/lib/media-type";
+import { compressPhoto, uploadPhoto, uploadVideo } from "@/lib/photos";
 
 export type DraftSlide = { url: string; kind: "image" | "video" };
 
@@ -20,15 +21,16 @@ export function MediaPicker({ slides, onChange }: { slides: DraftSlide[]; onChan
     const next = [...slides];
     try {
       for (const file of [...files].slice(0, 8 - next.length)) {
-        setProgress(8);
-        if (file.type.startsWith("video/") || /\.(mp4|webm|mov)$/i.test(file.name)) {
-          if (file.size > 28_000_000) throw new Error("Use a video under 28 MB.");
-          const url = await uploadPhoto(file, (percent) => setProgress(percent));
+        setProgress(1);
+        if (isVideoFile(file)) {
+          const url = await uploadVideo(file, (percent) => setProgress(percent));
           next.push({ url, kind: "video" });
-        } else {
+        } else if (file.type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)) {
           const prepared = await compressPhoto(file);
           const url = await uploadPhoto(prepared, (percent) => setProgress(30 + Math.round(percent * 0.7)));
           next.push({ url, kind: "image" });
+        } else {
+          throw new Error("Use a JPEG, PNG, WebP, MOV, MP4, M4V, WebM, or 3GP file.");
         }
         tap(8);
       }
@@ -76,13 +78,20 @@ export function MediaPicker({ slides, onChange }: { slides: DraftSlide[]; onChan
       ) : (
         <p className="font-display text-xl">Add photos or a short video</p>
       )}
-      <p className="mt-1 text-sm text-muted">{busy ? `Uploading ${progress}%` : "JPEG, PNG, MP4, or WebM. Up to eight."}</p>
-      {busy ? <div className="mt-3 h-1 overflow-hidden rounded-full bg-chip"><div className="h-full bg-ink" style={{ width: `${progress}%` }} /></div> : null}
-      {error ? <p className="mt-2 text-sm text-terra">{error}</p> : null}
+      <p className="mt-1 text-sm text-muted">{busy ? `Uploading ${progress}%` : "JPEG, PNG, WebP, MOV, MP4, M4V, or WebM. Videos up to 50 MB."}</p>
+      {busy ? (
+        <div className="mt-3" aria-live="polite">
+          <div className="h-1 overflow-hidden bg-chip">
+            <div className="h-full bg-terra" style={{ width: `${progress}%` }} />
+          </div>
+          <p className="nums mt-1 text-xs text-muted">{progress}%</p>
+        </div>
+      ) : null}
+      {error ? <p className="mt-2 text-sm text-terra" role="alert">{error}</p> : null}
       <button type="button" className="btn btn-primary mt-3" onClick={() => input.current?.click()} disabled={busy || slides.length >= 8}>
         {slides.length ? "Add more" : "Choose files"}
       </button>
-      <input ref={input} className="sr-only" type="file" accept="image/*,video/mp4,video/webm,video/quicktime" multiple onChange={(event) => void add(event.target.files)} />
+      <input ref={input} className="sr-only" type="file" accept="image/*,video/*,.mov,.mp4,.m4v,.webm,.3gp" multiple onChange={(event) => void add(event.target.files)} />
     </div>
   );
 }

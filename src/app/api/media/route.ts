@@ -5,6 +5,7 @@ import { readBounded } from "@/lib/body";
 import { one, sql } from "@/lib/db";
 import { asNum } from "@/lib/format";
 import { assertSameOrigin, HttpError, jsonError } from "@/lib/http";
+import { sniffMedia } from "@/lib/media-type";
 
 export async function POST(req: Request) {
   try {
@@ -19,11 +20,11 @@ export async function POST(req: Request) {
       body: bytesIn,
     }).formData();
     const file = form.get("file");
-    if (!(file instanceof File)) throw new HttpError(400, "Choose a photo.");
-    if (file.size <= 0 || file.size > 28_000_000) throw new HttpError(400, "Use a photo under 4.5 MB or a video under 28 MB.");
+    if (!(file instanceof File)) throw new HttpError(400, "Choose a photo or video.");
+    if (file.size <= 0 || file.size > 28_000_000) throw new HttpError(400, "Use a photo under 4.5 MB. Videos upload in smaller pieces and can be up to 50 MB.");
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const mime = sniff(bytes);
-    if (!mime) throw new HttpError(400, "Use a JPEG, PNG, WebP, MP4, or WebM file.");
+    const mime = sniffMedia(bytes);
+    if (!mime) throw new HttpError(400, "Use a JPEG, PNG, WebP, MOV, MP4, M4V, WebM, or 3GP file.");
     if (mime.startsWith("image/") && file.size > 4_500_000) throw new HttpError(400, "Use a photo under 4.5 MB.");
     if (mime.startsWith("video/")) {
       const videos = await one<{ n: number }>(`select count(*)::int as n from media where owner_id = $1 and mime like 'video/%'`, [user.id]);
@@ -39,25 +40,4 @@ export async function POST(req: Request) {
   } catch (error) {
     return jsonError(error);
   }
-}
-
-function sniff(buf: Uint8Array) {
-  if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
-  if (buf.length > 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "image/png";
-  if (
-    buf.length > 12 &&
-    buf[0] === 0x52 &&
-    buf[1] === 0x49 &&
-    buf[2] === 0x46 &&
-    buf[3] === 0x46 &&
-    buf[8] === 0x57 &&
-    buf[9] === 0x45 &&
-    buf[10] === 0x42 &&
-    buf[11] === 0x50
-  ) {
-    return "image/webp";
-  }
-  if (buf.length > 12 && buf[4] === 0x66 && buf[5] === 0x74 && buf[6] === 0x79 && buf[7] === 0x70) return "video/mp4";
-  if (buf.length > 4 && buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) return "video/webm";
-  return null;
 }
