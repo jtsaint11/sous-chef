@@ -2,15 +2,18 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { BlockButton, FollowButton } from "@/components/engage";
-import { CloseIcon } from "@/components/icons";
+import { CloseIcon, MinusIcon, PlusIcon } from "@/components/icons";
 import { Avatar, Badge } from "@/components/ui";
 import { act } from "@/lib/client";
 import type { Role } from "@/lib/types";
 
 const BIO_MAX = 280;
+const STAGE = 272;
+const EXPORT = 512;
+const RAW_MAX = 30_000_000;
 
 export function ProfileHeader({
   displayName,
@@ -115,6 +118,7 @@ function Editor({
   const [preview, setPreview] = useState(avatarUrl);
   const [file, setFile] = useState<Blob | null>(null);
   const [removed, setRemoved] = useState(false);
+  const [adjust, setAdjust] = useState<LoadedPhoto | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -122,12 +126,29 @@ function Editor({
     if (!next) return;
     setError("");
     try {
-      const blob = await squareAvatar(next);
+      const loaded = await loadPhoto(next);
+      setAdjust((current) => {
+        current?.close();
+        return loaded;
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't read that photo.");
+    }
+  }
+
+  async function applyCrop(zoom: number, pan: { x: number; y: number }) {
+    if (!adjust) return;
+    setError("");
+    try {
+      const blob = await exportCrop(adjust, zoom, pan);
+      if (preview.startsWith("blob:")) URL.revokeObjectURL(preview);
       setFile(blob);
       setRemoved(false);
       setPreview(URL.createObjectURL(blob));
+      adjust.close();
+      setAdjust(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't read that photo.");
+      setError(err instanceof Error ? err.message : "Couldn't prepare that photo.");
     }
   }
 
@@ -171,9 +192,13 @@ function Editor({
               New photo
               <input
                 type="file"
-                accept="image/jpeg,image/png,image/webp"
+                accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
                 className="sr-only"
-                onChange={(event) => void onFile(event.target.files?.[0] ?? null)}
+                onChange={(event) => {
+                  const picked = event.target.files?.[0] ?? null;
+                  event.target.value = "";
+                  void onFile(picked);
+                }}
               />
             </label>
             {preview && !removed ? (
@@ -211,29 +236,231 @@ function Editor({
           {busy ? "Saving…" : "Save"}
         </button>
       </div>
+      {adjust ? (
+        <PhotoAdjuster
+          photo={adjust}
+          onApply={(zoom, pan) => void applyCrop(zoom, pan)}
+          onCancel={() => {
+            adjust.close();
+            setAdjust(null);
+          }}
+          onReplace={(next) => void onFile(next)}
+        />
+      ) : null}
     </div>,
     document.body,
   );
 }
 
-async function squareAvatar(file: File) {
-  if (!file.type.startsWith("image/")) throw new Error("Use a JPEG, PNG, or WebP photo.");
-  if (file.size > 12_000_000) throw new Error("Choose a photo under 12 MB.");
-  const bitmap = await createImageBitmap(file);
-  const side = Math.min(bitmap.width, bitmap.height);
+function PhotoAdjuster({
+  photo,
+  onApply,
+  onCancel,
+  onReplace,
+}: {
+  photo: LoadedPhoto;
+  onApply: (zoom: number, pan: { x: number; y: number }) => void;
+  onCancel: () => void;
+  onReplace: (file: File) => void;
+}) {
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const zoomRef = useRef(1);
+  const panRef = useRef({ x: 0, y: 0 });
+  const drag = useRef<{ x: number; y: number; pan: { x: number; y: number } } | null>(null);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ distance: number; zoom: number } | null>(null);
+  const base = Math.max(STAGE / photo.width, STAGE / photo.height);
+  const drawW = photo.width * base * zoom;
+  const drawH = photo.height * base * zoom;
+
+  function commit(nextZoom: number, nextPan: { x: number; y: number }) {
+    const clampedZoom = Math.min(3, Math.max(1, nextZoom));
+    const clampedPan = clampPan(nextPan, clampedZoom, photo);
+    zoomRef.current = clampedZoom;
+    panRef.current = clampedPan;
+    setZoom(clampedZoom);
+    setPan(clampedPan);
+  }
+
+  function pointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()];
+      pinch.current = { distance: Math.hypot(a.x - b.x, a.y - b.y), zoom: zoomRef.current };
+      drag.current = null;
+      return;
+    }
+    drag.current = { x: event.clientX, y: event.clientY, pan: panRef.current };
+  }
+
+  function pointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!pointers.current.has(event.pointerId)) return;
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.current.size === 2 && pinch.current) {
+      const [a, b] = [...pointers.current.values()];
+      const distance = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch.current.distance > 0) commit(pinch.current.zoom * (distance / pinch.current.distance), panRef.current);
+      return;
+    }
+    if (!drag.current) return;
+    commit(zoomRef.current, {
+      x: drag.current.pan.x + event.clientX - drag.current.x,
+      y: drag.current.pan.y + event.clientY - drag.current.y,
+    });
+  }
+
+  function pointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    pointers.current.delete(event.pointerId);
+    drag.current = null;
+    if (pointers.current.size < 2) pinch.current = null;
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/40 p-3 sm:items-center"
+      onClick={(event) => {
+        event.stopPropagation();
+        onCancel();
+      }}
+    >
+      <div
+        className="w-full max-w-sm border border-line bg-[#FAF9F6] p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-3xl">Adjust profile photo</h2>
+          <button type="button" aria-label="Cancel" onClick={onCancel} className="grid h-9 w-9 place-items-center">
+            <CloseIcon size={18} />
+          </button>
+        </div>
+        <div
+          data-crop-stage
+          className="relative mx-auto mt-4 touch-none overflow-hidden bg-ink"
+          style={{ width: STAGE, height: STAGE }}
+          onPointerDown={pointerDown}
+          onPointerMove={pointerMove}
+          onPointerUp={pointerUp}
+          onPointerCancel={pointerUp}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={photo.url}
+            alt=""
+            draggable={false}
+            className="absolute max-w-none select-none"
+            style={{ width: drawW, height: drawH, left: (STAGE - drawW) / 2 + pan.x, top: (STAGE - drawH) / 2 + pan.y }}
+          />
+          <div className="pointer-events-none absolute inset-0 rounded-full" style={{ boxShadow: "0 0 0 2000px rgba(20,20,19,0.55)" }} />
+          <div className="pointer-events-none absolute inset-0 rounded-full border border-white/80" />
+        </div>
+        <div className="mt-4 flex items-center gap-2">
+          <button type="button" aria-label="Zoom out" className="grid h-9 w-9 place-items-center border border-line bg-white" onClick={() => commit(zoom - 0.15, pan)}>
+            <MinusIcon size={16} />
+          </button>
+          <input
+            aria-label="Zoom"
+            type="range"
+            min={1}
+            max={3}
+            step={0.01}
+            value={zoom}
+            className="w-full accent-[#E85D04]"
+            onChange={(event) => commit(Number(event.target.value), pan)}
+          />
+          <button type="button" aria-label="Zoom in" className="grid h-9 w-9 place-items-center border border-line bg-white" onClick={() => commit(zoom + 0.15, pan)}>
+            <PlusIcon size={16} />
+          </button>
+        </div>
+        <div className="mt-2 flex items-center justify-between text-xs text-muted">
+          <span className="nums">{zoom.toFixed(1)}x</span>
+          <button type="button" className="font-semibold text-ink" onClick={() => commit(1, { x: 0, y: 0 })}>Reset</button>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button type="button" className="btn btn-primary" onClick={() => onApply(zoom, pan)}>Save photo</button>
+          <label className="btn btn-ghost cursor-pointer">
+            Choose another
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
+              className="sr-only"
+              onChange={(event) => {
+                const picked = event.target.files?.[0];
+                event.target.value = "";
+                if (picked) onReplace(picked);
+              }}
+            />
+          </label>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type LoadedPhoto = {
+  url: string;
+  image: CanvasImageSource;
+  width: number;
+  height: number;
+  close: () => void;
+};
+
+async function loadPhoto(file: File): Promise<LoadedPhoto> {
+  if (file.size > RAW_MAX) throw new Error("Choose a photo under 30 MB.");
+  const type = file.type.toLowerCase();
+  if (!type.startsWith("image/") && !/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)) {
+    throw new Error("Use a JPEG, PNG, WebP, or HEIC photo.");
+  }
+  if (typeof createImageBitmap === "function") {
+    try {
+      const bitmap = await createImageBitmap(file);
+      const url = URL.createObjectURL(file);
+      return { url, image: bitmap, width: bitmap.width, height: bitmap.height, close: () => { bitmap.close(); URL.revokeObjectURL(url); } };
+    } catch {
+      // HEIC only decodes in some browsers. Fall through to an image element.
+    }
+  }
+  const url = URL.createObjectURL(file);
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const element = new Image();
+    element.onload = () => resolve(element);
+    element.onerror = () => reject(new Error("This photo format isn't supported here. Choose a JPEG or PNG."));
+    element.src = url;
+  });
+  return { url, image: img, width: img.naturalWidth, height: img.naturalHeight, close: () => URL.revokeObjectURL(url) };
+}
+
+function clampPan(pan: { x: number; y: number }, zoom: number, photo: LoadedPhoto) {
+  const base = Math.max(STAGE / photo.width, STAGE / photo.height);
+  const limitX = Math.max(0, (photo.width * base * zoom - STAGE) / 2);
+  const limitY = Math.max(0, (photo.height * base * zoom - STAGE) / 2);
+  return {
+    x: Math.min(limitX, Math.max(-limitX, pan.x)),
+    y: Math.min(limitY, Math.max(-limitY, pan.y)),
+  };
+}
+
+async function exportCrop(photo: LoadedPhoto, zoom: number, pan: { x: number; y: number }) {
   const canvas = document.createElement("canvas");
-  canvas.width = 400;
-  canvas.height = 400;
+  canvas.width = EXPORT;
+  canvas.height = EXPORT;
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Couldn't read that photo.");
-  ctx.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 400, 400);
-  bitmap.close();
-  const blob = await blobOf(canvas, "image/webp", 0.82) ?? await blobOf(canvas, "image/jpeg", 0.82);
+  if (!ctx) throw new Error("Couldn't prepare that photo.");
+  const ratio = EXPORT / STAGE;
+  const base = Math.max(STAGE / photo.width, STAGE / photo.height);
+  const drawW = photo.width * base * zoom * ratio;
+  const drawH = photo.height * base * zoom * ratio;
+  ctx.drawImage(
+    photo.image,
+    ((STAGE - photo.width * base * zoom) / 2 + pan.x) * ratio,
+    ((STAGE - photo.height * base * zoom) / 2 + pan.y) * ratio,
+    drawW,
+    drawH,
+  );
+  const blob = (await blobOf(canvas, "image/jpeg", 0.85)) ?? (await blobOf(canvas, "image/webp", 0.85));
   if (!blob) throw new Error("Couldn't prepare that photo.");
-  if (blob.size <= 250_000) return blob;
-  const smaller = await blobOf(canvas, blob.type, 0.62);
-  if (!smaller || smaller.size > 250_000) throw new Error("That photo is still too large.");
-  return smaller;
+  return blob;
 }
 
 function blobOf(canvas: HTMLCanvasElement, type: string, quality: number) {

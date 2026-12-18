@@ -4,14 +4,14 @@ import { readBounded } from "@/lib/body";
 import { sql, transaction } from "@/lib/db";
 import { assertSameOrigin, HttpError, jsonError } from "@/lib/http";
 
-const MAX = 250_000;
+const MAX = 2_000_000;
 
 export async function POST(req: Request) {
   try {
     assertSameOrigin(req);
     const user = await getCurrentUser();
     if (!user) throw new HttpError(401, "Sign in first.");
-    const bytes = await readBounded(req, MAX, "Use a smaller profile photo.");
+    const bytes = await readBounded(req, MAX, "That profile photo couldn't be saved. Try another crop.");
     const mime = sniff(bytes);
     if (!mime) throw new HttpError(400, "Use a JPEG, PNG, or WebP photo.");
     const url = `/api/avatar/${encodeURIComponent(user.id)}?v=${Date.now()}`;
