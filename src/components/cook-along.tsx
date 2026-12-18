@@ -179,7 +179,7 @@ export function CookAlong({
             <h1 className="mt-3 max-w-4xl font-display text-4xl leading-tight sm:text-6xl">{step.body}</h1>
             {timer ? (
               <div className="mt-10">
-                <p className="font-display text-7xl tabular-nums text-[#F59E0B] drop-shadow-[0_0_28px_rgba(245,158,11,0.55)] sm:text-8xl">{clock(left)}</p>
+                <p className="nums font-display text-7xl text-[#E85D04] sm:text-8xl">{clock(left)}</p>
                 <div className="mt-4 flex flex-wrap gap-3">
                   <button
                     type="button"
@@ -213,8 +213,8 @@ export function CookAlong({
         ) : null}
         {index > steps.length ? (
           <div className="relative mx-auto w-full max-w-xl text-[#241c17]">
-            <p className="text-sm uppercase tracking-[0.18em] text-[#F59E0B]">You cooked it</p>
-            <h1 className="mt-2 font-display text-4xl text-[#f6efe6] sm:text-5xl">Post the plate. Keep the streak.</h1>
+            <p className="text-sm uppercase tracking-[0.18em] text-[#E85D04]">You cooked it</p>
+            <h1 className="mt-2 font-display text-4xl text-[#f6efe6] sm:text-5xl">Post the plate.</h1>
             <ConfettiBurst />
             <div className="mt-6">
               <CookForm
@@ -233,7 +233,7 @@ export function CookAlong({
         </button>
         <button
           type="button"
-          className="btn bg-[#E04F2E] py-5 text-lg text-white"
+          className="btn bg-[#E85D04] py-5 text-lg text-white"
           disabled={index >= last}
           onClick={() => setIndex((value) => Math.min(last, value + 1))}
         >

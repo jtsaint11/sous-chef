@@ -3,12 +3,13 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Carousel } from "@/components/carousel";
 import { BlockButton, FollowButton, LikeButton, ReportButton, SubmitButton } from "@/components/engage";
+import { IngredientList } from "@/components/ingredients";
 import { SendButton } from "@/components/share";
 import { Thread } from "@/components/thread";
 import { AuthorLine, Photo } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { getChallenge, getRecipe } from "@/lib/data";
-import { ago, clock, ingredientLine, minutesLabel } from "@/lib/format";
+import { ago, clock, minutesLabel } from "@/lib/format";
 import type { LineageNode } from "@/lib/types";
 
 export const metadata = { title: "Recipe" };
@@ -50,42 +51,10 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
   const signedIn = Boolean(user);
 
   return (
-    <article>
-      <div className="overflow-hidden rounded-3xl border border-line">
-        <Carousel slides={recipe.media} label={recipe.title} />
-      </div>
-      <div className="mt-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex flex-wrap gap-2">
-            {recipe.tags.map((tag) => (
-              <span key={tag} className="rounded-full bg-chip px-3 py-1 text-xs font-semibold uppercase tracking-wide text-muted">
-                {tag}
-              </span>
-            ))}
-          </div>
-          <h1 className="mt-3 font-display text-4xl leading-tight sm:text-5xl">{recipe.title}</h1>
-          <p className="mt-3 max-w-2xl text-lg leading-relaxed text-muted">{recipe.description}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href={`/recipes/${recipe.slug}/cook`} className="btn btn-olive">
-            Cook along
-          </Link>
-          <Link href={signedIn ? `/recipes/new?from=${recipe.slug}` : `/sign-in?next=${encodeURIComponent(`/recipes/new?from=${recipe.slug}`)}`} className="btn btn-primary">
-            Remix recipe
-          </Link>
-        </div>
-      </div>
-
-      {recipe.parent ? (
-        <p className="mt-4 rounded-2xl bg-chip px-4 py-3 text-sm">
-          Remixed from{" "}
-          <Link href={`/recipes/${recipe.parent.slug}`} className="font-semibold text-terra">
-            {`@${recipe.parent.username}'s ${recipe.parent.title}`}
-          </Link>
-        </p>
-      ) : null}
-
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+    <article className="mx-auto max-w-[640px]">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{recipe.tags.slice(0, 3).join(" · ")}</p>
+      <h1 className="mt-2 font-display text-4xl leading-[1.05] tracking-[-0.03em] sm:text-5xl">{recipe.title}</h1>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <AuthorLine
           username={recipe.author.username}
           displayName={recipe.author.displayName}
@@ -93,40 +62,54 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
           role={recipe.author.role}
           neighborhood={recipe.author.neighborhood}
         />
-        <div className="flex flex-wrap items-center gap-3">
-          {recipe.isAuthor ? null : <FollowButton username={recipe.author.username} following={recipe.following} signedIn={signedIn} />}
+        <div className="flex items-center gap-3">
+          {recipe.isAuthor ? null : <FollowButton username={recipe.author.username} following={recipe.following} signedIn={signedIn} variant="text" />}
           <LikeButton targetType="recipe" targetId={recipe.id} liked={recipe.liked} count={recipe.likeCount} signedIn={signedIn} />
           <SendButton signedIn={signedIn} targetType="recipe" targetId={recipe.id} />
         </div>
       </div>
+      <div className="-mx-4 mt-5 overflow-hidden border-y border-line md:mx-0 md:border">
+        <Carousel slides={recipe.media} label={recipe.title} />
+      </div>
+      <p className="mt-6 font-display text-xl italic leading-relaxed">{recipe.description}</p>
+      <p className="nums mt-3 text-sm text-muted">
+        {minutesLabel(recipe.prep)} prep · {minutesLabel(recipe.cook)} cook · {recipe.servings} servings
+        {recipe.difficulty ? ` · ${recipe.difficulty === "chef" ? "Chef" : recipe.difficulty === "medium" ? "Medium" : "Easy"}` : ""}
+      </p>
+      <div className="mt-5 flex flex-wrap items-center gap-4">
+        <Link href={`/recipes/${recipe.slug}/cook`} className="btn btn-primary">
+          Start Cook-Along
+        </Link>
+        <Link href={signedIn ? `/recipes/new?from=${recipe.slug}` : `/sign-in?next=${encodeURIComponent(`/recipes/new?from=${recipe.slug}`)}`} className="text-sm font-semibold">
+          Remix this recipe
+        </Link>
+      </div>
 
-      <dl className={`mt-6 grid gap-3 text-center ${recipe.difficulty ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}>
-        <Meta label="Prep" value={minutesLabel(recipe.prep)} />
-        <Meta label="Cook" value={minutesLabel(recipe.cook)} />
-        <Meta label="Serves" value={String(recipe.servings)} />
-        {recipe.difficulty ? <Meta label="Level" value={recipe.difficulty === "chef" ? "Chef" : recipe.difficulty === "medium" ? "Medium" : "Easy"} /> : null}
-      </dl>
+      {recipe.parent ? (
+        <p className="mt-5 border-t border-line pt-4 text-sm">
+          Remixed from{" "}
+          <Link href={`/recipes/${recipe.parent.slug}`} className="font-semibold text-terra">
+            {`@${recipe.parent.username}'s ${recipe.parent.title}`}
+          </Link>
+        </p>
+      ) : null}
 
-      <div className="mt-10 grid gap-10 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <div className="mt-10">
         <section>
           <h2 className="font-display text-3xl">Ingredients</h2>
-          <ul className="mt-4 space-y-2">
-            {recipe.ingredients.map((item, index) => (
-              <li key={index} className="border-b border-line py-2 leading-snug">
-                {ingredientLine(item)}
-              </li>
-            ))}
-          </ul>
+          <div className="mt-2">
+            <IngredientList items={recipe.ingredients} />
+          </div>
         </section>
-        <section>
+        <section className="mt-10">
           <h2 className="font-display text-3xl">Steps</h2>
-          <ol className="mt-4 space-y-5">
+          <ol className="mt-4 space-y-8">
             {recipe.steps.map((step, index) => (
               <li key={index} className="flex gap-4">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-olive font-display text-paper">{index + 1}</span>
+                <span className="font-display text-2xl leading-none text-terra">{index + 1}</span>
                 <div>
                   <p className="text-lg leading-relaxed">{step.body}</p>
-                  {step.timerSeconds ? <p className="mt-1 text-sm font-semibold text-terra">Timer {clock(step.timerSeconds)}</p> : null}
+                  {step.timerSeconds ? <p className="nums mt-1 text-sm text-muted">Timer {clock(step.timerSeconds)}</p> : null}
                 </div>
               </li>
             ))}
@@ -178,15 +161,6 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
   );
 }
 
-function Meta({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-3xl bg-paper px-3 py-4">
-      <dt className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</dt>
-      <dd className="mt-1 font-display text-2xl">{value}</dd>
-    </div>
-  );
-}
-
 function Lineage({ nodes, currentId }: { nodes: LineageNode[]; currentId: string }) {
   if (nodes.length < 2) return null;
   const rows: { node: LineageNode; depth: number }[] = [];
@@ -201,18 +175,18 @@ function Lineage({ nodes, currentId }: { nodes: LineageNode[]; currentId: string
     <section className="mt-12">
       <h2 className="font-display text-3xl">Lineage</h2>
       <p className="mt-1 text-sm text-muted">Original, then every remix that kept the method.</p>
-      <ol className="relative mt-5 space-y-5 border-l-2 border-[#E04F2E]/30 pl-6">
+      <ol className="relative mt-5 space-y-5 border-l border-line pl-6">
         {rows.map(({ node, depth }) => (
           <li key={node.id} className="relative">
-            <span className={`absolute -left-[1.85rem] top-1.5 h-3.5 w-3.5 rounded-full border-2 border-white ${node.id === currentId ? "bg-terra" : "bg-[#F59E0B]"}`} />
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted">{depth === 0 ? "Original" : "Remix"} · @{node.username}</p>
+            <span className={`absolute -left-[1.7rem] top-2 h-2.5 w-2.5 rounded-full ${node.id === currentId ? "bg-terra" : "bg-line"}`} />
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{depth === 0 ? "Original" : "Remix"} · @{node.username}</p>
             <Link href={`/recipes/${node.slug}`} className={`font-display text-2xl leading-tight ${node.id === currentId ? "text-terra" : ""}`}>
               {node.title}
             </Link>
             {node.tweaks.length ? (
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {node.tweaks.map((tweak) => (
-                  <span key={tweak} className="rounded-full bg-[#FFF4DE] px-2.5 py-1 text-xs font-semibold text-[#8A5A00]">
+                  <span key={tweak} className="border border-line px-2 py-1 text-xs text-muted">
                     {tweak}
                   </span>
                 ))}

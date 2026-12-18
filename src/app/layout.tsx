@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
+import { Newsreader, Plus_Jakarta_Sans } from "next/font/google";
 import { Suspense } from "react";
 import { SiteChrome } from "@/components/chrome";
 import { getCurrentUser } from "@/lib/auth";
@@ -9,7 +9,7 @@ import { getKitchen } from "@/lib/progress";
 import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta" });
-const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces" });
+const newsreader = Newsreader({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-newsreader" });
 
 export const metadata: Metadata = {
   title: { default: "Sous Chef", template: "%s · Sous Chef" },
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${jakarta.variable} ${fraunces.variable} h-full`}>
+    <html lang="en" className={`${jakarta.variable} ${newsreader.variable} h-full`}>
       <body className="min-h-full antialiased">
         <Suspense fallback={<div className="h-14 border-b border-line bg-bg" />}>
           <Frame>{children}</Frame>

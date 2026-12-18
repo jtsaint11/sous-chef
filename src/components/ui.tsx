@@ -6,12 +6,12 @@ export function Avatar({ name, hue, size = 40 }: { name: string; hue: number; si
   return (
     <span
       aria-hidden
-      className="inline-grid shrink-0 place-items-center rounded-full font-display text-white shadow-sm"
+      className="inline-grid shrink-0 place-items-center rounded-full font-display text-white"
       style={{
         width: size,
         height: size,
-        fontSize: size * 0.42,
-        background: `linear-gradient(145deg, hsl(${hue} 52% 42%), hsl(${(hue + 24) % 360} 42% 26%))`,
+        fontSize: Math.max(10, size * 0.4),
+        background: `hsl(${hue} 28% 32%)`,
       }}
     >
       {letter}
@@ -30,7 +30,7 @@ export function Photo({ src, alt, className = "" }: { src: string; alt: string; 
 
 export function Badge({ role }: { role: Role }) {
   if (role !== "chef") return null;
-  return <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-olive">Chef</span>;
+  return <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted">Chef</span>;
 }
 
 export function AuthorLine({

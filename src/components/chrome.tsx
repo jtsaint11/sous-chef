@@ -1,22 +1,31 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { BellIcon, BookmarkIcon, CloseIcon, FlameIcon, HomeIcon, MessageIcon, PlusIcon, SearchIcon, Wordmark } from "@/components/icons";
+import {
+  BellIcon,
+  BookmarkIcon,
+  CloseIcon,
+  HomeIcon,
+  MessageIcon,
+  PlusIcon,
+  SearchIcon,
+  Wordmark,
+} from "@/components/icons";
 import { postJson } from "@/lib/client";
 import { tap } from "@/lib/haptics";
 import type { DemoCook, Kitchen, Rail, SessionUser } from "@/lib/types";
 import { RewardHost } from "./reward";
-import { Avatar, Badge } from "./ui";
+import { Avatar } from "./ui";
 
 export function SiteChrome({
   user,
   demos,
   unread,
   messages,
-  kitchen,
+  kitchen: _kitchen,
   rail,
   suggested,
   children,
@@ -30,75 +39,83 @@ export function SiteChrome({
   suggested: DemoCook[];
   children: ReactNode;
 }) {
+  void _kitchen;
   const path = usePathname();
+  const params = useSearchParams();
   const profile = user ? `/u/${user.username}` : "/sign-in";
-  const streak = kitchen?.streak ?? 0;
-  const [lifted, setLifted] = useState(false);
+  const following = path === "/" && params.get("feed") === "following";
+  const followingHref = user ? "/?feed=following" : "/sign-in?next=%2F%3Ffeed%3Dfollowing";
   return (
-    <div className="md:grid md:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,600px)_300px] xl:justify-center">
-      <aside className="sticky top-0 hidden h-screen flex-col border-r border-line bg-white/80 px-4 py-6 shadow-[8px_0_30px_rgba(70,40,20,0.03)] backdrop-blur-md md:flex">
-        <Link href="/" aria-label="Sous Chef">
+    <div className="md:grid md:grid-cols-[188px_minmax(0,1fr)] xl:mx-auto xl:max-w-[1120px] xl:grid-cols-[188px_560px_272px]">
+      <aside className="sticky top-0 hidden h-screen flex-col border-r border-line bg-bg px-3 py-6 md:flex">
+        <Link href="/" aria-label="Sous Chef" className="px-2">
           <Wordmark />
         </Link>
-        <nav className="mt-8 grid gap-1 text-[15px] font-semibold">
-          <RailLink href="/" active={path === "/"}>Feed</RailLink>
-          <RailLink href="/explore" active={path.startsWith("/explore")}>Explore</RailLink>
-          <RailLink href="/new" active={path === "/new"}>Create</RailLink>
-          <RailLink href="/cookbook" active={path.startsWith("/cookbook")}>Cookbook</RailLink>
-          <RailLink href="/messages" active={path.startsWith("/messages")}>Messages {messages ? <span className="nums ml-auto rounded-full bg-ink px-2 py-0.5 text-xs text-white">{messages}</span> : null}</RailLink>
-          <RailLink href="/challenge" active={path.startsWith("/challenge")}>Citrus Week</RailLink>
-          <RailLink href={profile} active={path.startsWith("/u/") && path.endsWith(user?.username ?? "/missing")}>Profile</RailLink>
-          <RailLink href="/notifications" active={path.startsWith("/notifications")}>
-            Alerts {unread ? <span className="ml-auto rounded-full bg-terra px-2 py-0.5 text-xs text-white">{unread}</span> : null}
+        <nav className="mt-8 grid gap-0.5 text-[15px]">
+          <RailLink href="/" active={path === "/"} icon={<HomeIcon size={22} />}>Home</RailLink>
+          <RailLink href="/explore" active={path.startsWith("/explore")} icon={<SearchIcon size={22} />}>Explore</RailLink>
+          <RailLink href="/new" active={path === "/new"} icon={<PlusIcon size={22} />}>Create</RailLink>
+          <RailLink href="/cookbook" active={path.startsWith("/cookbook")} icon={<BookmarkIcon size={22} />}>Cookbook</RailLink>
+          <RailLink href="/messages" active={path.startsWith("/messages")} icon={<MessageIcon size={22} />}>
+            Messages
+            {messages ? <span className="nums ml-auto text-xs font-semibold text-terra">{messages}</span> : null}
+          </RailLink>
+          <RailLink href={profile} active={Boolean(user) && path === profile} icon={user ? <Avatar name={user.displayName} hue={user.hue} size={22} /> : <span className="h-[22px] w-[22px] rounded-full border border-line" />}>
+            Profile
           </RailLink>
         </nav>
-        <div className="mt-auto">
-          <AccountButton user={user} demos={demos} streak={streak} />
+        <div className="mt-auto space-y-2">
+          <Link href="/notifications" className={`flex items-center gap-3 rounded-lg px-2 py-2 text-sm ${path.startsWith("/notifications") ? "text-ink" : "text-muted hover:text-ink"}`}>
+            <BellIcon size={20} />
+            Alerts
+            {unread ? <span className="nums ml-auto text-xs font-semibold text-terra">{unread}</span> : null}
+          </Link>
+          <AccountButton user={user} demos={demos} />
         </div>
       </aside>
 
-      <div className="flex h-[calc(100dvh-5.25rem-env(safe-area-inset-bottom))] min-w-0 flex-col md:block md:h-auto">
-        <header className={`z-40 flex h-14 shrink-0 items-center justify-between border-b bg-[#FAF8F5]/80 px-4 backdrop-blur-md md:hidden ${lifted ? "border-line shadow-[0_8px_24px_rgba(26,23,21,0.06)]" : "border-transparent"}`}>
-          <Link href="/" aria-label="Sous Chef">
-            <Wordmark className="[&_span]:text-xl" />
-          </Link>
-          <div className="flex items-center gap-2">
-            {user ? (
-              <Link href={profile} className="inline-flex items-center gap-1 rounded-full bg-[#FFF4DE] px-2.5 py-1 text-xs font-bold text-[#8A5A00]">
-                <FlameIcon size={14} /> {streak}d
+      <div className="flex h-dvh min-w-0 flex-col md:block md:h-auto">
+        <header className="sticky top-0 z-40 shrink-0 border-b border-line bg-[#FAF9F6]/90 backdrop-blur-md md:hidden">
+          <div className="flex h-12 items-center justify-between px-4">
+            <Link href="/" aria-label="Sous Chef">
+              <span className="font-display text-[1.35rem] leading-none tracking-[-0.03em]">Sous Chef</span>
+            </Link>
+            <div className="flex items-center gap-1">
+              <Link href="/notifications" className="relative grid h-9 w-9 place-items-center" aria-label="Alerts">
+                <BellIcon size={20} />
+                {unread ? <span className="nums absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-terra" /> : null}
               </Link>
-            ) : null}
-            <Link href="/messages" className="relative grid h-9 w-9 place-items-center" aria-label="Messages" onClick={() => tap(8)}>
-              <MessageIcon size={20} />
-              {messages ? <span className="nums absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-ink px-1 text-[10px] font-bold text-white">{messages > 9 ? "9+" : messages}</span> : null}
-            </Link>
-            <Link href="/notifications" className="relative grid h-9 w-9 place-items-center" aria-label="Notifications">
-              <BellIcon size={20} />
-              {unread ? <span className="absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-terra px-1 text-[10px] font-bold text-white shadow-[0_0_10px_#E04F2E]">{unread > 9 ? "9+" : unread}</span> : null}
-            </Link>
-            <AccountButton user={user} demos={demos} streak={streak} compact />
+              <AccountButton user={user} demos={demos} compact />
+            </div>
           </div>
+          {path === "/" ? (
+            <div className="flex justify-center gap-8 text-[13px] font-semibold">
+              <FeedTab href="/" active={!following}>For You</FeedTab>
+              <FeedTab href={followingHref} active={following}>Following</FeedTab>
+            </div>
+          ) : null}
         </header>
-        <div className={`min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-4 pb-6 md:overflow-visible md:py-6 md:pb-10 xl:px-6 ${path === "/" ? "snap-y snap-proximity" : ""}`} onScroll={(event) => setLifted(event.currentTarget.scrollTop > 4)}>{children}</div>
+        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 pb-24 md:overflow-visible md:px-0 md:py-8 md:pb-16">{children}</div>
       </div>
 
-      <aside className="sticky top-0 hidden h-screen overflow-auto border-l border-line bg-white px-4 py-6 xl:block">
+      <aside className="sticky top-0 hidden h-screen overflow-auto px-5 py-8 xl:block">
         <RightRail rail={rail} suggested={suggested} />
-        <p className="mt-8 text-xs leading-relaxed text-muted">Food photography from Unsplash. The cooks are fictional.</p>
+        <p className="mt-8 text-[11px] leading-relaxed text-muted">Food photography from Unsplash. The cooks are fictional.</p>
       </aside>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 md:hidden">
-        <div className="relative grid h-16 grid-cols-5 items-center rounded-full border border-white/80 bg-[#FAF8F5]/80 shadow-[0_12px_40px_rgba(70,40,20,0.14)] backdrop-blur-md">
-          <Tab href="/" label="Feed" active={path === "/"}><HomeIcon size={22} /></Tab>
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/85 backdrop-blur-md md:hidden">
+        <div className="grid h-14 grid-cols-5 items-end pb-[max(0.35rem,env(safe-area-inset-bottom))]">
+          <Tab href="/" label="Home" active={path === "/"}><HomeIcon size={22} /></Tab>
           <Tab href="/explore" label="Explore" active={path.startsWith("/explore")}><SearchIcon size={22} /></Tab>
-          <span aria-hidden />
+          <Link href="/new" className="grid place-items-center pb-1" aria-label="Create" onClick={() => tap(8)}>
+            <span className="grid h-9 w-9 place-items-center rounded-full bg-terra text-white">
+              <PlusIcon size={20} />
+            </span>
+          </Link>
           <Tab href="/cookbook" label="Cookbook" active={path.startsWith("/cookbook")}><BookmarkIcon size={22} /></Tab>
           <Tab href={profile} label="Profile" active={Boolean(user) && path === profile}>
-            {user ? <Avatar name={user.displayName} hue={user.hue} size={22} /> : <span className="h-5 w-5 rounded-full bg-line" />}
+            {user ? <Avatar name={user.displayName} hue={user.hue} size={22} /> : <span className="h-5 w-5 rounded-full border border-line" />}
           </Tab>
-          <Link href="/new" className="absolute left-1/2 top-1/2 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-terra text-white shadow-[0_10px_24px_rgba(224,79,46,0.45)]" aria-label="Create">
-            <PlusIcon size={26} />
-          </Link>
         </div>
       </nav>
       <RewardHost />
@@ -106,33 +123,42 @@ export function SiteChrome({
   );
 }
 
-function Tab({ href, label, active, children }: { href: string; label: string; active: boolean; children: ReactNode }) {
+function FeedTab({ href, active, children }: { href: string; active: boolean; children: ReactNode }) {
   return (
-    <Link href={href} onClick={() => tap(8)} className={`grid h-full justify-items-center gap-0.5 self-stretch pt-2 text-[10px] font-semibold ${active ? "text-terra" : "text-muted"}`}>
-      <span className={`grid h-7 w-10 place-items-center rounded-full ${active ? "bg-[#FDE7DC]" : ""}`}>{children}</span>
-      {label}
+    <Link href={href} className={`relative py-2 ${active ? "text-ink" : "text-muted"}`}>
+      {children}
+      {active ? <span className="absolute inset-x-0 -bottom-px h-px bg-ink" /> : null}
     </Link>
   );
 }
 
-function RailLink({ href, active, children }: { href: string; active: boolean; children: ReactNode }) {
+function Tab({ href, label, active, children }: { href: string; label: string; active: boolean; children: ReactNode }) {
   return (
-    <Link href={href} className={`flex items-center rounded-2xl px-3 py-2.5 ${active ? "bg-chip text-ink" : "text-muted hover:bg-chip"}`}>
+    <Link href={href} onClick={() => tap(8)} aria-label={label} className={`grid h-full place-items-center ${active ? "text-ink" : "text-muted"}`}>
       {children}
     </Link>
   );
 }
 
-function AccountButton({ user, demos, streak, compact }: { user: SessionUser | null; demos: DemoCook[]; streak: number; compact?: boolean }) {
+function RailLink({ href, active, icon, children }: { href: string; active: boolean; icon: ReactNode; children: ReactNode }) {
+  return (
+    <Link href={href} className={`flex items-center gap-3 rounded-lg px-2 py-2.5 ${active ? "font-semibold text-ink" : "text-muted hover:text-ink"}`}>
+      <span className="grid w-6 place-items-center">{icon}</span>
+      <span className="flex min-w-0 flex-1 items-center">{children}</span>
+    </Link>
+  );
+}
+
+function AccountButton({ user, demos, compact }: { user: SessionUser | null; demos: DemoCook[]; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className={compact ? "" : "flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left hover:bg-chip"} onClick={() => setOpen(true)} aria-label="Account">
-        <Avatar name={user?.displayName ?? "Guest"} hue={user?.hue ?? 24} size={compact ? 32 : 40} />
+      <button type="button" className={compact ? "grid h-9 w-9 place-items-center" : "flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-white"} onClick={() => setOpen(true)} aria-label="Account">
+        <Avatar name={user?.displayName ?? "Guest"} hue={user?.hue ?? 24} size={compact ? 28 : 36} />
         {compact ? null : (
           <span className="min-w-0">
-            <span className="block truncate font-semibold">{user ? user.displayName : "Step in"}</span>
-            <span className="flex items-center gap-1 text-xs text-muted">{user ? <><FlameIcon size={12} /> {streak} day streak</> : "Switch a demo cook"}</span>
+            <span className="block truncate text-sm font-semibold">{user ? user.displayName : "Step in"}</span>
+            <span className="block truncate text-xs text-muted">{user ? `@${user.username}` : "Switch a demo cook"}</span>
           </span>
         )}
       </button>
@@ -140,18 +166,18 @@ function AccountButton({ user, demos, streak, compact }: { user: SessionUser | n
         ? createPortal(
         <div className="fixed inset-0 z-50 bg-black/40" onClick={() => setOpen(false)}>
           <div
-            className="absolute inset-x-0 bottom-0 max-h-[80vh] overflow-auto rounded-t-3xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl md:inset-auto md:bottom-6 md:left-6 md:w-[22rem] md:rounded-3xl"
+            className="absolute inset-x-0 bottom-0 max-h-[80vh] overflow-auto border border-line bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:inset-auto md:bottom-6 md:left-6 md:w-[22rem]"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="mb-3 flex items-center justify-between">
-              <p className="font-display text-2xl">Switch demo account</p>
+              <p className="font-display text-2xl">Switch cook</p>
               <button type="button" className="grid h-9 w-9 place-items-center" onClick={() => setOpen(false)} aria-label="Close">
                 <CloseIcon size={18} />
               </button>
             </div>
             {user ? (
-              <div className="mb-3 flex items-center justify-between rounded-2xl bg-chip p-3">
-                <span className="font-semibold">@{user.username}</span>
+              <div className="mb-3 flex items-center justify-between border border-line px-3 py-2">
+                <span className="text-sm font-semibold">@{user.username}</span>
                 <SignOut />
               </div>
             ) : (
@@ -175,63 +201,44 @@ function AccountButton({ user, demos, streak, compact }: { user: SessionUser | n
 }
 
 function RightRail({ rail, suggested }: { rail: Rail; suggested: DemoCook[] }) {
-  const max = Math.max(1, ...rail.podium.map((item) => item.votes));
+  const feature = rail.podium[0];
   return (
     <div className="space-y-6">
-      <section>
-        <div className="flex items-baseline justify-between">
-          <h2 className="font-display text-2xl">Live podium</h2>
-          <Countdown endsAt={rail.endsAt} />
-        </div>
-        <ol className="mt-3 space-y-2">
-          {rail.podium.map((item, index) => (
-            <li key={item.href}>
-              <Link href={item.href} className="flex items-center gap-2">
-                <span className={`grid h-6 w-6 place-items-center rounded-full text-xs font-bold text-white ${index === 0 ? "bg-[#F59E0B]" : index === 1 ? "bg-[#C0C0C0]" : "bg-[#CD7F32]"}`}>{index + 1}</span>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={item.image} alt="" className="h-12 w-12 rounded-xl object-cover" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{item.title}</span>
-                  <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-chip">
-                    <span className="block h-full rounded-full bg-terra" style={{ width: `${Math.max(8, (item.votes / max) * 100)}%` }} />
-                  </span>
+      <form action="/explore" className="relative">
+        <SearchIcon size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+        <input name="q" aria-label="Search" placeholder="Search" className="field pl-9 text-sm" />
+      </form>
+      <section className="border-t border-line pt-5">
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Cooks to follow</h2>
+        {suggested.length === 0 ? <p className="mt-3 text-sm text-muted">You&apos;re already following this table.</p> : null}
+        <ul className="mt-3 space-y-4">
+          {suggested.slice(0, 3).map((cook) => (
+            <li key={cook.username}>
+              <Link href={`/u/${cook.username}`} className="flex items-start gap-3">
+                <Avatar name={cook.displayName} hue={cook.hue} size={36} />
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold">{cook.displayName}</span>
+                  <span className="block truncate text-xs text-muted">@{cook.username}</span>
+                  {cook.bio ? <span className="mt-1 line-clamp-2 block font-display text-[15px] italic leading-snug text-ink/80">{cook.bio}</span> : null}
                 </span>
-                <span className="text-xs font-bold">{item.votes}</span>
               </Link>
             </li>
           ))}
-        </ol>
-        <Link href="/challenge" className="mt-3 inline-block text-sm font-semibold text-terra">Open the showdown</Link>
+        </ul>
       </section>
-      <section>
-        <h2 className="font-display text-2xl">Trending remixes</h2>
-        <div className="mt-3 space-y-2">
-          {rail.remixes.map((item) => (
-            <Link key={item.slug} href={`/recipes/${item.slug}`} className="flex items-center gap-2">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={item.image} alt="" className="h-12 w-12 rounded-xl object-cover" />
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold">{item.title}</span>
-                <span className="text-xs text-muted">@{item.username}</span>
-              </span>
-            </Link>
-          ))}
-        </div>
-      </section>
-      <section>
-        <h2 className="font-display text-2xl">Cooks to follow</h2>
-        {suggested.length === 0 ? <p className="mt-2 text-sm text-muted">You&apos;re already following this table.</p> : null}
-        <div className="mt-3 space-y-2">
-          {suggested.slice(0, 4).map((cook) => (
-            <Link key={cook.username} href={`/u/${cook.username}`} className="flex items-center gap-2">
-              <Avatar name={cook.displayName} hue={cook.hue} size={36} />
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold">{cook.displayName}</span>
-                <span className="text-xs text-muted">@{cook.username}</span>
-              </span>
-            </Link>
-          ))}
-        </div>
+      <section className="border-t border-line pt-5">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Citrus Week</p>
+        <Link href="/challenge" className="mt-3 block">
+          {feature ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={feature.image} alt="" className="aspect-[5/3] w-full object-cover" />
+          ) : null}
+          <span className="mt-2 block font-display text-2xl leading-tight">{feature?.title ?? "This week's ingredient"}</span>
+          <span className="mt-1 flex items-center justify-between text-xs text-muted">
+            <span>The weekly feature</span>
+            <Countdown endsAt={rail.endsAt} />
+          </span>
+        </Link>
       </section>
     </div>
   );
@@ -255,14 +262,14 @@ function Countdown({ endsAt }: { endsAt: string | null }) {
     const id = window.setInterval(tick, 30_000);
     return () => window.clearInterval(id);
   }, [endsAt]);
-  return <span className="text-xs font-bold text-[#8A5A00]">{label}</span>;
+  return <span className="nums">{label}</span>;
 }
 
 export function DemoGrid({ demos }: { demos: DemoCook[] }) {
   return (
-    <div className="no-scrollbar flex flex-nowrap gap-2 overflow-x-auto">
+    <div className="no-scrollbar -mx-4 flex gap-4 overflow-x-auto px-4 md:mx-0 md:px-0">
       {demos.map((demo) => (
-        <div key={demo.username} className="w-56 shrink-0 rounded-2xl bg-white">
+        <div key={demo.username} className="w-52 shrink-0">
           <SwitchCard demo={demo} active={false} />
         </div>
       ))}
@@ -278,7 +285,7 @@ function SwitchCard({ demo, active }: { demo: DemoCook; active: boolean }) {
     <button
       type="button"
       disabled={busy || active}
-      className="flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left hover:bg-chip disabled:opacity-70"
+      className="flex w-full items-center gap-3 py-2 text-left disabled:opacity-70"
       onClick={async () => {
         setBusy(true);
         setError("");
@@ -294,14 +301,11 @@ function SwitchCard({ demo, active }: { demo: DemoCook; active: boolean }) {
     >
       <Avatar name={demo.displayName} hue={demo.hue} size={40} />
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2 font-semibold">
-          {demo.displayName}
-          <Badge role={demo.role} />
-        </span>
+        <span className="block truncate text-sm font-semibold">{demo.displayName}</span>
         <span className="block truncate text-xs text-muted">@{demo.username}</span>
         {error ? <span className="text-xs text-terra">{error}</span> : null}
       </span>
-      <span className="text-xs font-bold text-terra">{active ? "In" : busy ? "…" : "Enter"}</span>
+      <span className="text-xs font-semibold text-terra">{active ? "In" : busy ? "…" : "Enter"}</span>
     </button>
   );
 }

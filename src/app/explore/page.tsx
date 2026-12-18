@@ -5,22 +5,23 @@ import { getFeed } from "@/lib/data";
 
 export const metadata = { title: "Explore" };
 
-export default function Page() {
+export default function Page({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   return (
     <Suspense fallback={<div className="h-96 animate-pulse bg-chip" />}>
-      <Explore />
+      <Explore searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Explore() {
+async function Explore({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const user = await getCurrentUser();
+  const { q } = await searchParams;
   const items = await getFeed("explore", user?.id ?? "", 60);
   return (
-    <div className="mx-auto max-w-[720px] py-4">
-      <h1 className="font-display text-4xl">Explore</h1>
+    <div className="mx-auto max-w-[720px] py-2">
+      <h1 className="font-display text-4xl tracking-[-0.03em]">Explore</h1>
       <div className="mt-4">
-        <ExploreGrid items={items} />
+        <ExploreGrid items={items} initialQuery={q ?? ""} />
       </div>
     </div>
   );

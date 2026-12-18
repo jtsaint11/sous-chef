@@ -40,8 +40,8 @@ async function Dish({ params }: { params: Promise<{ id: string }> }) {
   const signedIn = Boolean(user);
   const canSubmit = challenge?.open && challenge.mine.some((item) => item.kind === "post" && item.id === post.id);
   return (
-    <article className="mx-auto max-w-3xl">
-      <div className="overflow-hidden rounded-3xl border border-line">
+    <article className="mx-auto max-w-[640px]">
+      <div className="-mx-4 overflow-hidden border-y border-line md:mx-0 md:border">
         <Carousel slides={post.media} label={post.recipeTitle ?? "A dish"} />
       </div>
       <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
@@ -57,12 +57,12 @@ async function Dish({ params }: { params: Promise<{ id: string }> }) {
           <SendButton signedIn={signedIn} targetType="post" targetId={post.id} />
         </div>
       </div>
-      <p className="mt-4 text-sm font-semibold uppercase tracking-wide text-terra">I cooked this</p>
-      <h1 className="mt-1 font-display text-4xl">
+      <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">I cooked this</p>
+      <h1 className="mt-1 font-display text-4xl tracking-[-0.03em]">
         {post.recipeSlug ? <Link href={`/recipes/${post.recipeSlug}`}>{post.recipeTitle}</Link> : "A dish"}
       </h1>
       {post.remixed && post.recipeSlug ? <p className="mt-1 text-sm text-olive">From a remixed recipe</p> : null}
-      {post.notes ? <p className="mt-4 text-lg leading-relaxed">{post.notes}</p> : <p className="mt-4 text-muted">No tweak notes on this one.</p>}
+      {post.notes ? <p className="mt-4 font-display text-xl italic leading-relaxed">{post.notes}</p> : <p className="mt-4 text-muted">No tweak notes on this one.</p>}
       <p className="mt-3 text-sm text-muted">{ago(post.createdAt)}</p>
       {canSubmit ? (
         <div className="mt-6 flex items-center justify-between gap-3 rounded-3xl bg-chip p-4">

@@ -48,9 +48,9 @@ export function LikeButton({
 
   return (
     <span className="inline-flex flex-col">
-      <button type="button" className={`btn btn-ghost px-3 py-1.5 text-sm ${on ? "text-terra" : ""}`} aria-pressed={on} onClick={toggle}>
+      <button type="button" className={`inline-flex items-center gap-1 text-sm font-semibold ${on ? "text-terra" : "text-ink"}`} aria-pressed={on} onClick={toggle}>
         <Heart filled={on} />
-        {n}
+        <span className="nums">{n}</span>
       </button>
       {error ? <span className="mt-1 text-xs text-terra">{error}</span> : null}
     </span>
@@ -61,10 +61,12 @@ export function FollowButton({
   username,
   following,
   signedIn,
+  variant = "solid",
 }: {
   username: string;
   following: boolean;
   signedIn: boolean;
+  variant?: "solid" | "text";
 }) {
   const router = useRouter();
   const [pending, setPending] = useState<{ username: string; on: boolean } | null>(null);
@@ -90,7 +92,11 @@ export function FollowButton({
 
   return (
     <span>
-      <button type="button" className={`btn ${on ? "btn-ghost" : "btn-primary"}`} onClick={toggle}>
+      <button
+        type="button"
+        className={variant === "text" ? `text-[13px] font-semibold ${on ? "text-muted" : "text-terra"}` : `btn ${on ? "btn-ghost" : "btn-primary"}`}
+        onClick={toggle}
+      >
         {on ? "Following" : "Follow"}
       </button>
       {error ? <span className="mt-1 block text-xs text-terra">{error}</span> : null}

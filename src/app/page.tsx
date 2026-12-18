@@ -22,6 +22,7 @@ async function Home({ searchParams }: { searchParams: Promise<{ feed?: string }>
   const user = await getCurrentUser();
   const { feed } = await searchParams;
   const following = Boolean(user) && feed === "following";
+  const followingHref = user ? "/?feed=following" : "/sign-in?next=%2F%3Ffeed%3Dfollowing";
   const [items, stories, suggested, demos] = await Promise.all([
     getFeed(following ? "following" : "foryou", user?.id ?? ""),
     getStories(user?.id ?? ""),
@@ -30,55 +31,52 @@ async function Home({ searchParams }: { searchParams: Promise<{ feed?: string }>
   ]);
 
   return (
-    <div className="mx-auto max-w-[600px]">
+    <div className="mx-auto max-w-[560px]">
       {user ? null : (
-        <section className="pb-2 pt-4">
-          <h1 className="font-display text-4xl leading-[1.02] sm:text-5xl">What got cooked.</h1>
-          <p className="mt-2 text-sm text-muted">Step into a cook, then follow, remix, and keep a cookbook.</p>
+        <section className="border-b border-line pb-4 pt-1">
+          <h1 className="font-display text-[2.6rem] leading-[1.02] tracking-[-0.03em]">What got cooked.</h1>
+          <p className="mt-2 font-display text-lg italic text-muted">Step into a cook, then follow, remix, and keep a cookbook.</p>
           <div className="mt-4">
             <DemoGrid demos={demos} />
           </div>
         </section>
       )}
       <Stories stories={stories} signedIn={Boolean(user)} />
-      {user ? (
-        <div className="relative mt-2 flex gap-6 border-b border-line text-sm font-semibold">
-          <Link href="/" className={`press relative py-3 ${following ? "text-muted" : "text-ink"}`}>
-            For You
-            {following ? null : <span className="absolute inset-x-0 -bottom-px h-0.5 bg-ink" />}
-          </Link>
-          <Link href="/?feed=following" className={`press relative py-3 ${following ? "text-ink" : "text-muted"}`}>
-            Following
-            {following ? <span className="absolute inset-x-0 -bottom-px h-0.5 bg-ink" /> : null}
-          </Link>
-        </div>
-      ) : (
-        <h2 className="py-3 font-display text-3xl">For You</h2>
-      )}
+      <div className="relative hidden gap-8 border-b border-line text-sm font-semibold md:flex">
+        <Link href="/" className={`relative py-2.5 ${following ? "text-muted" : "text-ink"}`}>
+          For You
+          {following ? null : <span className="absolute inset-x-0 -bottom-px h-px bg-ink" />}
+        </Link>
+        <Link href={followingHref} className={`relative py-2.5 ${following ? "text-ink" : "text-muted"}`}>
+          Following
+          {following ? <span className="absolute inset-x-0 -bottom-px h-px bg-ink" /> : null}
+        </Link>
+      </div>
       {following && items.length === 0 ? (
-        <div className="my-4 rounded-3xl border border-line bg-white p-5">
-          <p className="font-display text-2xl">Nothing from the cooks you follow yet.</p>
+        <div className="border-b border-line py-8">
+          <p className="font-display text-3xl">Nothing from the cooks you follow yet.</p>
           <p className="mt-1 text-sm text-muted">Follow a cook and their plates land here.</p>
         </div>
       ) : null}
-      <div className="-mx-4 space-y-3 md:mx-0 md:space-y-5">
+      <div className="-mx-4 md:mx-0">
         {items.map((item) => (
-          <FeedCard key={`${item.kind}-${item.id}`} item={item} signedIn={Boolean(user)} />
+          <FeedCard key={`${item.kind}-${item.id}`} item={item} signedIn={Boolean(user)} self={user?.username === item.username} />
         ))}
       </div>
-      <section className="py-6 xl:hidden">
-        <h3 className="font-display text-2xl">Cooks to follow</h3>
-        <ul className="mt-3 space-y-3">
-          {suggested.slice(0, 4).map((person) => (
-            <li key={person.username} className="flex items-center justify-between gap-2">
-              <Link href={`/u/${person.username}`} className="flex min-w-0 items-center gap-2">
+      <section className="border-t border-line py-6 xl:hidden">
+        <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Cooks to follow</h3>
+        <ul className="mt-4 space-y-4">
+          {suggested.slice(0, 3).map((person) => (
+            <li key={person.username} className="flex items-start justify-between gap-3">
+              <Link href={`/u/${person.username}`} className="flex min-w-0 items-start gap-3">
                 <Avatar name={person.displayName} hue={person.hue} size={36} />
                 <span className="min-w-0">
-                  <span className="block truncate font-semibold">{person.displayName}</span>
+                  <span className="block truncate text-sm font-semibold">{person.displayName}</span>
                   <span className="block text-xs text-muted">@{person.username}</span>
+                  {person.bio ? <span className="mt-1 line-clamp-2 block font-display text-[15px] italic leading-snug">{person.bio}</span> : null}
                 </span>
               </Link>
-              <FollowButton username={person.username} following={false} signedIn={Boolean(user)} />
+              <FollowButton username={person.username} following={false} signedIn={Boolean(user)} variant="text" />
             </li>
           ))}
         </ul>

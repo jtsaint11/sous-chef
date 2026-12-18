@@ -11,13 +11,13 @@ import { Avatar } from "./ui";
 
 type Cook = { username: string; display_name: string; hue: number };
 
-export function NewMessage() {
+export function NewMessage({ initialUsername = "" }: { initialUsername?: string }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(initialUsername));
   const [cooks, setCooks] = useState<Cook[]>([]);
   const [query, setQuery] = useState("");
   const [body, setBody] = useState("");
-  const [picked, setPicked] = useState("");
+  const [picked, setPicked] = useState(initialUsername);
 
   useEffect(() => {
     if (!open || cooks.length) return;
@@ -43,7 +43,7 @@ export function NewMessage() {
         New message
       </button>
       {open ? (
-        <div className="mt-3 rounded-3xl border border-line bg-white p-3">
+        <div className="mt-3 border border-line bg-white p-3">
           <input className="field" placeholder="Search cooks" value={query} onChange={(event) => setQuery(event.target.value)} />
           <ul className="mt-2 max-h-48 space-y-1 overflow-auto">
             {shown.map((cook) => (
@@ -132,14 +132,14 @@ export function Chat({
       <div ref={scroller} className="min-h-0 flex-1 space-y-2 overflow-y-auto py-3">
         {messages.map((message) => (
           <div key={message.id} className={`flex ${message.mine ? "justify-end" : "justify-start"}`}>
-            <div className={`max-w-[80%] rounded-3xl px-3 py-2 ${message.mine ? "bg-ink text-white" : "border border-line bg-white"}`}>
+            <div className={`max-w-[80%] px-3 py-2 ${message.mine ? "bg-ink text-white" : "border border-line bg-white"}`}>
               {message.body ? <p className="whitespace-pre-wrap text-sm leading-relaxed">{message.body}</p> : null}
               {message.share ? (
-                <Link href={message.share.href} className={`mt-2 flex gap-2 overflow-hidden rounded-2xl ${message.mine ? "bg-white/10" : "bg-chip"}`}>
+                <Link href={message.share.href} className={`mt-2 flex gap-2 overflow-hidden border ${message.mine ? "border-white/20" : "border-line bg-white"}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {message.share.image ? <img src={message.share.image} alt="" className="h-16 w-16 object-cover" /> : null}
                   <span className="min-w-0 py-2 pr-2">
-                    <span className="block truncate text-sm font-semibold">{message.share.title}</span>
+                    <span className="block truncate font-display text-base leading-tight">{message.share.title}</span>
                     <span className={`nums block text-xs ${message.mine ? "text-white/70" : "text-muted"}`}>
                       {message.share.author}{message.share.minutes ? ` · ${minutesLabel(message.share.minutes)}` : ""}
                     </span>

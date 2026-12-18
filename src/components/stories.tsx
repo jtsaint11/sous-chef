@@ -6,7 +6,6 @@ import { createPortal } from "react-dom";
 import { ChefHatIcon, CloseIcon, FlameIcon, SparkIcon, UtensilsIcon } from "@/components/icons";
 import { act } from "@/lib/client";
 import type { StoryCook } from "@/lib/types";
-import { Avatar } from "./ui";
 
 const FLOATS = [
   { key: "fire", label: "Flame", icon: FlameIcon, persist: "fire" },
@@ -20,21 +19,21 @@ export function Stories({ stories, signedIn }: { stories: StoryCook[]; signedIn:
   if (!stories.length) return null;
   return (
     <>
-      <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 py-3 md:mx-0 md:px-0">
-        {stories.map((story, index) => (
-          <button key={story.username} type="button" className="w-[4.6rem] shrink-0 text-center" onClick={() => setOpen(index)} aria-label={story.displayName.split(" ")[0]}>
-            <span className={`relative mx-auto block h-[4.6rem] w-[4.6rem] overflow-hidden rounded-[1.15rem] p-[2px] shadow-[0_8px_18px_rgba(70,40,20,0.12)] ${story.seen ? "bg-line" : "bg-gradient-to-tr from-[#E04F2E] to-[#F59E0B]"}`}>
-              <span className="block h-full w-full overflow-hidden rounded-[1rem] bg-bg">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={story.slides[0]?.image} alt="" className="h-full w-full object-cover" />
+      <div className="py-3">
+        <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">In the kitchen</p>
+        <div className="no-scrollbar -mx-4 mt-3 flex gap-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+          {stories.map((story, index) => (
+            <button key={story.username} type="button" className="w-16 shrink-0 text-center" onClick={() => setOpen(index)} aria-label={story.displayName.split(" ")[0]}>
+              <span className={`mx-auto grid h-16 w-16 place-items-center rounded-full p-px ${story.seen ? "bg-line" : "bg-terra"}`}>
+                <span className="block h-full w-full overflow-hidden rounded-full border-2 border-bg">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={story.slides[0]?.image} alt="" className="h-full w-full object-cover" />
+                </span>
               </span>
-              <span className="absolute bottom-1 left-1 rounded-full ring-2 ring-white">
-                <Avatar name={story.displayName} hue={story.hue} size={22} />
-              </span>
-            </span>
-            <span className="mt-1 block truncate text-[11px] font-semibold">{story.displayName.split(" ")[0]}</span>
-          </button>
-        ))}
+              <span className="mt-1.5 block truncate text-[11px] text-muted">{story.displayName.split(" ")[0]}</span>
+            </button>
+          ))}
+        </div>
       </div>
       {open != null
         ? createPortal(

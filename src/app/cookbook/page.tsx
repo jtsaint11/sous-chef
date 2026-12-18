@@ -20,9 +20,9 @@ async function Cookbook() {
   if (!user) redirect("/sign-in?next=/cookbook");
   const [cards, saved] = await Promise.all([listCollections(user.id), listSaved(user.id)]);
   return (
-    <div className="mx-auto max-w-3xl py-4">
-      <h1 className="font-display text-4xl">Cookbook</h1>
-      <p className="mt-1 text-sm text-muted">Everything you saved, sorted into collections only you can see.</p>
+    <div className="mx-auto max-w-[640px] py-2">
+      <h1 className="font-display text-4xl tracking-[-0.03em]">Cookbook</h1>
+      <p className="mt-1 font-display text-lg italic text-muted">Saved plates, filed like a private bookshelf.</p>
       <div className="mt-5">
         {cards.length ? <CollectionGrid cards={cards} /> : <p className="text-sm text-muted">Save a dish, then start a collection.</p>}
       </div>

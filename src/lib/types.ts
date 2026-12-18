@@ -53,6 +53,9 @@ export type FeedItem = {
   bookmarked: boolean;
   tags: string[];
   minutes: number;
+  servings: number;
+  cookedCount: number;
+  following: boolean;
   media: Slide[];
   reason: string;
   saveCount: number;

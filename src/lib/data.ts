@@ -79,6 +79,9 @@ function mapFeed(row: Record<string, unknown>): FeedItem {
       .map((tag) => tag.trim())
       .filter(Boolean),
     minutes: asNum(row.minutes),
+    servings: asNum(row.servings),
+    cookedCount: asNum(row.cooked_count),
+    following: asFlag(row.following_author),
     media: [],
     reason: "",
     saveCount: asNum(row.save_count),
@@ -118,6 +121,9 @@ export async function getFeed(mode: "foryou" | "following" | "explore", viewerId
         exists(select 1 from likes l where l.user_id = $1 and l.target_type = 'post' and l.target_id = p.id) as liked,
         (select count(*)::int from bookmarks b where b.target_type = 'post' and b.target_id = p.id) as save_count,
         (select count(*)::int from recipes rx where rx.forked_from_id = p.recipe_id) as remix_count,
+        exists(select 1 from follows f where f.follower_id = $1 and f.following_id = u.id) as following_author,
+        coalesce(r.servings, 0) as servings,
+        (select count(*)::int from posts cooked where cooked.recipe_id = p.recipe_id) as cooked_count,
         (
           select c.body from comments c
           where c.target_type = 'post' and c.target_id = p.id and ${notBlocked("c.author_id")}
@@ -157,6 +163,9 @@ export async function getFeed(mode: "foryou" | "following" | "explore", viewerId
         exists(select 1 from likes l where l.user_id = $1 and l.target_type = 'recipe' and l.target_id = r.id),
         (select count(*)::int from bookmarks b where b.target_type = 'recipe' and b.target_id = r.id),
         (select count(*)::int from recipes rx where rx.forked_from_id = r.id),
+        exists(select 1 from follows f where f.follower_id = $1 and f.following_id = u.id),
+        coalesce(r.servings, 0),
+        (select count(*)::int from posts cooked where cooked.recipe_id = r.id),
         (
           select c.body from comments c
           where c.target_type = 'recipe' and c.target_id = r.id and ${notBlocked("c.author_id")}

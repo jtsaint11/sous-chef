@@ -44,8 +44,8 @@ export function SaveButton({
 
   return (
     <>
-      <button type="button" aria-label="Save" onClick={() => void toggle()} className={`press grid h-10 place-items-center rounded-full px-2 ${saved ? "text-ink" : "text-muted"}`}>
-        <BookmarkIcon filled={saved} size={18} />
+      <button type="button" aria-label="Save" onClick={() => void toggle()} className={`press grid h-9 w-9 place-items-center ${saved ? "text-ink" : "text-ink"}`}>
+        <BookmarkIcon filled={saved} size={23} />
       </button>
       {open ? <OrganizeSheet targetType={targetType} targetId={targetId} onClose={() => setOpen(false)} /> : null}
     </>
@@ -130,10 +130,22 @@ export function SendButton({
   targetId: string;
 }) {
   const [open, setOpen] = useState(false);
-  if (!signedIn) return null;
+  const router = useRouter();
   return (
     <>
-      <button type="button" aria-label="Send" className="press grid h-10 place-items-center rounded-full px-2 text-muted" onClick={() => { tap(8); setOpen(true); }}>
+      <button
+        type="button"
+        aria-label="Share"
+        className="press grid h-9 w-9 place-items-center text-ink"
+        onClick={() => {
+          if (!signedIn) {
+            router.push(`/sign-in?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+            return;
+          }
+          tap(8);
+          setOpen(true);
+        }}
+      >
         <SendIcon size={18} />
       </button>
       {open ? <SendSheet targetType={targetType} targetId={targetId} onClose={() => setOpen(false)} /> : null}

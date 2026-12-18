@@ -14,8 +14,8 @@ const FILTERS: { id: string; label: string; icon?: ComponentType<{ size?: number
   { id: "date", label: "Date night", icon: SparkIcon },
 ];
 
-export function ExploreGrid({ items }: { items: FeedItem[] }) {
-  const [query, setQuery] = useState("");
+export function ExploreGrid({ items, initialQuery = "" }: { items: FeedItem[]; initialQuery?: string }) {
+  const [query, setQuery] = useState(initialQuery);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("all");
   const remixes = items.filter((item) => item.remixed).slice(0, 8);
   const needle = query.trim().toLowerCase();
@@ -44,7 +44,7 @@ export function ExploreGrid({ items }: { items: FeedItem[] }) {
             key={item.id}
             type="button"
             onClick={() => setFilter(item.id)}
-            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold shadow-sm ${filter === item.id ? "bg-ink text-white" : "bg-white text-ink"}`}
+            className={`inline-flex shrink-0 items-center gap-1 border px-3 py-1 text-sm ${filter === item.id ? "border-ink bg-ink text-white" : "border-line bg-white text-ink"}`}
           >
             {item.icon ? <item.icon size={14} /> : null}
             {item.label}
@@ -56,7 +56,7 @@ export function ExploreGrid({ items }: { items: FeedItem[] }) {
           <h2 className="font-display text-2xl">Trending remixes</h2>
           <div className="no-scrollbar mt-3 flex gap-3 overflow-x-auto">
             {remixes.map((item) => (
-              <Link key={item.id} href={item.kind === "recipe" ? `/recipes/${item.recipeSlug}` : `/p/${item.id}`} className="relative w-40 shrink-0 overflow-hidden rounded-2xl shadow-[0_10px_24px_rgba(70,40,20,0.12)]">
+              <Link key={item.id} href={item.kind === "recipe" ? `/recipes/${item.recipeSlug}` : `/p/${item.id}`} className="relative w-36 shrink-0 overflow-hidden">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={item.image} alt={item.imageAlt} className="aspect-[4/5] w-full object-cover" />
                 <p className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-2 pb-2 pt-8 text-sm font-semibold text-white">{item.title}</p>
@@ -65,15 +65,11 @@ export function ExploreGrid({ items }: { items: FeedItem[] }) {
           </div>
         </section>
       ) : null}
-      <div className="mt-5 grid grid-cols-2 gap-2">
+      <div className="mt-5 grid grid-cols-3 gap-px bg-line">
         {visible.map((item) => (
-          <Link key={`${item.kind}-${item.id}`} href={item.kind === "recipe" ? `/recipes/${item.recipeSlug}` : `/p/${item.id}`} className="relative overflow-hidden rounded-2xl bg-white shadow-[0_10px_24px_rgba(70,40,20,0.08)]">
+          <Link key={`${item.kind}-${item.id}`} href={item.kind === "recipe" ? `/recipes/${item.recipeSlug}` : `/p/${item.id}`} className="bg-white" title={item.title}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={item.image} alt={item.imageAlt} className="aspect-[4/5] w-full object-cover" />
-            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-2 pb-2 pt-10 text-white">
-              <span className="line-clamp-2 font-display text-lg leading-tight">{item.title}</span>
-              <span className="nums text-[11px] uppercase tracking-wide text-white/75">{item.minutes ? `${item.minutes} min` : ""}</span>
-            </span>
+            <img src={item.image} alt={item.imageAlt || item.title} className="aspect-square w-full object-cover" />
           </Link>
         ))}
       </div>

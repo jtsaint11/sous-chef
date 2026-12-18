@@ -26,11 +26,11 @@ async function Collection({ params }: { params: Promise<{ id: string }> }) {
   ]);
   if (!name) notFound();
   return (
-    <div className="mx-auto max-w-3xl py-4">
+    <div className="mx-auto max-w-[640px] py-2">
       <Link href="/cookbook" className="text-sm font-semibold text-muted">Cookbook</Link>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-4xl">{name}</h1>
+          <h1 className="font-display text-4xl tracking-[-0.03em]">{name}</h1>
           <p className="nums mt-1 text-sm text-muted">{items.length} saved</p>
         </div>
         <CollectionEditor id={id} name={name} />

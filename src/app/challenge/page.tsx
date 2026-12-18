@@ -31,17 +31,14 @@ async function Challenge() {
   const signedIn = Boolean(user);
   return (
     <div>
-      <div className="relative overflow-hidden rounded-[2rem] shadow-[0_22px_50px_rgba(70,40,20,0.18)]">
-        <Photo src="/images/citrus-hero.jpg" alt="Sliced grapefruit and oranges" className="aspect-[4/5] sm:aspect-[21/8]" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#1A1715] via-[#1A1715]/25 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 p-5 text-white sm:p-8">
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#F6C7B8]">Weekly Ingredient Challenge</p>
-          <h1 className="mt-2 font-display text-5xl leading-none">{challenge.ingredient}</h1>
-          <p className="mt-3 max-w-xl text-base leading-relaxed text-white/80">{challenge.description}</p>
-          <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-white/75">
-            {challenge.open ? <Countdown endsAt={challenge.endsAt} /> : null}
-            <span>{challenge.open ? `Voting is open through ${prettyDate(challenge.endsAt)}.` : "Voting for this challenge has closed."}</span>
-          </div>
+      <div className="border-b border-line pb-6">
+        <Photo src="/images/citrus-hero.jpg" alt="Sliced grapefruit and oranges" className="aspect-[16/9]" />
+        <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Weekly ingredient</p>
+        <h1 className="mt-1 font-display text-5xl leading-none tracking-[-0.03em]">{challenge.ingredient}</h1>
+        <p className="mt-3 max-w-xl font-display text-xl italic leading-relaxed">{challenge.description}</p>
+        <div className="nums mt-3 flex flex-wrap items-center gap-3 text-sm text-muted">
+          {challenge.open ? <Countdown endsAt={challenge.endsAt} /> : null}
+          <span>{challenge.open ? `Voting is open through ${prettyDate(challenge.endsAt)}.` : "Voting for this challenge has closed."}</span>
         </div>
       </div>
       {challenge.open ? <Showdown entries={challenge.entries} signedIn={signedIn} /> : null}
@@ -91,9 +88,6 @@ async function Challenge() {
                 <Link href={entry.href}>{entry.title}</Link>
               </h3>
               {entry.notes ? <p className="line-clamp-2 text-sm">{entry.notes}</p> : null}
-              <div className="h-1.5 overflow-hidden rounded-full bg-chip">
-                <div className="h-full rounded-full bg-terra" style={{ width: `${Math.max(6, (entry.votes / Math.max(1, ...challenge.entries.map((item) => item.votes))) * 100)}%` }} />
-              </div>
               {challenge.open ? (
                 <VoteButton entryId={entry.id} voted={entry.voted} count={entry.votes} signedIn={signedIn} mine={entry.mine} />
               ) : (

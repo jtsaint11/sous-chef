@@ -10,9 +10,9 @@ import type { CollectionCard, SavedItem } from "@/lib/social";
 
 export function CollectionGrid({ cards }: { cards: CollectionCard[] }) {
   return (
-    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+    <ul className="grid grid-cols-2 gap-4">
       {cards.map((card) => (
-        <li key={card.id} className="overflow-hidden rounded-3xl border border-line bg-white">
+        <li key={card.id} className="overflow-hidden border border-line bg-white">
           <Link href={`/cookbook/${card.id}`} className="block">
             <div className="grid aspect-square grid-cols-2 gap-px bg-line">
               {[0, 1, 2, 3].map((index) =>
@@ -25,7 +25,7 @@ export function CollectionGrid({ cards }: { cards: CollectionCard[] }) {
               )}
             </div>
             <div className="p-3">
-              <p className="truncate font-semibold">{card.name}</p>
+              <p className="truncate font-display text-xl leading-tight">{card.name}</p>
               <p className="nums text-xs text-muted">{card.count} saved</p>
             </div>
           </Link>
@@ -163,13 +163,13 @@ function SavedRow({
   }
 
   return (
-    <li className="flex gap-3 rounded-3xl border border-line bg-white p-3">
+    <li className="flex gap-3 border-b border-line bg-white py-3">
       <Link href={item.href} className="shrink-0">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={item.image} alt="" className="h-20 w-20 rounded-2xl object-cover" />
+        <img src={item.image} alt="" className="h-20 w-20 object-cover" />
       </Link>
       <div className="min-w-0 flex-1">
-        <Link href={item.href} className="block truncate font-semibold">{item.title}</Link>
+        <Link href={item.href} className="block truncate font-display text-xl leading-tight">{item.title}</Link>
         <p className="nums text-xs text-muted">@{item.username}{item.minutes ? ` · ${minutesLabel(item.minutes)}` : ""}</p>
         {collectionId ? (
           <textarea

@@ -13,7 +13,7 @@ function Svg({ size = 20, children, ...props }: IconProps & { children: ReactNod
 export function LogoMark({ size = 32 }: { size?: number }) {
   return (
     <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden>
-      <rect width="32" height="32" rx="9" fill="#E04F2E" />
+      <rect width="32" height="32" rx="2" fill="#E85D04" />
       <path d="M7.5 22.5h17" fill="none" stroke="#FFF8F3" strokeWidth="1.7" strokeLinecap="round" />
       <path d="M9.2 22.5c.2-6.2 2.8-10.2 6.8-10.2s6.6 4 6.8 10.2" fill="none" stroke="#FFF8F3" strokeWidth="1.7" strokeLinecap="round" />
       <circle cx="16" cy="11.1" r="1.25" fill="#FFF8F3" />
@@ -25,7 +25,7 @@ export function Wordmark({ className = "" }: { className?: string }) {
   return (
     <span className={`inline-flex items-center gap-2 ${className}`}>
       <LogoMark size={32} />
-      <span className="font-display text-[1.35rem] leading-none tracking-tight">Sous Chef</span>
+      <span className="font-display text-[1.45rem] font-medium leading-none tracking-[-0.03em]">Sous Chef</span>
     </span>
   );
 }
@@ -205,6 +205,35 @@ export function ChevronIcon({ dir = "left", ...props }: IconProps & { dir?: "lef
   return (
     <Svg {...props}>
       <path d={dir === "left" ? "M14 6 8 12l6 6" : "M10 6l6 6-6 6"} />
+    </Svg>
+  );
+}
+
+export function MoreIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="6" cy="12" r="1" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
+      <circle cx="18" cy="12" r="1" fill="currentColor" stroke="none" />
+    </Svg>
+  );
+}
+
+export function VolumeIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M4 10v4h3l4 3V7L7 10H4z" />
+      <path d="M16 9.5a3.5 3.5 0 0 1 0 5" />
+      <path d="M18 7a6.5 6.5 0 0 1 0 10" />
+    </Svg>
+  );
+}
+
+export function VolumeOffIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M4 10v4h3l4 3V7L7 10H4z" />
+      <path d="m16 10 4 4M20 10l-4 4" />
     </Svg>
   );
 }
