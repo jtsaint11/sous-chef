@@ -23,7 +23,7 @@ async function Thread({ params }: { params: Promise<{ id: string }> }) {
   const thread = await getThread(user.id, id);
   if (!thread) notFound();
   return (
-    <div className="mx-auto flex max-w-[560px] flex-col py-2">
+    <div className="mx-auto flex max-w-[560px] flex-col pb-2 pt-6 sm:pt-8">
       <div className="flex items-center gap-3 border-b border-line pb-3">
         <Link href="/messages" className="text-sm font-semibold text-muted">Messages</Link>
         <Avatar name={thread.displayName} hue={thread.hue} size={36} src={thread.avatarUrl} />

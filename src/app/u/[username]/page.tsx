@@ -56,7 +56,7 @@ async function Profile({
   const remixes = profile.recipes.filter((recipe) => recipe.remixed);
 
   return (
-    <div className="mx-auto max-w-[640px]">
+    <div className="mx-auto max-w-[640px] pt-6 sm:pt-8">
       <ProfileHeader
         key={profile.isSelf && query.edit === "1" ? "editing" : "profile"}
         startOpen={profile.isSelf && query.edit === "1"}

@@ -18,7 +18,7 @@ async function Explore({ searchParams }: { searchParams: Promise<{ q?: string }>
   const { q } = await searchParams;
   const items = await getFeed("explore", user?.id ?? "", 60);
   return (
-    <div className="mx-auto max-w-[720px] py-2">
+    <div className="mx-auto max-w-[720px] pb-2 pt-6 sm:pt-8">
       <h1 className="font-display text-4xl tracking-[-0.03em]">Explore</h1>
       <div className="mt-4">
         <ExploreGrid items={items} initialQuery={q ?? ""} />

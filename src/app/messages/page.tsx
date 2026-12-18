@@ -23,7 +23,7 @@ async function Inbox({ searchParams }: { searchParams: Promise<{ to?: string }> 
   const { to } = await searchParams;
   const threads = await listThreads(user.id);
   return (
-    <div className="mx-auto max-w-[560px] py-2">
+    <div className="mx-auto max-w-[560px] pb-2 pt-6 sm:pt-8">
       <div className="flex items-center justify-between gap-3 border-b border-line pb-4">
         <h1 className="font-display text-4xl tracking-[-0.03em]">Messages</h1>
         <NewMessage initialUsername={to} />
