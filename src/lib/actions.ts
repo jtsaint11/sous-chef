@@ -272,7 +272,7 @@ async function createRecipe(user: SessionUser, body: Body) {
   if (title.length < 3) throw new HttpError(400, "Give the recipe a title.");
   const description = text(body.description, 2000);
   const slides = await slidesFrom(user.id, body);
-  const cover = slides.find((slide) => slide.kind === "image")?.url ?? slides[0]?.url;
+  const cover = slides[0]?.url;
   if (!cover) throw new HttpError(400, "Add a photo or a video.");
   const prep = numberIn(body.prepMinutes, 0, 1440, "Prep time looks off.");
   const cook = numberIn(body.cookMinutes, 0, 1440, "Cook time looks off.");
@@ -395,7 +395,7 @@ async function updateRecipe(user: SessionUser, body: Body) {
   if (title.length < 3) throw new HttpError(400, "Give the recipe a title.");
   const description = text(body.description, 2000);
   const slides = await slidesFrom(user.id, body);
-  const cover = slides.find((slide) => slide.kind === "image")?.url ?? slides[0]?.url;
+  const cover = slides[0]?.url;
   if (!cover) throw new HttpError(400, "Add a photo or a video.");
   const prep = numberIn(body.prepMinutes, 0, 1440, "Prep time looks off.");
   const cook = numberIn(body.cookMinutes, 0, 1440, "Cook time looks off.");

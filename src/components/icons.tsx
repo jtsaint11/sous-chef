@@ -265,6 +265,27 @@ export function MenuIcon(props: IconProps) {
   );
 }
 
+export function GripIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="9" cy="7" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="7" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="9" cy="12" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="12" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="9" cy="17" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="17" r="0.9" fill="currentColor" stroke="none" />
+    </Svg>
+  );
+}
+
+export function PlayIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M9 7.2v9.6l8-4.8-8-4.8z" fill="currentColor" stroke="none" />
+    </Svg>
+  );
+}
+
 export function CloseIcon(props: IconProps) {
   return (
     <Svg {...props}>

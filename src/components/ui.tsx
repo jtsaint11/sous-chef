@@ -26,10 +26,15 @@ export function Avatar({ name, hue, size = 40, src = "" }: { name: string; hue: 
 }
 
 export function Photo({ src, alt, className = "" }: { src: string; alt: string; className?: string }) {
+  const video = /\.(mp4|mov|m4v|webm|3gp)(\?|$)/i.test(src);
   return (
     <div className={`relative overflow-hidden bg-chip ${className}`}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={alt} className="absolute inset-0 h-full w-full object-cover" />
+      {video ? (
+        <video src={src} muted playsInline className="absolute inset-0 h-full w-full object-cover" />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt={alt} className="absolute inset-0 h-full w-full object-cover" />
+      )}
     </div>
   );
 }

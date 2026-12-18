@@ -67,6 +67,7 @@ async function Editor({ searchParams }: { searchParams: Promise<{ from?: string 
       }),
       forkedFromId: recipe.id,
       attribution: { username: recipe.author.username, title: recipe.title, slug: recipe.slug },
+      media: recipe.media.map((slide) => ({ url: slide.url, kind: slide.kind })),
     };
   }
 

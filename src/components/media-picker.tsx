@@ -1,24 +1,47 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { CloseIcon } from "@/components/icons";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { createPortal } from "react-dom";
+import { ChevronIcon, CloseIcon, GripIcon, PlayIcon } from "@/components/icons";
 import { tap } from "@/lib/haptics";
 import { isVideoFile } from "@/lib/media-type";
 import { compressPhoto, uploadPhoto, uploadVideo } from "@/lib/photos";
 
 export type DraftSlide = { url: string; kind: "image" | "video" };
 
+type Drag = {
+  url: string;
+  pointerId: number;
+  startX: number;
+  startY: number;
+  x: number;
+  y: number;
+  offsetX: number;
+  offsetY: number;
+  width: number;
+  height: number;
+  lifted: boolean;
+};
+
 export function MediaPicker({ slides, onChange }: { slides: DraftSlide[]; onChange: (slides: DraftSlide[]) => void }) {
   const input = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const slidesRef = useRef(slides);
+  const dragRef = useRef<Drag | null>(null);
+  useEffect(() => {
+    if (!dragRef.current) slidesRef.current = slides;
+  }, [slides]);
   const [progress, setProgress] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [notice, setNotice] = useState("");
 
   async function add(files: FileList | null) {
     if (!files?.length) return;
     setBusy(true);
     setError("");
-    const next = [...slides];
+    const next = [...slidesRef.current];
     try {
       for (const file of [...files].slice(0, 8 - next.length)) {
         setProgress(1);
@@ -44,37 +67,152 @@ export function MediaPicker({ slides, onChange }: { slides: DraftSlide[]; onChan
     }
   }
 
-  function move(index: number, direction: -1 | 1) {
-    const next = [...slides];
-    const target = index + direction;
-    if (target < 0 || target >= next.length) return;
-    const [item] = next.splice(index, 1);
-    next.splice(target, 0, item);
+  function applyOrder(next: DraftSlide[], index: number) {
+    slidesRef.current = next;
     onChange(next);
+    setNotice(index === 0 ? "Moved to the cover." : `Moved to position ${index + 1}.`);
     tap(8);
   }
 
+  function move(index: number, direction: -1 | 1) {
+    const current = slidesRef.current;
+    const target = index + direction;
+    if (target < 0 || target >= current.length) return;
+    applyOrder(reorder(current, index, target), target);
+  }
+
+  function beginDrag(event: ReactPointerEvent<HTMLLIElement>, slide: DraftSlide) {
+    if (event.button !== 0) return;
+    if ((event.target as HTMLElement).closest("[data-nodrag]")) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const next: Drag = {
+      url: slide.url,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      x: event.clientX,
+      y: event.clientY,
+      offsetX: event.clientX - rect.left,
+      offsetY: event.clientY - rect.top,
+      width: rect.width,
+      height: rect.height,
+      lifted: false,
+    };
+    dragRef.current = next;
+    setDrag(next);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function trackDrag(event: ReactPointerEvent<HTMLLIElement>) {
+    const current = dragRef.current;
+    if (!current || event.pointerId !== current.pointerId) return;
+    const lifted = current.lifted || Math.hypot(event.clientX - current.startX, event.clientY - current.startY) > 6;
+    if (lifted) {
+      const from = slidesRef.current.findIndex((slide) => slide.url === current.url);
+      const over = from < 0 ? from : indexAtPoint(event.clientX, event.clientY, from);
+      if (from >= 0 && over !== from) applyOrder(reorder(slidesRef.current, from, over), over);
+    }
+    const next: Drag = { ...current, x: event.clientX, y: event.clientY, lifted };
+    dragRef.current = next;
+    setDrag(next);
+  }
+
+  function indexAtPoint(x: number, y: number, from: number) {
+    const nodes = listRef.current?.querySelectorAll<HTMLElement>("[data-slide]") ?? [];
+    for (let index = 0; index < nodes.length; index += 1) {
+      if (index === from) continue;
+      const rect = nodes[index].getBoundingClientRect();
+      if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return index;
+    }
+    return from;
+  }
+
+  function endDrag(event: ReactPointerEvent<HTMLLIElement>) {
+    const current = dragRef.current;
+    if (!current || event.pointerId !== current.pointerId) return;
+    dragRef.current = null;
+    setDrag(null);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+  }
+
+  const ghost = drag?.lifted ? slides.find((slide) => slide.url === drag.url) : null;
+  const ghostIndex = ghost ? slides.findIndex((slide) => slide.url === ghost.url) : -1;
+
   return (
-    <div className="rounded-3xl border border-dashed border-line bg-white px-4 py-3">
+    <div className="border border-dashed border-line bg-white px-3 py-3">
       {slides.length ? (
-        <ul className="mb-3 grid gap-2">
-          {slides.map((slide, index) => (
-            <li key={`${slide.url}-${index}`} className="flex items-center gap-2">
-              {slide.kind === "video" ? (
-                <video src={slide.url} muted playsInline className="h-16 w-16 rounded-xl object-cover" />
-              ) : (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={slide.url} alt="" className="h-16 w-16 rounded-xl object-cover" />
-              )}
-              <span className="nums text-sm text-muted">{index + 1}</span>
-              <button type="button" className="text-sm font-semibold" disabled={index === 0} onClick={() => move(index, -1)}>Earlier</button>
-              <button type="button" className="text-sm font-semibold" disabled={index === slides.length - 1} onClick={() => move(index, 1)}>Later</button>
-              <button type="button" className="ml-auto grid h-8 w-8 place-items-center" aria-label="Remove slide" onClick={() => onChange(slides.filter((_, item) => item !== index))}>
-                <CloseIcon size={16} />
-              </button>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul ref={listRef} className="grid grid-cols-3 gap-2 sm:grid-cols-4" aria-label="Recipe media">
+            {slides.map((slide, index) => {
+              const lifted = Boolean(drag?.lifted && drag.url === slide.url);
+              return (
+                <li
+                  key={slide.url}
+                  data-slide
+                  data-url={slide.url}
+                  tabIndex={0}
+                  aria-grabbed={lifted || undefined}
+                  aria-label={`${index === 0 ? "Cover" : `Slide ${index + 1}`}, ${slide.kind}. Drag to reorder, or use the arrow keys.`}
+                  className={`relative aspect-square select-none bg-chip outline-none focus-visible:ring-2 focus-visible:ring-ink ${lifted ? "opacity-40" : "cursor-grab"}`}
+                  style={{ touchAction: "none" }}
+                  onPointerDown={(event) => beginDrag(event, slide)}
+                  onPointerMove={trackDrag}
+                  onPointerUp={endDrag}
+                  onPointerCancel={endDrag}
+                  onKeyDown={(event) => {
+                    if (event.key === "ArrowLeft") {
+                      event.preventDefault();
+                      move(index, -1);
+                    }
+                    if (event.key === "ArrowRight") {
+                      event.preventDefault();
+                      move(index, 1);
+                    }
+                  }}
+                >
+                  <Thumb slide={slide} index={index} />
+                  <span className="pointer-events-none absolute bottom-1 left-1/2 grid h-5 w-5 -translate-x-1/2 place-items-center bg-white/90 text-ink">
+                    <GripIcon size={14} />
+                  </span>
+                  <button
+                    type="button"
+                    data-nodrag
+                    className="absolute right-1 top-1 z-10 grid h-6 w-6 place-items-center bg-white/95 text-ink"
+                    aria-label={index === 0 ? "Remove cover" : `Remove slide ${index + 1}`}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={() => onChange(slidesRef.current.filter((_, item) => item !== index))}
+                  >
+                    <CloseIcon size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    data-nodrag
+                    className="absolute bottom-1 left-1 grid h-6 w-6 place-items-center bg-white/95 text-ink disabled:opacity-30"
+                    aria-label="Move earlier"
+                    disabled={index === 0}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={() => move(index, -1)}
+                  >
+                    <ChevronIcon dir="left" size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    data-nodrag
+                    className="absolute bottom-1 right-1 grid h-6 w-6 place-items-center bg-white/95 text-ink disabled:opacity-30"
+                    aria-label="Move later"
+                    disabled={index === slides.length - 1}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={() => move(index, 1)}
+                  >
+                    <ChevronIcon dir="right" size={14} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-2 text-xs text-muted">Drag a tile to reorder. The first one is the cover.</p>
+          <p className="sr-only" aria-live="polite">{notice}</p>
+        </>
       ) : (
         <p className="font-display text-xl">Add photos or a short video</p>
       )}
@@ -92,6 +230,48 @@ export function MediaPicker({ slides, onChange }: { slides: DraftSlide[]; onChan
         {slides.length ? "Add more" : "Choose files"}
       </button>
       <input ref={input} className="sr-only" type="file" accept="image/*,video/*,.mov,.mp4,.m4v,.webm,.3gp" multiple onChange={(event) => void add(event.target.files)} />
+      {ghost && drag && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              className="pointer-events-none fixed z-[80] scale-105 bg-chip shadow-[0_18px_40px_rgba(20,20,19,0.28)] ring-2 ring-ink"
+              style={{ left: drag.x - drag.offsetX, top: drag.y - drag.offsetY, width: drag.width, height: drag.height }}
+            >
+              <Thumb slide={ghost} index={Math.max(0, ghostIndex)} />
+              <span className="absolute bottom-1 left-1/2 grid h-5 w-5 -translate-x-1/2 place-items-center bg-white/90 text-ink">
+                <GripIcon size={14} />
+              </span>
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
+}
+
+function Thumb({ slide, index }: { slide: DraftSlide; index: number }) {
+  return (
+    <>
+      {slide.kind === "video" ? (
+        <video src={slide.url} muted playsInline draggable={false} className="absolute inset-0 h-full w-full object-cover" />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={slide.url} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
+      )}
+      <span className="pointer-events-none absolute left-1 top-1 bg-white/95 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink">
+        {index === 0 ? "Cover" : index + 1}
+      </span>
+      {slide.kind === "video" ? (
+        <span className="pointer-events-none absolute right-8 top-1 grid h-5 w-5 place-items-center bg-ink/80 text-white">
+          <PlayIcon size={11} />
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+function reorder<T>(items: T[], from: number, to: number) {
+  const next = items.slice();
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
 }
