@@ -1,0 +1,284 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { act } from "@/lib/client";
+import { clock, ingredientLine } from "@/lib/format";
+import type { Ingredient, Step } from "@/lib/types";
+import { CookForm } from "./forms";
+
+type Wake = "pending" | "on" | "unsupported" | "denied";
+
+export function CookAlong({
+  title,
+  slug,
+  recipeId,
+  ingredients,
+  steps,
+  signedIn,
+  author,
+}: {
+  title: string;
+  slug: string;
+  recipeId: string;
+  ingredients: Ingredient[];
+  steps: Step[];
+  signedIn: boolean;
+  author: string;
+}) {
+  const last = steps.length + 1;
+  const [index, setIndex] = useState(0);
+  const [timerState, setTimerState] = useState({ index: -1, left: 0, running: false });
+  const [wake, setWake] = useState<Wake>("pending");
+  const endRef = useRef<number | null>(null);
+  const lockRef = useRef<WakeLockSentinel | null>(null);
+  const finished = useRef(false);
+
+  const step = index > 0 && index <= steps.length ? steps[index - 1] : null;
+  const timer = step?.timerSeconds ?? null;
+  const running = timerState.index === index && timerState.running;
+  const left = timerState.index === index ? timerState.left : (timer ?? 0);
+
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function request() {
+      if (!("wakeLock" in navigator)) {
+        setWake("unsupported");
+        return;
+      }
+      try {
+        const lock = await navigator.wakeLock.request("screen");
+        if (cancelled) {
+          await lock.release().catch(() => undefined);
+          return;
+        }
+        lockRef.current = lock;
+        setWake("on");
+        lock.addEventListener("release", () => {
+          if (lockRef.current === lock) setWake("denied");
+        });
+      } catch {
+        if (!cancelled) setWake("denied");
+      }
+    }
+    request();
+    function onVisible() {
+      if (document.visibilityState === "visible") request();
+    }
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      lockRef.current?.release().catch(() => undefined);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!running) return;
+    const id = window.setInterval(() => {
+      if (endRef.current == null) return;
+      const remaining = Math.max(0, Math.ceil((endRef.current - Date.now()) / 1000));
+      if (remaining <= 0) {
+        endRef.current = null;
+        setTimerState({ index, left: 0, running: false });
+        chime();
+      } else {
+        setTimerState({ index, left: remaining, running: true });
+      }
+    }, 200);
+    return () => window.clearInterval(id);
+  }, [running, index]);
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const tag = (event.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        setIndex((value) => Math.min(last, value + 1));
+      }
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        setIndex((value) => Math.max(0, value - 1));
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [last]);
+
+  useEffect(() => {
+    if (index <= steps.length || !signedIn || finished.current) return;
+    finished.current = true;
+    act({ type: "finishCook", recipeId }).catch(() => undefined);
+  }, [index, recipeId, signedIn, steps.length]);
+
+  async function armWake() {
+    if (!("wakeLock" in navigator)) {
+      setWake("unsupported");
+      return;
+    }
+    try {
+      const lock = await navigator.wakeLock.request("screen");
+      lockRef.current = lock;
+      setWake("on");
+    } catch {
+      setWake("denied");
+    }
+  }
+
+  function startTimer() {
+    const seconds = left > 0 ? left : (timer ?? 0);
+    endRef.current = Date.now() + seconds * 1000;
+    setTimerState({ index, left: seconds, running: true });
+  }
+
+  const wakeLabel =
+    wake === "on" ? "Screen stays awake" : wake === "unsupported" ? "Wake lock unavailable" : wake === "denied" ? "Tap to keep the screen awake" : "Checking screen";
+
+  return (
+    <div className="fixed inset-0 z-[80] flex flex-col bg-[#121110] text-[#f6efe6]" onPointerDown={wake === "denied" ? armWake : undefined}>
+      <header className="flex items-center justify-between gap-3 px-4 pb-2 pt-4 sm:px-8">
+        <Link href={`/recipes/${slug}`} className="text-sm font-semibold text-[#e7d9c9]">
+          Exit
+        </Link>
+        <p className="truncate font-display text-lg">{title}</p>
+        <p className="shrink-0 text-sm text-[#cbbbaa]">
+          {index === 0 ? "Ingredients" : index > steps.length ? "Done" : `${index} / ${steps.length}`}
+        </p>
+      </header>
+      <div className="flex gap-1 px-4 sm:px-8">
+        {Array.from({ length: last + 1 }, (_, stepIndex) => (
+          <span key={stepIndex} className={`h-1 flex-1 rounded-full ${stepIndex <= index ? "bg-[#F59E0B]" : "bg-white/15"}`} />
+        ))}
+      </div>
+      <main className="flex flex-1 flex-col justify-center overflow-auto px-5 py-8 sm:px-16">
+        {index === 0 ? (
+          <div>
+            <p className="text-sm uppercase tracking-[0.18em] text-[#e0ae55]">Before you start</p>
+            <h1 className="mt-2 font-display text-4xl sm:text-6xl">Ingredients</h1>
+            <ul className="mt-8 grid gap-3 sm:grid-cols-2">
+              {ingredients.map((item, i) => (
+                <li key={i} className="text-xl leading-snug sm:text-2xl">
+                  {ingredientLine(item)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {step ? (
+          <div>
+            <p className="text-sm uppercase tracking-[0.18em] text-[#e0ae55]">Step {index}</p>
+            <h1 className="mt-3 max-w-4xl font-display text-4xl leading-tight sm:text-6xl">{step.body}</h1>
+            {timer ? (
+              <div className="mt-10">
+                <p className="font-display text-7xl tabular-nums text-[#F59E0B] drop-shadow-[0_0_28px_rgba(245,158,11,0.55)] sm:text-8xl">{clock(left)}</p>
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    className="btn bg-[#f6efe6] text-[#1b1613]"
+                    onClick={() => {
+                      if (!running) {
+                        startTimer();
+                        return;
+                      }
+                      const remaining = endRef.current == null ? left : Math.max(0, Math.ceil((endRef.current - Date.now()) / 1000));
+                      endRef.current = null;
+                      setTimerState({ index, left: remaining, running: false });
+                    }}
+                  >
+                    {running ? "Pause" : left > 0 && left < timer ? "Resume" : "Start timer"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn bg-white/10 text-[#f6efe6]"
+                    onClick={() => {
+                      endRef.current = null;
+                      setTimerState({ index, left: timer, running: false });
+                    }}
+                  >
+                    Reset
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+        {index > steps.length ? (
+          <div className="relative mx-auto w-full max-w-xl text-[#241c17]">
+            <p className="text-sm uppercase tracking-[0.18em] text-[#F59E0B]">You cooked it</p>
+            <h1 className="mt-2 font-display text-4xl text-[#f6efe6] sm:text-5xl">Post the plate. Keep the streak.</h1>
+            <ConfettiBurst />
+            <div className="mt-6">
+              <CookForm
+                recipes={[{ id: recipeId, title, author }]}
+                defaultRecipeId={recipeId}
+                signedIn={signedIn}
+                returnTo={`/recipes/${slug}/cook`}
+              />
+            </div>
+          </div>
+        ) : null}
+      </main>
+      <footer className="grid grid-cols-2 gap-3 px-4 pb-6 pt-2 sm:px-8">
+        <button type="button" className="btn bg-white/10 py-5 text-lg text-[#f6efe6]" disabled={index === 0} onClick={() => setIndex((value) => Math.max(0, value - 1))}>
+          Back
+        </button>
+        <button
+          type="button"
+          className="btn bg-[#E04F2E] py-5 text-lg text-white"
+          disabled={index >= last}
+          onClick={() => setIndex((value) => Math.min(last, value + 1))}
+        >
+          {index >= last ? "Done" : "Next"}
+        </button>
+        <p className="col-span-2 text-center text-xs text-[#cbbbaa]">
+          {wakeLabel}
+          <span className="hidden sm:inline"> · Arrow keys move between steps</span>
+        </p>
+      </footer>
+    </div>
+  );
+}
+
+function ConfettiBurst() {
+  const bits = ["#E04F2E", "#F59E0B", "#fff", "#F6C7B8", "#7CDA9B"];
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-0 h-40 overflow-hidden" aria-hidden>
+      {bits.map((color, index) => (
+        <span
+          key={color}
+          className="absolute top-0 h-2 w-2 rounded-sm"
+          style={{
+            left: `${12 + index * 18}%`,
+            background: color,
+            animation: `confetti 1.1s ease-out ${index * 0.05}s both`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function chime() {
+  const Context = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Context) return;
+  const ctx = new Context();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.frequency.value = 660;
+  gain.gain.setValueAtTime(0.05, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.45);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start();
+  osc.stop(ctx.currentTime + 0.5);
+  osc.onended = () => ctx.close().catch(() => undefined);
+}

@@ -1,0 +1,218 @@
+import type { ReactNode, SVGProps } from "react";
+
+type IconProps = SVGProps<SVGSVGElement> & { size?: number };
+
+function Svg({ size = 20, children, ...props }: IconProps & { children: ReactNode }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden {...props}>
+      {children}
+    </svg>
+  );
+}
+
+export function LogoMark({ size = 32 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden>
+      <rect width="32" height="32" rx="9" fill="#E04F2E" />
+      <path d="M7.5 22.5h17" fill="none" stroke="#FFF8F3" strokeWidth="1.7" strokeLinecap="round" />
+      <path d="M9.2 22.5c.2-6.2 2.8-10.2 6.8-10.2s6.6 4 6.8 10.2" fill="none" stroke="#FFF8F3" strokeWidth="1.7" strokeLinecap="round" />
+      <circle cx="16" cy="11.1" r="1.25" fill="#FFF8F3" />
+    </svg>
+  );
+}
+
+export function Wordmark({ className = "" }: { className?: string }) {
+  return (
+    <span className={`inline-flex items-center gap-2 ${className}`}>
+      <LogoMark size={32} />
+      <span className="font-display text-[1.35rem] leading-none tracking-tight">Sous Chef</span>
+    </span>
+  );
+}
+
+export function FlameIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 3s1 3 1 5c1.2-1.2 2-3 2-3 2.5 2.2 4 5 4 8a7 7 0 0 1-14 0c0-2.2.8-4 2.2-5.6C8 9 9 7.2 9 7.2 9.4 8.6 10.2 10 12 10c0-2.4 0-7 0-7z" />
+    </Svg>
+  );
+}
+
+export function BellIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2H4.5L6 16z" />
+      <path d="M10 19a2 2 0 0 0 4 0" />
+    </Svg>
+  );
+}
+
+export function HomeIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M4 11.5 12 4l8 7.5" />
+      <path d="M7 10.5V20h10v-9.5" />
+    </Svg>
+  );
+}
+
+export function SearchIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="11" cy="11" r="6" />
+      <path d="m16 16 4 4" />
+    </Svg>
+  );
+}
+
+export function PlusIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 5v14M5 12h14" />
+    </Svg>
+  );
+}
+
+export function TrophyIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M8 4h8v6a4 4 0 0 1-8 0V4z" />
+      <path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M9 18h6M12 14v4" />
+    </Svg>
+  );
+}
+
+export function HeartIcon({ filled, ...props }: IconProps & { filled?: boolean }) {
+  return (
+    <Svg {...props} fill={filled ? "currentColor" : "none"}>
+      <path d="M12 19s-6.5-4.1-6.5-8.2A3.6 3.6 0 0 1 12 8a3.6 3.6 0 0 1 6.5 2.8C18.5 14.9 12 19 12 19z" />
+    </Svg>
+  );
+}
+
+export function BookmarkIcon({ filled, ...props }: IconProps & { filled?: boolean }) {
+  return (
+    <Svg {...props} fill={filled ? "currentColor" : "none"}>
+      <path d="M7 4h10a1 1 0 0 1 1 1v15l-6-3.2L6 20V5a1 1 0 0 1 1-1z" />
+    </Svg>
+  );
+}
+
+export function CommentIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M6 16.5 4 20l4.2-1.4A8 8 0 1 0 6 16.5z" />
+    </Svg>
+  );
+}
+
+export function ChefHatIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M7 14v5h10v-5" />
+      <path d="M6 14a3 3 0 0 1-1-5.7A4.5 4.5 0 0 1 12 6a4.5 4.5 0 0 1 7 2.3A3 3 0 0 1 18 14H6z" />
+    </Svg>
+  );
+}
+
+export function UtensilsIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M8 3v8M6 3v4a2 2 0 0 0 4 0V3M8 11v10M16 3v18M16 3c2 2 2 5 0 6" />
+    </Svg>
+  );
+}
+
+export function SparkIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.2 2.2M15.8 15.8 18 18M18 6l-2.2 2.2M8.2 15.8 6 18" />
+    </Svg>
+  );
+}
+
+export function TimerIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="12" cy="13" r="7" />
+      <path d="M12 13V9M9 3h6M18 6l1.5-1.5" />
+    </Svg>
+  );
+}
+
+export function AwardIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="12" cy="9" r="5" />
+      <path d="m8.5 13 1 7 2.5-1.6L14.5 20l1-7" />
+    </Svg>
+  );
+}
+
+export function MicIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" />
+    </Svg>
+  );
+}
+
+export function CitrusIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="12" cy="13" r="7" />
+      <path d="M12 6c.4-2 1.6-3 3-3M12 13V6M8.5 10.5 12 13l3.5-2.5M8.5 15.5 12 13l3.5 2.5" />
+    </Svg>
+  );
+}
+
+export function PepperIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M13 4c0 2-1 3-2 3 2 2 3 5 3 8a4 4 0 0 1-8 0c0-4 2-7 5-9" />
+      <path d="M13 4c1.5 0 3 1 3 2" />
+    </Svg>
+  );
+}
+
+export function RemixIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M7 7h9l-2-2M17 17H8l2 2" />
+      <path d="M16 7a6 6 0 0 1 0 10M8 17a6 6 0 0 1 0-10" />
+    </Svg>
+  );
+}
+
+export function SendIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M4 12 20 4l-6 16-2.5-6.5L4 12z" />
+    </Svg>
+  );
+}
+
+export function MessageIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M5 6h14a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H9l-4 3v-3H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z" />
+    </Svg>
+  );
+}
+
+export function ChevronIcon({ dir = "left", ...props }: IconProps & { dir?: "left" | "right" }) {
+  return (
+    <Svg {...props}>
+      <path d={dir === "left" ? "M14 6 8 12l6 6" : "M10 6l6 6-6 6"} />
+    </Svg>
+  );
+}
+
+export function CloseIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M6 6l12 12M18 6 6 18" />
+    </Svg>
+  );
+}

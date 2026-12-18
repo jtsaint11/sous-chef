@@ -1,0 +1,983 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { DictatePanel } from "@/components/dictate";
+import { CitrusIcon, PlusIcon } from "@/components/icons";
+import { MediaPicker, type DraftSlide } from "@/components/media-picker";
+import { catalogByTab, CATALOG_TABS, searchCatalog, type CatalogItem } from "@/lib/catalog";
+import { act } from "@/lib/client";
+import type { OrganizedRecipe } from "@/lib/dictate";
+
+type Difficulty = "easy" | "medium" | "chef";
+type IngredientRow = { id: string; amount: string; unit: string; name: string; note: string };
+type StepRow = { id: string; body: string; minutes: string; seconds: string };
+
+export type RecipeDraft = {
+  title: string;
+  description: string;
+  coverUrl: string;
+  prepMinutes: number;
+  cookMinutes: number;
+  servings: number;
+  difficulty?: Difficulty | null;
+  tags: string;
+  ingredients: { amount: string; unit: string; name: string; note: string }[];
+  steps: { body: string; minutes: string; seconds: string }[];
+  forkedFromId: string | null;
+  attribution: { username: string; title: string; slug: string } | null;
+};
+
+const AMOUNTS = ["¼", "½", "¾", "1", "1½", "2", "3", "4"];
+const UNITS = ["tsp", "tbsp", "cup", "oz", "lb", "cloves", "whole", "pinch", "to taste", "g", "ml", "slice", "bunch"];
+const PREPS = ["diced", "minced", "sliced", "chopped", "zested", "melted", "room temp", "halved"];
+const TIME_PRESETS = [5, 10, 15, 20, 30, 45, 60];
+const STEP_TIMERS = [2, 5, 10, 15, 20, 30];
+const TAGS = [
+  ["weeknight", "Weeknight"],
+  ["under 30m", "Under 30m"],
+  ["spicy", "Spicy"],
+  ["florida citrus", "Citrus"],
+  ["seafood", "Seafood"],
+  ["high protein", "High Protein"],
+  ["vegetarian", "Vegetarian"],
+  ["gluten-free", "Gluten-Free"],
+  ["date night", "Date Night"],
+  ["grill", "Grill"],
+  ["one-pan", "One-Pan"],
+] as const;
+const ACTIONS: { label: string; body: string; minutes: string }[] = [
+  { label: "Prep & chop", body: "Prep and chop the vegetables.", minutes: "5" },
+  { label: "Preheat oven", body: "Preheat the oven.", minutes: "10" },
+  { label: "Heat skillet", body: "Heat a skillet over medium-high heat.", minutes: "" },
+  { label: "Sauté aromatics", body: "Sauté the aromatics until fragrant.", minutes: "3" },
+  { label: "Sear protein", body: "Sear the protein until deeply browned.", minutes: "8" },
+  { label: "Simmer & reduce", body: "Simmer until the sauce reduces and coats a spoon.", minutes: "10" },
+  { label: "Toss & combine", body: "Toss everything together until evenly coated.", minutes: "" },
+  { label: "Rest & garnish", body: "Rest, then garnish and serve.", minutes: "5" },
+];
+const TWEAKS = ["Extra Calabrian chili", "Grain bowl format", "Milder heat", "More citrus"];
+
+const TEMPLATES: {
+  label: string;
+  title: string;
+  prep: number;
+  cook: number;
+  servings: number;
+  difficulty: Difficulty;
+  tags: string[];
+  steps: { body: string; minutes: string }[];
+}[] = [
+  {
+    label: "Weeknight Skillet",
+    title: "Weeknight skillet",
+    prep: 10,
+    cook: 20,
+    servings: 4,
+    difficulty: "easy",
+    tags: ["weeknight", "one-pan"],
+    steps: [
+      { body: "Prep and chop the vegetables.", minutes: "5" },
+      { body: "Heat a skillet over medium-high heat.", minutes: "" },
+      { body: "Sear the protein until browned.", minutes: "8" },
+      { body: "Toss everything together and finish with herbs.", minutes: "" },
+    ],
+  },
+  {
+    label: "Sheet Pan",
+    title: "Sheet pan supper",
+    prep: 15,
+    cook: 25,
+    servings: 4,
+    difficulty: "easy",
+    tags: ["weeknight", "one-pan"],
+    steps: [
+      { body: "Preheat the oven.", minutes: "10" },
+      { body: "Toss everything with oil, salt, and pepper on a sheet pan.", minutes: "" },
+      { body: "Roast until the edges caramelize.", minutes: "25" },
+    ],
+  },
+  {
+    label: "Pasta Night",
+    title: "Pasta night",
+    prep: 10,
+    cook: 15,
+    servings: 4,
+    difficulty: "easy",
+    tags: ["weeknight"],
+    steps: [
+      { body: "Boil the pasta in well-salted water.", minutes: "10" },
+      { body: "Build the sauce in a skillet.", minutes: "8" },
+      { body: "Toss the pasta with the sauce and a splash of pasta water.", minutes: "" },
+    ],
+  },
+  {
+    label: "Grain Bowl",
+    title: "Grain bowl",
+    prep: 15,
+    cook: 20,
+    servings: 2,
+    difficulty: "easy",
+    tags: ["high protein", "weeknight"],
+    steps: [
+      { body: "Cook the grain.", minutes: "15" },
+      { body: "Sear or roast the protein.", minutes: "10" },
+      { body: "Assemble the bowl and finish with herbs and citrus.", minutes: "" },
+    ],
+  },
+  {
+    label: "Grill",
+    title: "Grill night",
+    prep: 15,
+    cook: 15,
+    servings: 4,
+    difficulty: "medium",
+    tags: ["grill"],
+    steps: [
+      { body: "Heat the grill.", minutes: "10" },
+      { body: "Season the protein and grill, turning once.", minutes: "10" },
+      { body: "Rest, then slice and garnish.", minutes: "5" },
+    ],
+  },
+  {
+    label: "Sauce / Marinade",
+    title: "House marinade",
+    prep: 10,
+    cook: 0,
+    servings: 4,
+    difficulty: "easy",
+    tags: ["weeknight"],
+    steps: [
+      { body: "Whisk the marinade until it tastes bright and salty.", minutes: "" },
+      { body: "Toss it with the protein and let it sit.", minutes: "20" },
+    ],
+  },
+  { label: "Blank", title: "", prep: 15, cook: 20, servings: 4, difficulty: "easy", tags: [], steps: [] },
+];
+
+export function RecipeForm({ draft, challengeOpen }: { draft: RecipeDraft; challengeOpen: boolean }) {
+  const router = useRouter();
+  const seq = useRef(1);
+  const quickRef = useRef<HTMLInputElement>(null);
+  const quickToken = useRef(0);
+  const stepRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
+  const nameRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const [title, setTitle] = useState(draft.title);
+  const [description, setDescription] = useState(draft.description);
+  const [slides, setSlides] = useState<DraftSlide[]>(() => (draft.coverUrl ? [{ url: draft.coverUrl, kind: "image" }] : []));
+  const [prep, setPrep] = useState(draft.prepMinutes);
+  const [cook, setCook] = useState(draft.cookMinutes);
+  const [servings, setServings] = useState(draft.servings || 4);
+  const [difficulty, setDifficulty] = useState<Difficulty>(draft.difficulty ?? "easy");
+  const [tags, setTags] = useState<string[]>(() => splitTags(draft.tags));
+  const [customTag, setCustomTag] = useState("");
+  const [challenge, setChallenge] = useState(false);
+  const [tweaks, setTweaks] = useState<string[]>([]);
+  const [ingredients, setIngredients] = useState<IngredientRow[]>(() => rowsFrom(draft.ingredients, "ing"));
+  const [steps, setSteps] = useState<StepRow[]>(() => stepRowsFrom(draft.steps, "step"));
+  const [activeStep, setActiveStep] = useState<string | null>(null);
+  const [menu, setMenu] = useState<string | null>(null);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [notes, setNotes] = useState("");
+  const [customTime, setCustomTime] = useState<"prep" | "cook" | null>(null);
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const [organized, setOrganized] = useState("");
+  const [ingredientQuery, setIngredientQuery] = useState("");
+  const [pantryTab, setPantryTab] = useState<(typeof CATALOG_TABS)[number]["id"]>("popular");
+  const [stepDraft, setStepDraft] = useState("");
+
+  function nextId(prefix: string) {
+    seq.current += 1;
+    return `${prefix}-${seq.current}`;
+  }
+
+  function blankLists() {
+    return ingredients.every((item) => !item.name && !item.amount) && steps.every((step) => !step.body);
+  }
+
+  function applyTemplate(template: (typeof TEMPLATES)[number]) {
+    const fresh = blankLists();
+    if (!title.trim() || fresh) setTitle(template.title);
+    setPrep(template.prep);
+    setCook(template.cook);
+    setServings(template.servings);
+    setDifficulty(template.difficulty);
+    if (fresh || template.label === "Blank") setTags(template.tags);
+    if (!fresh && template.label !== "Blank") return;
+    setIngredients(
+      template.label === "Blank"
+        ? [{ id: nextId("ing"), amount: "", unit: "", name: "", note: "" }]
+        : [
+            { id: nextId("ing"), amount: "2", unit: "tbsp", name: "Olive oil", note: "" },
+            { id: nextId("ing"), amount: "1", unit: "tsp", name: "Kosher salt", note: "" },
+          ],
+    );
+    setSteps(
+      template.steps.length
+        ? template.steps.map((step) => ({ id: nextId("step"), body: step.body, minutes: step.minutes, seconds: "" }))
+        : [{ id: nextId("step"), body: "", minutes: "", seconds: "" }],
+    );
+  }
+
+  function addIngredient(partial: Omit<IngredientRow, "id">, focusRow = true, replaceBlank = true) {
+    const row = { ...partial, id: nextId("ing") };
+    setIngredients((list) => {
+      const onlyBlank = replaceBlank && list.length === 1 && !list[0].name && !list[0].amount;
+      return onlyBlank ? [row] : [...list, row];
+    });
+    if (focusRow) window.setTimeout(() => nameRefs.current[row.id]?.focus(), 40);
+    return row.id;
+  }
+
+  function addCatalogIngredient(item: CatalogItem, focus: "row" | "quick" = "row") {
+    addIngredient({ amount: item.amount, unit: item.unit, name: item.name, note: item.note }, focus === "row");
+    if (focus === "quick") focusQuick();
+  }
+
+  function commitIngredientQuery() {
+    const typed = ingredientQuery.trim();
+    if (!typed) {
+      addIngredient({ amount: "", unit: "", name: "", note: "" });
+      return;
+    }
+    const exact = searchCatalog(typed, 8).find((item) => item.name.toLowerCase() === typed.toLowerCase());
+    if (exact) addCatalogIngredient(exact, "quick");
+    else addIngredient({ amount: "", unit: "", name: typed, note: "" }, false);
+    setIngredientQuery("");
+    focusQuick();
+  }
+
+  function focusQuick() {
+    const token = ++quickToken.current;
+    window.setTimeout(() => {
+      if (token !== quickToken.current) return;
+      quickRef.current?.focus();
+    }, 50);
+  }
+
+  function addStep(partial: { body: string; minutes: string }, replaceBlank = true) {
+    const row = { id: nextId("step"), body: partial.body, minutes: partial.minutes, seconds: "" };
+    setSteps((list) => {
+      const onlyBlank = replaceBlank && list.length === 1 && !list[0].body;
+      return onlyBlank ? [row] : [...list, row];
+    });
+    setActiveStep(row.id);
+    window.setTimeout(() => stepRefs.current[row.id]?.focus(), 0);
+  }
+
+  function commitStepDraft() {
+    const body = stepDraft.trim();
+    const minutes = body.match(/(\d+)\s*(?:minutes|minute|mins|min)\b/i)?.[1] ?? "";
+    addStep({ body, minutes }, false);
+    setStepDraft("");
+  }
+
+  function patchIngredient(id: string, patch: Partial<IngredientRow>) {
+    setIngredients((list) => list.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  }
+
+  function patchStep(id: string, patch: Partial<StepRow>) {
+    setSteps((list) => list.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  }
+
+  function insertIngredient(stepId: string, name: string) {
+    const el = stepRefs.current[stepId];
+    setSteps((list) =>
+      list.map((step) => {
+        if (step.id !== stepId) return step;
+        const start = el?.selectionStart ?? step.body.length;
+        const end = el?.selectionEnd ?? start;
+        const prefix = start > 0 && step.body[start - 1] !== " " ? " " : "";
+        return { ...step, body: `${step.body.slice(0, start)}${prefix}${name}${step.body.slice(end)}` };
+      }),
+    );
+  }
+
+  function applyNotes() {
+    const parsed = parseNotes(notes);
+    if (!parsed.ingredients.length && !parsed.steps.length) {
+      setError("Couldn't find ingredients or steps in those notes.");
+      return;
+    }
+    setError("");
+    if (parsed.ingredients.length) {
+      setIngredients(parsed.ingredients.map((item) => ({ ...item, id: nextId("ing") })));
+    }
+    if (parsed.steps.length) {
+      setSteps(parsed.steps.map((step) => ({ ...step, id: nextId("step") })));
+    }
+    setPasteOpen(false);
+  }
+
+  function applyOrganized(recipe: OrganizedRecipe, source: "ai" | "local", difficulty?: Difficulty) {
+    if (recipe.title) setTitle(recipe.title);
+    if (recipe.description) setDescription(recipe.description);
+    setPrep(recipe.prep);
+    setCook(recipe.cook);
+    setServings(recipe.servings);
+    if (difficulty) setDifficulty(difficulty);
+    if (recipe.tags.length) setTags(recipe.tags);
+    if (recipe.ingredients.length) setIngredients(recipe.ingredients.map((item) => ({ ...item, id: nextId("ing") })));
+    if (recipe.steps.length) {
+      const rows = recipe.steps.map((step) => ({ id: nextId("step"), body: step.body, minutes: step.minutes, seconds: "" }));
+      setSteps(rows);
+      setActiveStep(rows[0]?.id ?? null);
+    }
+    setOrganized(source === "ai" ? "Organized with Sous Chef AI" : "Organized locally — add an API key to enable AI rewrite");
+    setError("");
+  }
+
+  const namedIngredients = ingredients.filter((item) => item.name.trim());
+  const readySteps = steps.filter((step) => step.body.trim());
+  const ready = title.trim().length >= 3 && slides.length > 0 && namedIngredients.length > 0 && readySteps.length > 0;
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!ready) {
+      setError("Add a title, a cover, at least one ingredient, and one step.");
+      return;
+    }
+    setPending(true);
+    setError("");
+    try {
+      const result = (await act({
+        type: "createRecipe",
+        title,
+        description,
+        coverUrl: slides.find((slide) => slide.kind === "image")?.url ?? slides[0]?.url ?? "",
+        media: slides,
+        prepMinutes: prep,
+        cookMinutes: cook,
+        servings,
+        difficulty,
+        tags: tags.join(", "),
+        tweaks: tweaks.join(", "),
+        enterChallenge: challenge,
+        ingredients: namedIngredients.map(({ amount, unit, name, note }) => ({ amount, unit, name, note })),
+        steps: readySteps.map((step) => ({ body: step.body, timerSeconds: timerSeconds(step) })),
+        forkedFromId: draft.forkedFromId,
+      })) as { slug?: string };
+      router.push(result.slug ? `/recipes/${result.slug}` : "/");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not publish that recipe.");
+      setPending(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-4 pb-2">
+      {menu ? (
+        <button type="button" className="fixed inset-0 z-30 cursor-default" aria-label="Close menu" onClick={() => setMenu(null)} />
+      ) : null}
+      {draft.attribution ? (
+        <p className="rounded-2xl bg-white px-4 py-3 text-sm">
+          Remixing{" "}
+          <Link href={`/recipes/${draft.attribution.slug}`} className="font-semibold text-terra">
+            {`@${draft.attribution.username}'s ${draft.attribution.title}`}
+          </Link>
+        </p>
+      ) : null}
+
+      <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1">
+        {TEMPLATES.map((template) => (
+          <button key={template.label} type="button" className="tap shrink-0 rounded-full bg-white px-3 py-2 text-sm font-semibold" onClick={() => applyTemplate(template)}>
+            {template.label}
+          </button>
+        ))}
+      </div>
+
+      <DictatePanel onOrganize={applyOrganized} />
+      {organized ? <p className="rounded-2xl bg-white px-4 py-3 text-sm shadow-sm">{organized}</p> : null}
+
+      <div>
+        <button type="button" className="text-sm font-semibold text-terra" onClick={() => setPasteOpen((open) => !open)}>
+          {pasteOpen ? "Hide notes" : "Paste messy notes"}
+        </button>
+        {pasteOpen ? (
+          <div className="mt-2 space-y-2 rounded-3xl bg-white p-3">
+            <textarea
+              className="field min-h-32"
+              placeholder={"2 tbsp olive oil\n3 cloves garlic, minced\n\nHeat the skillet 2 minutes\nSear 8 min"}
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+            />
+            <button type="button" className="btn btn-ghost" onClick={applyNotes}>
+              Turn into a recipe
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      <label className="block text-sm font-semibold" htmlFor="recipe-title">
+        Title
+        <input id="recipe-title" className="field mt-1 font-normal" value={title} maxLength={100} onChange={(event) => setTitle(event.target.value)} placeholder="Name the dish" />
+      </label>
+      <label className="block text-sm font-semibold" htmlFor="recipe-description">
+        The story, if you want one
+        <textarea id="recipe-description" className="field mt-1 min-h-16 font-normal" maxLength={2000} value={description} onChange={(event) => setDescription(event.target.value)} />
+      </label>
+
+      <MediaPicker slides={slides} onChange={setSlides} />
+
+      <section className="grid gap-4 sm:grid-cols-2">
+        <TimePicker label="Prep" value={prep} presets={TIME_PRESETS} custom={customTime === "prep"} onCustom={() => setCustomTime("prep")} onChange={setPrep} />
+        <TimePicker label="Cook" value={cook} presets={TIME_PRESETS} custom={customTime === "cook"} onCustom={() => setCustomTime("cook")} onChange={setCook} />
+      </section>
+
+      <section>
+        <p className="text-sm font-semibold">Servings</p>
+        <div className="mt-2 inline-flex items-center gap-3 rounded-full bg-white px-2 py-1">
+          <Stepper label="Fewer servings" onClick={() => setServings((value) => Math.max(1, value - 1))} />
+          <span className="min-w-8 text-center font-display text-2xl">{servings}</span>
+          <Stepper label="More servings" onClick={() => setServings((value) => Math.min(50, value + 1))} />
+        </div>
+      </section>
+
+      <section>
+        <p className="text-sm font-semibold">Difficulty</p>
+        <div className="mt-2 grid grid-cols-3 gap-2">
+          {(
+            [
+              ["easy", "Easy"],
+              ["medium", "Medium"],
+              ["chef", "Chef Level"],
+            ] as const
+          ).map(([value, label]) => (
+            <button key={value} type="button" className={`tap rounded-full px-2 py-2 text-sm font-semibold ${difficulty === value ? "bg-ink text-white" : "bg-white"}`} onClick={() => setDifficulty(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <p className="text-sm font-semibold">Tags</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {TAGS.map(([value, label]) => (
+            <button key={value} type="button" className={`tap rounded-full px-3 py-1.5 text-sm font-semibold ${tags.includes(value) ? "bg-ink text-white" : "bg-white"}`} onClick={() => toggleTag(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="mt-2 flex gap-2">
+          <input className="field" value={customTag} placeholder="Custom tag" maxLength={24} onChange={(event) => setCustomTag(event.target.value)} />
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              const tag = customTag.trim().toLowerCase();
+              if (/^[a-z0-9][a-z0-9 -]{0,22}$/.test(tag)) toggleTag(tag);
+              setCustomTag("");
+            }}
+          >
+            Add
+          </button>
+        </div>
+        {challengeOpen ? (
+          <button type="button" aria-pressed={challenge} className={`tap mt-3 inline-flex w-full items-center gap-2 rounded-2xl px-4 py-3 text-left font-semibold ${challenge ? "bg-terra text-white" : "bg-white"}`} onClick={() => setChallenge((on) => !on)}>
+            <CitrusIcon size={16} /> {challenge ? "In the Weekly Ingredient Challenge" : "Enter the Weekly Ingredient Challenge"}
+          </button>
+        ) : null}
+      </section>
+
+      {draft.forkedFromId ? (
+        <section>
+          <p className="text-sm font-semibold">What changed?</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {TWEAKS.map((label) => (
+              <button key={label} type="button" className={`tap rounded-full px-3 py-1.5 text-sm font-semibold ${tweaks.includes(label) ? "bg-[#FFF4DE] text-[#8A5A00]" : "bg-white"}`} onClick={() => setTweaks((list) => (list.includes(label) ? list.filter((item) => item !== label) : [...list, label].slice(0, 3)))}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      <section className="space-y-3">
+        <h2 className="font-display text-3xl">Ingredients</h2>
+        <div className={`relative ${menu === "quick" ? "z-40" : ""}`}>
+          <input
+            ref={quickRef}
+            aria-label="Type any ingredient"
+            className="field"
+            placeholder="Type any ingredient..."
+            value={ingredientQuery}
+            onChange={(event) => {
+              quickToken.current += 1;
+              setIngredientQuery(event.target.value);
+              setMenu(event.target.value.trim() ? "quick" : null);
+            }}
+            onFocus={() => {
+              if (ingredientQuery.trim()) setMenu("quick");
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                quickToken.current += 1;
+                setMenu(null);
+                return;
+              }
+              if (event.key !== "Enter") return;
+              event.preventDefault();
+              commitIngredientQuery();
+            }}
+          />
+          {menu === "quick" && ingredientQuery.trim() ? (
+            <ul className="absolute z-40 mt-1 max-h-56 w-full overflow-auto rounded-2xl border border-line bg-white p-1 shadow-lg">
+              {searchCatalog(ingredientQuery).map((item) => (
+                <li key={item.name}>
+                  <button
+                    type="button"
+                    className="w-full rounded-xl px-3 py-2 text-left text-sm"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      addCatalogIngredient(item, "quick");
+                      setIngredientQuery("");
+                      setMenu(null);
+                    }}
+                  >
+                    {item.name}
+                  </button>
+                </li>
+              ))}
+              {searchCatalog(ingredientQuery).every((item) => item.name.toLowerCase() !== ingredientQuery.trim().toLowerCase()) ? (
+                <li>
+                  <button
+                    type="button"
+                    className="w-full rounded-xl px-3 py-2 text-left text-sm font-semibold"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => commitIngredientQuery()}
+                  >
+                    {`Use "${ingredientQuery.trim()}"`}
+                  </button>
+                </li>
+              ) : null}
+            </ul>
+          ) : null}
+        </div>
+        <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1">
+          {CATALOG_TABS.map((tab) => (
+            <button key={tab.id} type="button" aria-pressed={pantryTab === tab.id} className={`tap shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold ${pantryTab === tab.id ? "bg-ink text-white" : "bg-white"}`} onClick={() => setPantryTab(tab.id)}>
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1">
+          {catalogByTab(pantryTab).map((item) => (
+            <button key={item.name} type="button" className="tap shrink-0 rounded-full bg-white px-3 py-1.5 text-sm font-semibold" onClick={() => addCatalogIngredient(item)}>
+              {item.name}
+            </button>
+          ))}
+        </div>
+        {ingredients.map((item, index) => (
+          <article key={item.id} data-row-kind="ingredient" data-row-id={item.id} className="rounded-3xl bg-white p-3">
+            <div className="flex items-start gap-2">
+              <DragHandle label="Reorder ingredient" kind="ingredient" id={item.id} onReorder={setIngredients} />
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-[5.5rem_6.5rem_1fr_7rem]">
+                  <Picker label="Amount" value={item.amount || "No amount"} open={menu === `amt:${item.id}`} onOpen={() => setMenu(menu === `amt:${item.id}` ? null : `amt:${item.id}`)}>
+                    <button type="button" className="mb-1 w-full rounded-xl px-2 py-2 text-left text-sm font-semibold text-muted" onClick={() => { patchIngredient(item.id, { amount: "" }); setMenu(null); }}>
+                      No amount
+                    </button>
+                    <div className="grid grid-cols-4 gap-1">
+                      {AMOUNTS.map((amount) => (
+                        <button key={amount} type="button" className="rounded-xl bg-chip px-2 py-2 text-sm font-semibold" onClick={() => { patchIngredient(item.id, { amount }); setMenu(null); }}>
+                          {amount}
+                        </button>
+                      ))}
+                    </div>
+                    <input className="field mt-2" inputMode="decimal" placeholder="Custom" value={AMOUNTS.includes(item.amount) ? "" : item.amount} onChange={(event) => patchIngredient(item.id, { amount: event.target.value })} />
+                  </Picker>
+                  <Picker label="Unit" value={item.unit || "No unit"} open={menu === `unit:${item.id}`} onOpen={() => setMenu(menu === `unit:${item.id}` ? null : `unit:${item.id}`)}>
+                    <button type="button" className="mb-1 w-full rounded-xl px-2 py-2 text-left text-sm font-semibold text-muted" onClick={() => { patchIngredient(item.id, { unit: "" }); setMenu(null); }}>
+                      No unit
+                    </button>
+                    <div className="grid max-h-48 grid-cols-2 gap-1 overflow-auto">
+                      {UNITS.map((unit) => (
+                        <button key={unit} type="button" className="rounded-xl bg-chip px-2 py-2 text-sm font-semibold" onClick={() => { patchIngredient(item.id, { unit }); setMenu(null); }}>
+                          {unit}
+                        </button>
+                      ))}
+                    </div>
+                  </Picker>
+                  <div className={`relative col-span-2 sm:col-span-1 ${menu === `name:${item.id}` ? "z-40" : ""}`}>
+                    <input
+                      ref={(node) => {
+                        nameRefs.current[item.id] = node;
+                      }}
+                      aria-label="Ingredient name"
+                      className="field"
+                      placeholder="Ingredient"
+                      value={item.name}
+                      onChange={(event) => {
+                        patchIngredient(item.id, { name: event.target.value });
+                        setMenu(`name:${item.id}`);
+                      }}
+                      onFocus={() => setMenu(`name:${item.id}`)}
+                      onKeyDown={(event) => {
+                        if (event.key !== "Enter" || !item.name.trim()) return;
+                        event.preventDefault();
+                        setMenu(null);
+                        addIngredient({ amount: "", unit: "", name: "", note: "" });
+                      }}
+                    />
+                    {menu === `name:${item.id}` && item.name.trim() ? (
+                      <ul className="absolute z-40 mt-1 max-h-40 w-full overflow-auto rounded-2xl border border-line bg-white p-1 shadow-lg">
+                        {searchCatalog(item.name).map((match) => (
+                          <li key={match.name}>
+                            <button type="button" className="w-full rounded-xl px-2 py-1.5 text-left text-sm" onMouseDown={(event) => event.preventDefault()} onClick={() => { patchIngredient(item.id, { name: match.name, amount: item.amount || match.amount, unit: item.unit || match.unit, note: item.note || match.note }); setMenu(null); }}>
+                              {match.name}
+                            </button>
+                          </li>
+                        ))}
+                        {searchCatalog(item.name).every((match) => match.name.toLowerCase() !== item.name.trim().toLowerCase()) ? (
+                          <li>
+                            <button type="button" className="w-full rounded-xl px-2 py-1.5 text-left text-sm font-semibold" onMouseDown={(event) => event.preventDefault()} onClick={() => setMenu(null)}>
+                              {`Use "${item.name.trim()}"`}
+                            </button>
+                          </li>
+                        ) : null}
+                      </ul>
+                    ) : null}
+                  </div>
+                  <Picker label="Prep" value={item.note || "Prep"} open={menu === `prep:${item.id}`} onOpen={() => setMenu(menu === `prep:${item.id}` ? null : `prep:${item.id}`)}>
+                    <div className="flex flex-wrap gap-1">
+                      {PREPS.map((note) => (
+                        <button key={note} type="button" className="rounded-full bg-chip px-2 py-1 text-xs font-semibold" onClick={() => { patchIngredient(item.id, { note }); setMenu(null); }}>
+                          {note}
+                        </button>
+                      ))}
+                    </div>
+                  </Picker>
+                </div>
+                <div className="flex gap-2 text-xs font-semibold text-muted">
+                  <button type="button" aria-label="Move ingredient up" disabled={index === 0} onClick={() => setIngredients((list) => move(list, index, index - 1))}>Up</button>
+                  <button type="button" aria-label="Move ingredient down" disabled={index === ingredients.length - 1} onClick={() => setIngredients((list) => move(list, index, index + 1))}>Down</button>
+                  <button type="button" onClick={() => setIngredients((list) => [...list.slice(0, index + 1), { ...item, id: nextId("ing") }, ...list.slice(index + 1)])}>Duplicate</button>
+                  <button type="button" onClick={() => setIngredients((list) => (list.length === 1 ? list : list.filter((row) => row.id !== item.id)))}>Delete</button>
+                  <button type="button" onClick={() => patchIngredient(item.id, { amount: "", unit: "" })}>Clear measure</button>
+                </div>
+              </div>
+            </div>
+          </article>
+        ))}
+        <button type="button" className="flex w-full items-center justify-center gap-2 rounded-full bg-ink py-4 text-base font-semibold text-white shadow-[0_10px_24px_rgba(26,23,21,0.18)]" onClick={() => addIngredient({ amount: "", unit: "", name: "", note: "" }, true, false)}>
+          <PlusIcon size={22} /> Add Ingredient
+        </button>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="font-display text-3xl">Steps</h2>
+        <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1">
+          {ACTIONS.map((action) => (
+            <button key={action.label} type="button" className="tap shrink-0 rounded-full bg-white px-3 py-1.5 text-sm font-semibold" onClick={() => addStep(action)}>
+              {action.label}
+            </button>
+          ))}
+        </div>
+        {steps.map((step, index) => (
+          <article key={step.id} data-row-kind="step" data-row-id={step.id} className="rounded-3xl bg-white p-3">
+            <div className="flex items-start gap-2">
+              <DragHandle label="Reorder step" kind="step" id={step.id} onReorder={setSteps} />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between">
+                  <p className="font-display text-xl">Step {index + 1}</p>
+                  <div className="flex gap-2 text-xs font-semibold text-muted">
+                    <button type="button" aria-label="Move step up" disabled={index === 0} onClick={() => setSteps((list) => move(list, index, index - 1))}>Up</button>
+                    <button type="button" aria-label="Move step down" disabled={index === steps.length - 1} onClick={() => setSteps((list) => move(list, index, index + 1))}>Down</button>
+                    <button type="button" onClick={() => setSteps((list) => (list.length === 1 ? list : list.filter((row) => row.id !== step.id)))}>Delete</button>
+                  </div>
+                </div>
+                <textarea
+                  ref={(node) => {
+                    stepRefs.current[step.id] = node;
+                  }}
+                  aria-label={`Step ${index + 1}`}
+                  className="field mt-2 min-h-24"
+                  value={step.body}
+                  onFocus={() => setActiveStep(step.id)}
+                  onChange={(event) => patchStep(step.id, { body: event.target.value })}
+                />
+                {activeStep === step.id && namedIngredients.length ? (
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {namedIngredients.map((item) => (
+                      <button key={item.id} type="button" className="rounded-full bg-chip px-2 py-1 text-xs font-semibold" onPointerDown={(event) => event.preventDefault()} onClick={() => insertIngredient(step.id, item.name)}>
+                        {item.name}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                <div className="no-scrollbar mt-2 flex gap-1 overflow-x-auto">
+                  <button type="button" className={`shrink-0 rounded-full px-2 py-1 text-xs font-semibold ${!step.minutes && !step.seconds ? "bg-ink text-white" : "bg-chip"}`} onClick={() => patchStep(step.id, { minutes: "", seconds: "" })}>
+                    No timer
+                  </button>
+                  {STEP_TIMERS.map((minutes) => (
+                    <button key={minutes} type="button" className={`shrink-0 rounded-full px-2 py-1 text-xs font-semibold ${step.minutes === String(minutes) && !step.seconds ? "bg-ink text-white" : "bg-chip"}`} onClick={() => patchStep(step.id, { minutes: String(minutes), seconds: "" })}>
+                      {minutes}m
+                    </button>
+                  ))}
+                  <input aria-label={`Custom timer for step ${index + 1}`} className="w-16 rounded-full border border-line px-2 py-1 text-xs" inputMode="numeric" placeholder="min" value={STEP_TIMERS.map(String).includes(step.minutes) ? "" : step.minutes} onChange={(event) => patchStep(step.id, { minutes: event.target.value.replace(/[^\d]/g, "").slice(0, 3), seconds: "" })} />
+                </div>
+              </div>
+            </div>
+          </article>
+        ))}
+        <input
+          aria-label="Type a step"
+          className="field"
+          placeholder="Type a step..."
+          value={stepDraft}
+          onChange={(event) => setStepDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            commitStepDraft();
+          }}
+        />
+        <button type="button" className="flex w-full items-center justify-center gap-2 rounded-full bg-ink py-4 text-base font-semibold text-white shadow-[0_10px_24px_rgba(26,23,21,0.18)]" onClick={commitStepDraft}>
+          <PlusIcon size={22} /> Add Step
+        </button>
+      </section>
+
+      <div className="sticky -bottom-6 z-30 -mx-4 flex items-center justify-between gap-3 border-t border-line bg-[#FAF8F5]/95 px-4 py-2 backdrop-blur md:bottom-0 md:mx-0 md:rounded-full md:border md:px-3">
+        <p className="min-w-0 text-xs font-semibold text-muted">
+          {slides.length ? `${slides.length} media` : "No media"} · {namedIngredients.length} ingredients · {readySteps.length} steps
+          {error ? <span className="mt-0.5 block text-terra">{error}</span> : null}
+        </p>
+        <button className="btn btn-primary shrink-0" type="submit" disabled={pending || !ready}>
+          {pending ? "Publishing…" : draft.forkedFromId ? "Publish remix" : "Publish recipe"}
+        </button>
+      </div>
+    </form>
+  );
+
+  function toggleTag(tag: string) {
+    setTags((list) => (list.includes(tag) ? list.filter((item) => item !== tag) : list.length >= 8 ? list : [...list, tag]));
+  }
+}
+
+function TimePicker({ label, value, presets, custom, onCustom, onChange }: { label: string; value: number; presets: number[]; custom: boolean; onCustom: () => void; onChange: (value: number) => void }) {
+  return (
+    <div>
+      <p className="text-sm font-semibold">{label}</p>
+      <div className="mt-2 flex flex-wrap gap-1">
+        {presets.map((minutes) => (
+          <button key={minutes} type="button" className={`tap rounded-full px-2.5 py-1 text-sm font-semibold ${value === minutes ? "bg-ink text-white" : "bg-white"}`} onClick={() => onChange(minutes)}>
+            {minutes}m
+          </button>
+        ))}
+      </div>
+      <div className="mt-2 inline-flex items-center gap-2">
+        <Stepper label={`Less ${label.toLowerCase()} time`} onClick={() => onChange(Math.max(0, value - 5))} />
+        <button type="button" className="min-w-14 font-display text-2xl" onClick={onCustom}>
+          {value}m
+        </button>
+        <Stepper label={`More ${label.toLowerCase()} time`} onClick={() => onChange(Math.min(1440, value + 5))} />
+        {custom ? (
+          <input aria-label={`Custom ${label.toLowerCase()} minutes`} className="field w-24" inputMode="numeric" value={String(value)} onChange={(event) => onChange(clampMinutes(event.target.value))} />
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function Stepper({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" aria-label={label} className="tap grid h-9 w-9 place-items-center rounded-full bg-chip text-lg font-semibold" onClick={onClick}>
+      {label.startsWith("Less") || label.startsWith("Fewer") ? "−" : "+"}
+    </button>
+  );
+}
+
+function Picker({ label, value, open, onOpen, children }: { label: string; value: string; open: boolean; onOpen: () => void; children: ReactNode }) {
+  return (
+    <div className="relative">
+      <button type="button" aria-label={label} aria-expanded={open} className="field flex w-full items-center justify-between text-left text-sm" onClick={onOpen}>
+        <span className="truncate">{value}</span>
+        <span aria-hidden>▾</span>
+      </button>
+      {open ? (
+        <div className="absolute z-40 mt-1 w-56 rounded-2xl border border-line bg-white p-2 shadow-xl">
+          {children}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function DragHandle<T extends { id: string }>({ label, kind, id, onReorder }: { label: string; kind: string; id: string; onReorder: (update: (list: T[]) => T[]) => void }) {
+  function onPointerDown(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const handle = event.currentTarget;
+    const row = handle.closest<HTMLElement>(`[data-row-kind="${kind}"]`);
+    handle.setPointerCapture(event.pointerId);
+    if (row) row.style.pointerEvents = "none";
+    const move = (ev: PointerEvent) => {
+      const hit = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>(`[data-row-kind="${kind}"]`);
+      const over = hit?.getAttribute("data-row-id");
+      if (!hit || !over || over === id) return;
+      const after = ev.clientY > hit.getBoundingClientRect().top + hit.getBoundingClientRect().height / 2;
+      onReorder((list) => reorder(list, id, over, after));
+    };
+    const up = () => {
+      if (row) row.style.pointerEvents = "";
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+      handle.removeEventListener("pointercancel", up);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+    handle.addEventListener("pointercancel", up);
+  }
+
+  return (
+    <button type="button" aria-label={label} className="mt-1 grid h-9 w-8 shrink-0 cursor-grab place-items-center rounded-xl bg-chip text-lg active:cursor-grabbing" style={{ touchAction: "none" }} onPointerDown={onPointerDown}>
+      ⠿
+    </button>
+  );
+}
+
+function rowsFrom(items: RecipeDraft["ingredients"], prefix: string): IngredientRow[] {
+  const source = items.length ? items : [{ amount: "", unit: "", name: "", note: "" }];
+  return source.map((item, index) => ({ ...item, id: `${prefix}-${index + 1}` }));
+}
+
+function stepRowsFrom(items: RecipeDraft["steps"], prefix: string): StepRow[] {
+  const source = items.length ? items : [{ body: "", minutes: "", seconds: "" }];
+  return source.map((item, index) => ({ ...item, id: `${prefix}-${index + 1}` }));
+}
+
+function splitTags(value: string) {
+  return value
+    .split(",")
+    .map((tag) => tag.trim().toLowerCase())
+    .filter(Boolean)
+    .slice(0, 8);
+}
+
+function move<T>(list: T[], from: number, to: number) {
+  if (to < 0 || to >= list.length || from === to) return list;
+  const next = list.slice();
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+}
+
+function reorder<T extends { id: string }>(list: T[], id: string, overId: string, after: boolean) {
+  const from = list.findIndex((item) => item.id === id);
+  if (from < 0) return list;
+  const next = list.slice();
+  const [item] = next.splice(from, 1);
+  let dest = next.findIndex((row) => row.id === overId);
+  if (dest < 0) return list;
+  if (after) dest += 1;
+  next.splice(dest, 0, item);
+  return next;
+}
+
+function clampMinutes(value: string) {
+  const n = Number(value.replace(/[^\d]/g, ""));
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(1440, Math.round(n)));
+}
+
+function timerSeconds(step: StepRow) {
+  if (step.minutes.trim() === "" && step.seconds.trim() === "") return null;
+  const minutes = Number(step.minutes || 0);
+  const seconds = Number(step.seconds || 0);
+  if (!Number.isFinite(minutes) || !Number.isFinite(seconds)) return null;
+  return Math.round(minutes) * 60 + Math.round(seconds);
+}
+
+const UNIT_WORDS: Record<string, string> = {
+  teaspoon: "tsp",
+  teaspoons: "tsp",
+  tablespoon: "tbsp",
+  tablespoons: "tbsp",
+  cup: "cup",
+  cups: "cup",
+  ounce: "oz",
+  ounces: "oz",
+  pound: "lb",
+  pounds: "lb",
+  lbs: "lb",
+  gram: "g",
+  grams: "g",
+  clove: "cloves",
+  cloves: "cloves",
+  slice: "slice",
+  slices: "slice",
+  bunch: "bunch",
+  bunches: "bunch",
+  pinch: "pinch",
+  pinches: "pinch",
+};
+const PREP_WORDS = new Set(PREPS);
+const VERB = /^(heat|preheat|sear|saut[eé]|stir|toss|bake|roast|simmer|rest|garnish|chop|mix|whisk|add|cook|serve|season|pat|slice|drain|reduce|combine|finish|let|bring|pour|cover|remove|transfer|sprinkle|fold|taste|prep|brown|deglaze|broil|grill|boil|blanch|marinate|spread|arrange|plate|whisk)\b/i;
+
+function parseNotes(raw: string) {
+  const ingredients: Omit<IngredientRow, "id">[] = [];
+  const steps: Omit<StepRow, "id">[] = [];
+  let mode: "auto" | "ingredients" | "steps" = "auto";
+  for (const line of raw.split(/\r?\n/)) {
+    const text = line.replace(/^[-*•]\s*/, "").trim();
+    if (!text) continue;
+    if (/^ingredients?\b[:]?$/i.test(text)) {
+      mode = "ingredients";
+      continue;
+    }
+    if (/^(steps?|method|directions?)\b[:]?$/i.test(text)) {
+      mode = "steps";
+      continue;
+    }
+    const numbered = text.match(/^(?:step\s*)?\d+[.)]\s+(.+)$/i);
+    const body = numbered?.[1] ?? text;
+    const looksLikeStep = mode === "steps" || Boolean(numbered) || VERB.test(body);
+    if (looksLikeStep) {
+      steps.push({ body, minutes: timerOf(body), seconds: "" });
+      mode = "steps";
+      continue;
+    }
+    const ingredient = parseIngredient(text);
+    if (ingredient) {
+      ingredients.push(ingredient);
+      if (mode === "auto") mode = "ingredients";
+      continue;
+    }
+    steps.push({ body: text, minutes: timerOf(text), seconds: "" });
+    mode = "steps";
+  }
+  return { ingredients, steps };
+}
+
+function parseIngredient(text: string): Omit<IngredientRow, "id"> | null {
+  const taste = text.match(/^(.+?)\s+to taste$/i);
+  if (taste && !/^\d/.test(taste[1])) return { amount: "", unit: "to taste", name: taste[1].trim(), note: "" };
+  const amountMatch = text.match(/^((?:\d+\s+)?\d+\/\d+|\d+(?:\.\d+)?|[¼½¾⅓⅔]|1½)\s+(.+)$/);
+  if (!amountMatch) return null;
+  const amount = amountMatch[1];
+  let rest = amountMatch[2];
+  let unit = "";
+  const unitMatch = rest.match(/^([a-zA-Z]+)\s+(.+)$/);
+  if (unitMatch) {
+    const mapped = UNIT_WORDS[unitMatch[1].toLowerCase()] ?? (UNITS.includes(unitMatch[1].toLowerCase()) ? unitMatch[1].toLowerCase() : "");
+    if (mapped) {
+      unit = mapped;
+      rest = unitMatch[2];
+    }
+  }
+  rest = rest.replace(/^of\s+/i, "");
+  const bits = rest.split(",").map((bit) => bit.trim()).filter(Boolean);
+  const note = bits[1] && PREP_WORDS.has(bits[1].toLowerCase()) ? bits[1].toLowerCase() : "";
+  const name = (bits[0] ?? "").replace(/\s+to taste$/i, "").trim();
+  if (!name) return null;
+  return { amount, unit: /to taste/i.test(rest) ? "to taste" : unit, name, note };
+}
+
+function timerOf(text: string) {
+  const match = text.match(/(\d+)\s*-?\s*(?:minutes|minute|mins|min|m)\b/i);
+  return match ? match[1] : "";
+}
