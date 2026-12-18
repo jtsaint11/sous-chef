@@ -80,15 +80,13 @@ export function SiteChrome({
       <div className="flex h-dvh min-w-0 flex-col lg:block lg:h-auto">
         <header className="sticky top-0 z-40 shrink-0 border-b border-line bg-[#FAF9F6]/90 backdrop-blur-md lg:hidden">
           <div className="flex h-12 items-center justify-between gap-2 px-3">
-            <div className="flex min-w-0 items-center gap-1">
+            <Link href="/" aria-label="Sous Chef" className="min-w-0">
+              <Wordmark mark={26} />
+            </Link>
+            <div className="flex items-center">
               <button type="button" className="grid h-10 w-10 shrink-0 place-items-center" aria-label="Menu" aria-expanded={menu} onClick={() => setMenuPath(path)}>
                 <MenuIcon size={22} />
               </button>
-              <Link href="/" aria-label="Sous Chef" className="min-w-0 truncate">
-                <span className="font-display text-[1.35rem] leading-none tracking-[-0.03em]">Sous Chef</span>
-              </Link>
-            </div>
-            <div className="flex items-center">
               <Link href="/explore" className="grid h-10 w-10 place-items-center" aria-label="Search">
                 <SearchIcon size={20} />
               </Link>
@@ -191,7 +189,9 @@ function MobileMenu({
         }}
       >
         <div className="flex items-center justify-between">
-          <span className="font-display text-2xl tracking-[-0.03em]">Menu</span>
+          <Link href="/" aria-label="Sous Chef">
+            <Wordmark mark={26} />
+          </Link>
           <button type="button" data-keep-open className="grid h-10 w-10 place-items-center" aria-label="Close" onClick={onClose}>
             <CloseIcon size={18} />
           </button>

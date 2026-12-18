@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { Wordmark } from "@/components/icons";
 import { SignUpForm } from "@/components/forms";
 import { safeNext } from "@/lib/http";
 
@@ -18,7 +19,8 @@ async function Join({ searchParams }: { searchParams: Promise<{ next?: string }>
   const dest = safeNext(next);
   return (
     <div className="mx-auto max-w-md">
-      <h1 className="font-display text-5xl">Pull up a chair</h1>
+      <Wordmark />
+      <h1 className="mt-6 font-display text-5xl">Pull up a chair</h1>
       <p className="mt-3 text-muted">A name, a short bio, and whether you cook at home or in a kitchen.</p>
       <div className="mt-6 rounded-[1.75rem] bg-paper p-5">
         <SignUpForm next={dest} />

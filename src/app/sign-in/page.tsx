@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { Wordmark } from "@/components/icons";
 import { SignInForm } from "@/components/forms";
 import { safeNext } from "@/lib/http";
 
@@ -18,7 +19,8 @@ async function SignIn({ searchParams }: { searchParams: Promise<{ next?: string 
   const dest = safeNext(next);
   return (
     <div className="mx-auto max-w-md">
-      <h1 className="font-display text-5xl">Welcome back</h1>
+      <Wordmark />
+      <h1 className="mt-6 font-display text-5xl">Welcome back</h1>
       <p className="mt-3 leading-relaxed text-muted">
         Demo cooks use the switcher in the header. Email sign-in is for an account you create.
       </p>
