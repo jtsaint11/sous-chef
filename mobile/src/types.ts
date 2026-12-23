@@ -1,0 +1,54 @@
+export type Slide = { url: string; kind: "image" | "video"; alt?: string };
+
+export type User = {
+  id: string;
+  username: string;
+  displayName: string;
+  role: "chef" | "home_cook";
+  neighborhood: string;
+  hue: number;
+  bio: string;
+  avatarUrl: string;
+  isDemo: boolean;
+};
+
+export type FeedItem = {
+  kind: "post" | "recipe";
+  id: string;
+  title: string;
+  body: string;
+  image: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string;
+  recipeSlug: string | null;
+  likeCount: number;
+  liked: boolean;
+  bookmarked: boolean;
+  commentCount: number;
+  media: Slide[];
+};
+
+export type Recipe = {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  image: string;
+  prep: number;
+  cook: number;
+  servings: number;
+  difficulty: string | null;
+  tags: string[];
+  media: Slide[];
+  ingredients: { amount: string; unit: string; name: string; note: string }[];
+  steps: { body: string; timerSeconds: number | null }[];
+  comments: { id: string; body: string; displayName: string; username: string }[];
+  likeCount: number;
+  liked: boolean;
+  isAuthor: boolean;
+  author: { username: string; displayName: string; avatarUrl: string };
+  blockedByMe: boolean;
+};
+
+export type DraftSlide = { url: string; kind: "image" | "video"; local?: string };

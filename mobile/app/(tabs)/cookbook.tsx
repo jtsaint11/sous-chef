@@ -1,0 +1,82 @@
+import { useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { api, mediaUrl } from "../../src/api";
+import { colors, fonts } from "../../src/theme";
+import { Button } from "../../src/ui";
+import { Image } from "expo-image";
+
+type Collection = { id: string; name: string; count: number; covers: string[] };
+type Saved = { kind: string; id: string; title: string; image: string; href: string; note: string };
+
+export default function CookbookScreen() {
+  const router = useRouter();
+  const [collections, setCollections] = useState<Collection[]>([]);
+  const [saved, setSaved] = useState<Saved[]>([]);
+  const [name, setName] = useState("");
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const data = await api<{ collections: Collection[]; saved: Saved[] }>("/api/mobile/cookbook");
+      setCollections(data.collections);
+      setSaved(data.saved);
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sign in to open the cookbook.");
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function create() {
+    await api("/api/mobile/cookbook", { method: "POST", body: JSON.stringify({ name }) });
+    setName("");
+    await load();
+  }
+
+  return (
+    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+      <Text style={styles.title}>Cookbook</Text>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <View style={styles.row}>
+        <TextInput style={styles.input} placeholder="New collection" placeholderTextColor={colors.muted} value={name} onChangeText={setName} />
+        <Button label="Add" onPress={() => void create()} />
+      </View>
+      {collections.map((collection) => (
+        <Pressable key={collection.id} style={styles.collection} onPress={() => router.push(`/cookbook/${collection.id}`)}>
+          <Text style={styles.collectionName}>{collection.name}</Text>
+          <Text style={styles.meta}>{collection.count} saved</Text>
+        </Pressable>
+      ))}
+      <Text style={styles.section}>Saved</Text>
+      <View style={styles.grid}>
+        {saved.map((item) => (
+          <Pressable key={`${item.kind}-${item.id}`} style={styles.tile} onPress={() => router.push(item.href.startsWith("/recipes/") ? `/recipe/${item.href.slice(9)}` : `/user`)}>
+            <Image source={{ uri: mediaUrl(item.image) }} style={styles.image} contentFit="cover" />
+            <Text numberOfLines={2} style={styles.tileTitle}>{item.title}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.paper },
+  content: { padding: 16, paddingTop: 64, paddingBottom: 40 },
+  title: { fontFamily: fonts.display, fontSize: 40, color: colors.ink },
+  error: { color: colors.accent, marginTop: 8 },
+  row: { flexDirection: "row", gap: 8, marginTop: 16, alignItems: "center" },
+  input: { flex: 1, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, padding: 12, color: colors.ink },
+  collection: { borderBottomWidth: 1, borderBottomColor: colors.line, paddingVertical: 14 },
+  collectionName: { fontFamily: fonts.display, fontSize: 24, color: colors.ink },
+  meta: { color: colors.muted, marginTop: 2 },
+  section: { marginTop: 24, fontFamily: fonts.display, fontSize: 28, color: colors.ink },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
+  tile: { width: "48%" },
+  image: { width: "100%", aspectRatio: 1, backgroundColor: colors.chip },
+  tileTitle: { marginTop: 6, color: colors.ink },
+});

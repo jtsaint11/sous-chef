@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ProfileHeader } from "@/components/edit-profile";
+import { DeleteAccount } from "@/components/delete-account";
 import { AwardIcon, PencilIcon } from "@/components/icons";
 import { Avatar, Photo } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
@@ -115,6 +116,7 @@ async function Profile({
           </ul>
         </details>
       ) : null}
+      {profile.isSelf && user && !user.isDemo ? <DeleteAccount /> : null}
     </div>
   );
 }

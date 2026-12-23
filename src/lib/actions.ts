@@ -223,12 +223,15 @@ async function comment(user: SessionUser, body: Body) {
 const REPORT_REASONS = new Set(["spam", "harassment", "misleading", "attribution", "other"]);
 
 async function report(user: SessionUser, body: Body) {
-  const targetType = body.targetType === "recipe" || body.targetType === "post" || body.targetType === "comment" ? body.targetType : "";
+  const targetType = body.targetType === "recipe" || body.targetType === "post" || body.targetType === "comment" || body.targetType === "user" ? body.targetType : "";
   const targetId = required(body.targetId, 80, "Missing the report.");
   const reason = text(body.reason, 40);
   const details = text(body.details, 500);
   if (!targetType || !REPORT_REASONS.has(reason)) throw new HttpError(400, "Choose a reason.");
-  if (targetType === "comment") {
+  if (targetType === "user") {
+    const other = await userByUsername(targetId);
+    if (other.id === user.id) throw new HttpError(400, "You can't report yourself.");
+  } else if (targetType === "comment") {
     const row = await one<{ author_id: string }>(`select author_id from comments where id = $1`, [targetId]);
     if (!row) throw new HttpError(404, "That comment is gone.");
     if (row.author_id === user.id) throw new HttpError(400, "You can't report your own comment.");

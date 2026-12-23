@@ -1,0 +1,16 @@
+import { Redirect } from "expo-router";
+import { ActivityIndicator, View } from "react-native";
+import { useSession } from "../src/session";
+import { colors } from "../src/theme";
+
+export default function Index() {
+  const { ready, user } = useSession();
+  if (!ready) {
+    return (
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.paper }}>
+        <ActivityIndicator color={colors.accent} />
+      </View>
+    );
+  }
+  return <Redirect href={user ? "/(tabs)" : "/sign-in"} />;
+}

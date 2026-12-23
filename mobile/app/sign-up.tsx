@@ -1,0 +1,72 @@
+import { Link, useRouter } from "expo-router";
+import { useState } from "react";
+import { ScrollView, StyleSheet, Text, TextInput } from "react-native";
+import { useSession } from "../src/session";
+import { colors, fonts } from "../src/theme";
+import { Button, Wordmark } from "../src/ui";
+
+const NEIGHBORHOODS = ["Seminole Heights", "Hyde Park", "Ybor City", "West Tampa", "St. Pete", "Tampa Heights", "Davis Islands", "Channelside", "South Tampa", "Gulfport"];
+
+export default function SignUp() {
+  const { signUp } = useSession();
+  const router = useRouter();
+  const [form, setForm] = useState({ email: "", password: "", username: "", displayName: "", neighborhood: "Hyde Park", role: "home_cook", bio: "" });
+  const [error, setError] = useState("");
+
+  function set(key: keyof typeof form, value: string) {
+    setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  async function submit() {
+    setError("");
+    try {
+      await signUp(form);
+      router.replace("/(tabs)");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create that account.");
+    }
+  }
+
+  return (
+    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+      <Wordmark />
+      <Text style={styles.title}>Pull up a chair</Text>
+      <TextInput style={styles.input} placeholder="Name" placeholderTextColor={colors.muted} value={form.displayName} onChangeText={(value) => set("displayName", value)} />
+      <TextInput style={styles.input} autoCapitalize="none" placeholder="Username" placeholderTextColor={colors.muted} value={form.username} onChangeText={(value) => set("username", value)} />
+      <TextInput style={styles.input} autoCapitalize="none" keyboardType="email-address" placeholder="Email" placeholderTextColor={colors.muted} value={form.email} onChangeText={(value) => set("email", value)} />
+      <TextInput style={styles.input} secureTextEntry placeholder="Password" placeholderTextColor={colors.muted} value={form.password} onChangeText={(value) => set("password", value)} />
+      <Text style={styles.label}>Neighborhood</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        {NEIGHBORHOODS.map((name) => (
+          <Text key={name} onPress={() => set("neighborhood", name)} style={[styles.chip, form.neighborhood === name && styles.chipOn]}>{name}</Text>
+        ))}
+      </ScrollView>
+      <ViewRow role={form.role} onRole={(role) => set("role", role)} />
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <Button label="Join the table" onPress={() => void submit()} />
+      <Link href="/sign-in" style={styles.link}>I already have an account</Link>
+    </ScrollView>
+  );
+}
+
+function ViewRow({ role, onRole }: { role: string; onRole: (role: string) => void }) {
+  return (
+    <ScrollView horizontal contentContainerStyle={styles.chips}>
+      <Text onPress={() => onRole("home_cook")} style={[styles.chip, role === "home_cook" && styles.chipOn]}>Home cook</Text>
+      <Text onPress={() => onRole("chef")} style={[styles.chip, role === "chef" && styles.chipOn]}>Chef</Text>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.paper },
+  content: { padding: 24, paddingTop: 84, gap: 12, paddingBottom: 48 },
+  title: { fontFamily: fonts.display, fontSize: 40, color: colors.ink, marginTop: 18 },
+  input: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, padding: 14, color: colors.ink },
+  label: { color: colors.muted, fontSize: 13 },
+  chips: { gap: 8 },
+  chip: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white, paddingHorizontal: 12, paddingVertical: 8, color: colors.ink, overflow: "hidden" },
+  chipOn: { backgroundColor: colors.ink, color: colors.white, borderColor: colors.ink },
+  error: { color: colors.accent },
+  link: { color: colors.accent, fontWeight: "600" },
+});

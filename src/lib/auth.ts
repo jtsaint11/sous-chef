@@ -1,8 +1,8 @@
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cache } from "react";
 import { io } from "next/cache";
-import { cookies } from "next/headers";
-import { one, sql } from "./db";
+import { cookies, headers } from "next/headers";
+import { one, sql, transaction } from "./db";
 import { ensureSeeded } from "./seed";
 import { asFlag, asNum, asRole } from "./format";
 import { HttpError } from "./http";
@@ -27,10 +27,23 @@ const ready = cache(async () => {
   // PGlite reads the clock while it runs, and that has to happen on the request,
   // not while Next is prerendering the shell.
   await io();
-  const jar = await cookies();
   await ensureSeeded();
-  return jar.get(COOKIE)?.value ?? "";
+  return sessionToken();
 });
+
+async function sessionToken() {
+  const headerList = await headers();
+  const auth = headerList.get("authorization") ?? "";
+  const bearer = /^Bearer ([a-f0-9]{64})$/i.exec(auth.trim());
+  if (bearer) return bearer[1].toLowerCase();
+  const jar = await cookies();
+  return jar.get(COOKIE)?.value ?? "";
+}
+
+export async function currentSessionToken() {
+  await prepareDb();
+  return ready();
+}
 
 export async function prepareDb() {
   await ready();
@@ -182,6 +195,28 @@ export async function signInUser(emailRaw: string, password: string) {
   }
   await sql(`delete from login_attempts where email = $1`, [email]);
   return createSession(String(row.id));
+}
+
+export async function deleteAccount(user: SessionUser) {
+  await prepareDb();
+  if (user.isDemo) throw new HttpError(400, "Demo cooks stay at the table. Create your own account to delete it.");
+  const row = await one<{ email: string }>(`select email from users where id = $1`, [user.id]);
+  if (!row) throw new HttpError(404, "That account is already gone.");
+  await transaction(async (query) => {
+    await query(
+      `delete from gallery
+       where (target_type = 'recipe' and target_id in (select id from recipes where author_id = $1))
+          or (target_type = 'post' and target_id in (select id from posts where author_id = $1))`,
+      [user.id],
+    );
+    await query(`delete from users where id = $1`, [user.id]);
+    await query(`delete from login_attempts where email = $1`, [row.email]);
+    await query(
+      `delete from conversations c
+       where not exists (select 1 from conversation_members m where m.conversation_id = c.id)`,
+    );
+  });
+  return { ok: true };
 }
 
 export async function switchDemo(username: string) {

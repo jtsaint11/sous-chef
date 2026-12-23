@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "Sous Chef",
+    "slug": "sous-chef",
+    "scheme": "souschef",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FAF9F6",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.souschef.app",
+      "buildNumber": "1",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Sous Chef uses your photo library so you can add pictures and videos of what you cooked.",
+        "NSCameraUsageDescription": "Sous Chef uses the camera so you can photograph a dish or a profile picture.",
+        "NSMicrophoneUsageDescription": "Sous Chef uses the microphone so you can speak a recipe instead of typing it.",
+        "NSSpeechRecognitionUsageDescription": "Sous Chef uses speech recognition to turn a spoken recipe into ingredients and steps."
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Sous Chef uses your photo library so you can add pictures and videos of what you cooked.",
+          "cameraPermission": "Sous Chef uses the camera so you can photograph a dish or a profile picture."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FAF9F6",
+          "image": "./assets/icon.png",
+          "imageWidth": 180
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

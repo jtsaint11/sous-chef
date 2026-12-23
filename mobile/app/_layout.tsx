@@ -1,0 +1,34 @@
+import { Newsreader_400Regular_Italic, Newsreader_500Medium, useFonts } from "@expo-google-fonts/newsreader";
+import { Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
+import { SessionProvider } from "../src/session";
+import { colors } from "../src/theme";
+
+SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
+export default function RootLayout() {
+  const [loaded] = useFonts({ Newsreader_500Medium, Newsreader_400Regular_Italic });
+  useEffect(() => {
+    if (loaded) SplashScreen.hideAsync().catch(() => undefined);
+  }, [loaded]);
+  if (!loaded) return null;
+  return (
+    <SessionProvider>
+      <StatusBar style="dark" />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="sign-in" />
+        <Stack.Screen name="sign-up" />
+        <Stack.Screen name="recipe/[slug]" />
+        <Stack.Screen name="recipe/[slug]/cook" />
+        <Stack.Screen name="recipe/[slug]/edit" />
+        <Stack.Screen name="messages/[id]" />
+        <Stack.Screen name="user/[username]" />
+        <Stack.Screen name="cookbook/[id]" />
+        <Stack.Screen name="settings" />
+      </Stack>
+    </SessionProvider>
+  );
+}

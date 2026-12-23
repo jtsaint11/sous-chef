@@ -9,6 +9,8 @@ export class HttpError extends Error {
 }
 
 export function assertSameOrigin(req: Request) {
+  const auth = req.headers.get("authorization") ?? "";
+  if (/^Bearer [a-f0-9]{64}$/i.test(auth.trim())) return;
   const site = req.headers.get("sec-fetch-site");
   if (site === "same-origin" || site === "none") return;
   if (site == null) {

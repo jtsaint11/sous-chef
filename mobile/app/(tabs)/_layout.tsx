@@ -1,0 +1,23 @@
+import { Tabs } from "expo-router";
+import { Bookmark, Home, MessageCircle, Plus, User } from "lucide-react-native";
+import { colors } from "../../src/theme";
+
+export default function TabsLayout() {
+  return (
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: colors.ink,
+        tabBarInactiveTintColor: colors.muted,
+        tabBarStyle: { backgroundColor: colors.paper, borderTopColor: colors.line },
+        tabBarLabelStyle: { fontSize: 11 },
+      }}
+    >
+      <Tabs.Screen name="index" options={{ title: "Home", tabBarIcon: ({ color }) => <Home color={color} size={22} strokeWidth={1.6} /> }} />
+      <Tabs.Screen name="cookbook" options={{ title: "Cookbook", tabBarIcon: ({ color }) => <Bookmark color={color} size={22} strokeWidth={1.6} /> }} />
+      <Tabs.Screen name="create" options={{ title: "Create", tabBarIcon: ({ color }) => <Plus color={color} size={22} strokeWidth={1.6} /> }} />
+      <Tabs.Screen name="messages" options={{ title: "Messages", tabBarIcon: ({ color }) => <MessageCircle color={color} size={22} strokeWidth={1.6} /> }} />
+      <Tabs.Screen name="profile" options={{ title: "Profile", tabBarIcon: ({ color }) => <User color={color} size={22} strokeWidth={1.6} /> }} />
+    </Tabs>
+  );
+}

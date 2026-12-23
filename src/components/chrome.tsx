@@ -74,6 +74,10 @@ export function SiteChrome({
             {unread ? <span className="nums ml-auto text-xs font-semibold text-terra">{unread}</span> : null}
           </Link>
           <AccountButton user={user} demos={demos} />
+          <p className="flex gap-3 px-2 pt-2 text-xs text-muted">
+            <Link href="/privacy">Privacy</Link>
+            <Link href="/terms">Terms</Link>
+          </p>
         </div>
       </aside>
 
@@ -232,6 +236,10 @@ function MobileMenu({
             {unread ? <span className="nums ml-auto text-xs font-semibold text-terra">{unread}</span> : null}
           </RailLink>
         </nav>
+        <p className="mt-4 flex gap-3 text-xs text-muted">
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/terms">Terms</Link>
+        </p>
         {user ? (
           <div className="mt-auto border-t border-line pt-4">
             <SignOut />
