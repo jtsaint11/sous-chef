@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../src/api";
 import { fonts } from "../../../src/theme";
+import { StepClipPlayer, StepClipPreload } from "../../../src/step-clip";
 import type { Recipe } from "../../../src/types";
 
 export default function CookScreen() {
@@ -40,6 +41,8 @@ export default function CookScreen() {
         ) : (
           <>
             <Text style={styles.kicker}>{index > last ? "Finished" : `Step ${index}`}</Text>
+            {index > 0 && index <= last && steps[index - 1]?.videoUrl ? <StepClipPlayer videoUrl={steps[index - 1].videoUrl!} cook /> : null}
+            {index > 0 && index < last && steps[index]?.videoUrl ? <StepClipPreload videoUrl={steps[index].videoUrl!} /> : null}
             <Text style={styles.title}>{body}</Text>
           </>
         )}

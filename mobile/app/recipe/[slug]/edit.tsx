@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-
 import { api } from "../../../src/api";
 import { colors, fonts } from "../../../src/theme";
 import type { Recipe } from "../../../src/types";
+import { StepClipField } from "../../../src/step-clip";
 import { Button } from "../../../src/ui";
 
 export default function EditRecipeScreen() {
@@ -48,7 +49,7 @@ export default function EditRecipeScreen() {
           difficulty: recipe.difficulty ?? "easy",
           tags: recipe.tags.join(", "),
           ingredients: recipe.ingredients,
-          steps: recipe.steps.map((step) => ({ body: step.body, timerSeconds: step.timerSeconds })),
+          steps: recipe.steps.map((step) => ({ body: step.body, timerSeconds: step.timerSeconds, videoUrl: step.videoUrl ?? "" })),
         }),
       });
       router.replace(`/recipe/${slug}`);
@@ -70,6 +71,30 @@ export default function EditRecipeScreen() {
           <Pressable onPress={() => move(index, 1)}><Text style={styles.back}>Later</Text></Pressable>
         </View>
       ))}
+      {recipe?.steps.map((step, index) => (
+        <View key={index} style={{ gap: 8 }}>
+          <TextInput
+            style={[styles.input, styles.area]}
+            multiline
+            value={step.body}
+            onChangeText={(value) => setRecipe({ ...recipe, steps: recipe.steps.map((row, rowIndex) => (rowIndex === index ? { ...row, body: value } : row)) })}
+          />
+          <StepClipField
+            videoUrl={step.videoUrl ?? ""}
+            onChange={(videoUrl) => setRecipe({ ...recipe, steps: recipe.steps.map((row, rowIndex) => (rowIndex === index ? { ...row, videoUrl } : row)) })}
+          />
+          {recipe.steps.length > 1 ? (
+            <Pressable onPress={() => setRecipe({ ...recipe, steps: recipe.steps.filter((_, rowIndex) => rowIndex !== index) })}>
+              <Text style={styles.back}>Delete step</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ))}
+      <Button
+        label="Add step"
+        tone="ghost"
+        onPress={() => recipe && setRecipe({ ...recipe, steps: [...recipe.steps, { body: "", timerSeconds: null, videoUrl: "" }] })}
+      />
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <Button label="Save changes" onPress={() => void save()} />
     </ScrollView>

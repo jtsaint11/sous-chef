@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { act } from "@/lib/client";
 import { clock, ingredientLine } from "@/lib/format";
 import type { Ingredient, Step } from "@/lib/types";
+import { StepClip } from "./step-clip";
 import { CookForm } from "./forms";
 
 type Wake = "pending" | "on" | "unsupported" | "denied";
@@ -176,6 +177,10 @@ export function CookAlong({
         {step ? (
           <div>
             <p className="text-sm uppercase tracking-[0.18em] text-[#e0ae55]">Step {index}</p>
+            {step.videoUrl ? <StepClip src={step.videoUrl} poster={step.posterUrl} loop cook /> : null}
+            {steps[index]?.videoUrl ? (
+              <video className="hidden" src={steps[index].videoUrl ?? undefined} preload="auto" muted playsInline />
+            ) : null}
             <h1 className="mt-3 max-w-4xl font-display text-4xl leading-tight sm:text-6xl">{step.body}</h1>
             {timer ? (
               <div className="mt-10">
