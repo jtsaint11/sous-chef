@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { HeartIcon } from "@/components/icons";
 import { act } from "@/lib/client";
 
 function signIn(router: ReturnType<typeof useRouter>) {
@@ -48,8 +49,8 @@ export function LikeButton({
 
   return (
     <span className="inline-flex flex-col">
-      <button type="button" className={`inline-flex items-center gap-1 text-sm font-semibold ${on ? "text-terra" : "text-ink"}`} aria-pressed={on} onClick={toggle}>
-        <Heart filled={on} />
+      <button type="button" className={`inline-flex items-center gap-1 text-sm font-semibold ${on ? "text-[#E85D04]" : "text-ink"}`} aria-pressed={on} onClick={toggle}>
+        <HeartIcon filled={on} size={18} />
         <span className="nums">{n}</span>
       </button>
       {error ? <span className="mt-1 text-xs text-terra">{error}</span> : null}
@@ -355,10 +356,3 @@ export function MarkRead({ unread }: { unread: boolean }) {
   return null;
 }
 
-function Heart({ filled }: { filled: boolean }) {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8">
-      <path d="M12 20s-7-4.4-7-9a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 4.6-7 9-7 9z" />
-    </svg>
-  );
-}
