@@ -7,7 +7,6 @@ import { useSession } from "../../src/session";
 import { useTheme, fonts } from "../../src/theme";
 import { useScreenTop } from "../../src/back-button";
 import { Avatar, Button } from "../../src/ui";
-import { AppearanceControl } from "../../src/appearance";
 
 type Profile = {
   displayName: string;
@@ -62,9 +61,6 @@ export default function ProfileScreen() {
       <View style={styles.actions}>
         <Button label="Edit profile" tone="ghost" onPress={() => router.push("/settings")} />
         <Button label="Settings" tone="ghost" onPress={() => router.push("/settings")} />
-      </View>
-      <View style={{ marginTop: 16 }}>
-        <AppearanceControl />
       </View>
       <ProfileGrid recipes={profile?.recipes ?? []} />
     </ScrollView>

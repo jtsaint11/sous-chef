@@ -120,7 +120,7 @@ export function FeedCard({ item, signedIn }: { item: FeedItem; signedIn: boolean
         </div>
       </div>
       <div className="flex items-center gap-1 border-t border-line px-2 py-1 text-ink">
-        <button type="button" aria-label={liked ? "Unlike" : "Like"} onClick={() => void like(false)} className={`inline-flex h-9 items-center gap-1.5 px-1.5 text-[13px] font-semibold ${liked ? "text-[#D9531E]" : ""}`}>
+        <button type="button" aria-label={liked ? "Unlike" : "Like"} onClick={() => void like(false)} className={`inline-flex h-9 items-center gap-1.5 px-1.5 text-[13px] font-semibold ${liked ? "text-[#E85D04]" : ""}`}>
           <HeartIcon filled={liked} size={18} />
           <span className="nums">{likes}</span>
         </button>

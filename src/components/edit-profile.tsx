@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
-import { AppearanceToggle } from "@/components/appearance";
 import { BlockButton, FollowButton } from "@/components/engage";
 import { CloseIcon, MinusIcon, PlusIcon } from "@/components/icons";
 import { Avatar, Badge } from "@/components/ui";
@@ -68,11 +67,6 @@ export function ProfileHeader({
           <button type="button" className="mt-3 font-display text-lg italic text-muted" onClick={() => setOpen(true)}>
             Add a bio
           </button>
-        ) : null}
-        {isSelf ? (
-          <div className="mt-4">
-            <AppearanceToggle />
-          </div>
         ) : null}
         <div className="mt-4 flex flex-wrap gap-2">
           {isSelf ? (

@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import { useFocusEffect, useRouter } from "expo-router";
-import { Bell, Bookmark, Heart, MessageCircle, Search } from "lucide-react-native";
+import { Bell, Bookmark, MessageCircle, Search } from "lucide-react-native";
 import { SendButton } from "../../src/send";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
@@ -12,6 +12,7 @@ import type { FeedItem, Slide } from "../../src/types";
 import { useScreenTop } from "../../src/back-button";
 import { Avatar, SlideView, Wordmark } from "../../src/ui";
 import { BitesTray, type BiteTrayData } from "../../src/bites";
+import { LikeHat } from "../../src/like-hat";
 
 const accent = "#D9531E";
 
@@ -220,8 +221,8 @@ function FeedCard({ item, signedIn, onChange }: { item: FeedItem; signedIn: bool
       </View>
       <View style={styles.actions}>
         <Pressable accessibilityLabel={liked ? "Unlike" : "Like"} onPress={() => void like()} style={styles.countAction}>
-          <Heart size={18} color={liked ? accent : ink} fill={liked ? accent : "transparent"} strokeWidth={1.6} />
-          <Text style={styles.count}>{likes}</Text>
+          <LikeHat liked={liked} color={ink} size={18} />
+          <Text style={[styles.count, liked ? { color: "#E85D04" } : null]}>{likes}</Text>
         </Pressable>
         <Pressable accessibilityLabel="Comments" onPress={() => router.push(detailHref)} style={styles.countAction}>
           <MessageCircle size={18} color={ink} strokeWidth={1.6} />

@@ -10,6 +10,7 @@ import { clipsOf } from "../../src/types";
 import { BackButton, useScreenTop } from "../../src/back-button";
 import { Avatar, Button, SlideView } from "../../src/ui";
 import { List, MessageCircle, ListOrdered } from "lucide-react-native";
+import { LikeHat } from "../../src/like-hat";
 import { prefetchRecipeClips } from "../../src/video-cache";
 
 export default function RecipeScreen() {
@@ -94,7 +95,10 @@ export default function RecipeScreen() {
       <Text style={styles.headnote}>{recipe.description}</Text>
       <Text style={styles.meta}>{recipe.prep} min prep · {recipe.cook} min cook · {recipe.servings} servings</Text>
       <View style={styles.actions}>
-        <Button label={recipe.liked ? "Liked" : "Like"} tone="ghost" onPress={() => void like()} />
+        <Pressable accessibilityLabel={recipe.liked ? "Unlike" : "Like"} onPress={() => void like()} style={styles.like}>
+          <LikeHat liked={recipe.liked} color={colors.ink} size={22} />
+          <Text style={[styles.likeCount, recipe.liked ? { color: "#E85D04" } : null]}>{recipe.likeCount}</Text>
+        </Pressable>
         <Button label="Save" tone="ghost" onPress={() => void save()} />
         <Button label="Cook" onPress={() => router.push(`/recipe/${recipe.slug}/cook`)} />
         <SendButton targetType="recipe" targetId={recipe.id} />
@@ -156,7 +160,9 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   author: { fontWeight: "600", color: colors.ink },
   headnote: { fontFamily: fonts.displayItalic, fontSize: 20, color: colors.ink, lineHeight: 28 },
   meta: { color: colors.muted },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
+  like: { minHeight: 40, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8 },
+  likeCount: { color: colors.ink, fontSize: 14, fontWeight: "600" },
   card: { marginTop: 22, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 16, padding: 16, gap: 8 },
   cardHead: { flexDirection: "row", alignItems: "center", gap: 8, borderBottomWidth: 1, borderBottomColor: colors.line, paddingBottom: 10, marginBottom: 4 },
   cardTitle: { flex: 1, fontFamily: fonts.display, fontSize: 24, color: colors.ink },
