@@ -28,6 +28,12 @@ export type FeedItem = {
   bookmarked: boolean;
   commentCount: number;
   media: Slide[];
+  createdAt?: string;
+  tags?: string[];
+  minutes?: number;
+  prepMinutes?: number;
+  cookMinutes?: number;
+  servings?: number;
 };
 
 export type Recipe = {

@@ -32,6 +32,8 @@ function pulse(type: "post" | "recipe", id: string) {
     exists(select 1 from reactions x where x.user_id = $1 and x.target_type = '${type}' and x.target_id = ${id} and x.emoji = 'kiss') as my_kiss,
     exists(select 1 from bookmarks b where b.user_id = $1 and b.target_type = '${type}' and b.target_id = ${id}) as bookmarked,
         (select coalesce(string_agg(tag, ',' order by tag), '') from recipe_tags t where t.recipe_id = r.id) as tags,
+    coalesce(r.prep_minutes, 0) as prep_minutes,
+    coalesce(r.cook_minutes, 0) as cook_minutes,
     coalesce(r.prep_minutes + r.cook_minutes, 0) as minutes`;
 }
 
@@ -82,6 +84,8 @@ function mapFeed(row: Record<string, unknown>): FeedItem {
       .map((tag) => tag.trim())
       .filter(Boolean),
     minutes: asNum(row.minutes),
+    prepMinutes: asNum(row.prep_minutes),
+    cookMinutes: asNum(row.cook_minutes),
     servings: asNum(row.servings),
     cookedCount: asNum(row.cooked_count),
     following: asFlag(row.following_author),
@@ -201,6 +205,56 @@ export async function getFeed(mode: "foryou" | "following" | "explore", viewerId
     const full = byKey.get(`${item.kind}:${item.id}`)!;
     return { ...full, reason: item.reason, tags: full.tags.slice(0, 3) };
   });
+}
+
+export type FollowPerson = {
+  username: string;
+  displayName: string;
+  bio: string;
+  avatarUrl: string;
+  hue: number;
+  isFollowing: boolean;
+  isSelf: boolean;
+};
+
+export async function getFollowList(
+  username: string,
+  viewer: SessionUser | null,
+  list: "followers" | "following",
+  offset = 0,
+  limit = 40,
+) {
+  await prepareDb();
+  const owner = await one<{ id: string }>(`select id from users where username = $1`, [username]);
+  if (!owner) return null;
+  const viewerId = viewer?.id ?? "";
+  const join = list === "followers" ? "f.follower_id" : "f.following_id";
+  const where = list === "followers" ? "f.following_id" : "f.follower_id";
+  const rows = await sql<Record<string, unknown>>(
+    `select u.username, u.display_name, u.bio, u.avatar_url, u.hue,
+        exists(select 1 from follows mine where mine.follower_id = $2 and mine.following_id = u.id) as is_following,
+        (u.id = $2) as is_self
+     from follows f
+     join users u on u.id = ${join}
+     where ${where} = $1
+       and ${notBlocked("u.id")}
+     order by f.created_at desc
+     limit $3 offset $4`,
+    [owner.id, viewerId, limit, offset],
+  );
+  return {
+    list,
+    people: rows.map((row) => ({
+      username: String(row.username),
+      displayName: String(row.display_name),
+      bio: String(row.bio ?? ""),
+      avatarUrl: String(row.avatar_url ?? ""),
+      hue: asNum(row.hue),
+      isFollowing: asFlag(row.is_following),
+      isSelf: asFlag(row.is_self),
+    })),
+    nextOffset: rows.length === limit ? offset + limit : null,
+  };
 }
 
 export async function getSuggested(viewerId: string) {

@@ -28,6 +28,7 @@ export default function RootLayout() {
           <Stack.Screen name="recipe/[slug]/edit" />
           <Stack.Screen name="messages/[id]" />
           <Stack.Screen name="user/[username]" />
+          <Stack.Screen name="user/[username]/follows" />
           <Stack.Screen name="cookbook/[id]" />
           <Stack.Screen name="settings" />
           <Stack.Screen name="search" />

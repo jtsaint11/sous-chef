@@ -58,7 +58,7 @@ async function Home({ searchParams }: { searchParams: Promise<{ feed?: string }>
           <p className="mt-1 text-sm text-muted">Follow a cook and their plates land here.</p>
         </div>
       ) : null}
-      <div className="-mx-4 md:mx-0">
+      <div className="px-0 pt-4">
         {items.map((item) => (
           <FeedCard key={`${item.kind}-${item.id}`} item={item} signedIn={Boolean(user)} self={user?.username === item.username} />
         ))}

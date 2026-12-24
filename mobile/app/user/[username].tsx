@@ -81,8 +81,8 @@ export default function UserScreen() {
           {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
           <View style={styles.stats}>
             <View style={styles.stat}><Text style={styles.statValue}>{profile.postCount ?? profile.recipeCount ?? profile.recipes.length}</Text><Text style={styles.statLabel}>Posts</Text></View>
-            <View style={styles.stat}><Text style={styles.statValue}>{profile.followerCount ?? profile.followers ?? 0}</Text><Text style={styles.statLabel}>Followers</Text></View>
-            <View style={styles.stat}><Text style={styles.statValue}>{profile.followingCount ?? 0}</Text><Text style={styles.statLabel}>Following</Text></View>
+            <Pressable style={styles.stat} onPress={() => router.push(`/user/${profile.username}/follows?list=followers`)}><Text style={styles.statValue}>{profile.followerCount ?? profile.followers ?? 0}</Text><Text style={styles.statLabel}>Followers</Text></Pressable>
+            <Pressable style={styles.stat} onPress={() => router.push(`/user/${profile.username}/follows?list=following`)}><Text style={styles.statValue}>{profile.followingCount ?? 0}</Text><Text style={styles.statLabel}>Following</Text></Pressable>
           </View>
           <View style={styles.actions}>
             <Button label={profile.following ? "Following" : "Follow"} onPress={() => void follow()} />

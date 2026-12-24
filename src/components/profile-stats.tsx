@@ -29,8 +29,8 @@ export function ProfileStats({
   return (
     <dl className="grid grid-cols-3 border-y border-line py-4 text-center">
       <Stat href={`/u/${username}?tab=recipes`} label="Posts" value={postCount} />
-      <Stat href={`/u/${username}?tab=followers`} label="Followers" value={followers} />
-      <Stat href={`/u/${username}?tab=following`} label="Following" value={followingCount} />
+      <Stat href={`/u/${username}/follows?list=followers`} label="Followers" value={followers} />
+      <Stat href={`/u/${username}/follows?list=following`} label="Following" value={followingCount} />
     </dl>
   );
 }

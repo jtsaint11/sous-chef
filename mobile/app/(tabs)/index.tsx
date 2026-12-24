@@ -1,16 +1,52 @@
 import * as Haptics from "expo-haptics";
 import { useFocusEffect, useRouter } from "expo-router";
-import { Bell, Heart, Search } from "lucide-react-native";
+import { Bell, Bookmark, Heart, MessageCircle, Search } from "lucide-react-native";
 import { SendButton } from "../../src/send";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { api } from "../../src/api";
 import { refreshUnreadCount, useUnreadCount } from "../../src/notifications";
 import { useSession } from "../../src/session";
-import { colors, fonts } from "../../src/theme";
+import { fonts } from "../../src/theme";
 import type { FeedItem, Slide } from "../../src/types";
 import { useScreenTop } from "../../src/back-button";
 import { Avatar, SlideView, Wordmark } from "../../src/ui";
+
+const ink = "#1C1917";
+const paper = "#FAF9F6";
+const muted = "#78716C";
+const body = "#44403C";
+const line = "#EAE6DE";
+const tabLine = "#E7E3DA";
+const hairline = "#F0ECE4";
+const inactive = "#878075";
+const accent = "#D9531E";
+
+function ago(iso?: string) {
+  if (!iso) return "";
+  const diff = Date.now() - new Date(iso).getTime();
+  const minutes = Math.round(diff / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  if (days < 14) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+function kicker(tags?: string[]) {
+  return (tags ?? []).slice(0, 2).map((tag) => tag.replace(/-/g, " ").toUpperCase()).join(" · ");
+}
+
+function metaLine(item: FeedItem) {
+  const parts = [
+    item.prepMinutes ? `${item.prepMinutes}m prep` : null,
+    item.cookMinutes ? `${item.cookMinutes}m cook` : null,
+    item.servings ? `${item.servings} servings` : null,
+  ].filter(Boolean);
+  return parts.join(" · ");
+}
 
 export default function HomeScreen() {
   const { user } = useSession();
@@ -47,11 +83,11 @@ export default function HomeScreen() {
         <View style={styles.bar}>
           <View style={styles.side}>
             <Pressable accessibilityLabel="Search" onPress={() => router.push("/search")} hitSlop={8} style={styles.iconButton}>
-              <Search size={22} color={colors.ink} strokeWidth={1.7} />
+              <Search size={22} color={ink} strokeWidth={1.7} />
             </Pressable>
           </View>
           <View style={styles.brand}>
-            <Wordmark />
+            <Wordmark mark={26} textSize={25} />
           </View>
           <View style={[styles.side, styles.sideEnd]}>
             <Pressable
@@ -60,7 +96,7 @@ export default function HomeScreen() {
               hitSlop={8}
               style={styles.iconButton}
             >
-              <Bell size={22} color={colors.ink} strokeWidth={1.7} />
+              <Bell size={22} color={ink} strokeWidth={1.7} />
               {unread > 0 ? <View style={styles.dot} /> : null}
             </Pressable>
           </View>
@@ -80,6 +116,8 @@ export default function HomeScreen() {
       <FlatList
         data={items}
         keyExtractor={(item) => `${item.kind}-${item.id}`}
+        contentContainerStyle={styles.list}
+        ItemSeparatorComponent={() => <View style={{ height: 16 }} />}
         refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}
         renderItem={({ item }) => <FeedCard item={item} signedIn={Boolean(user)} onChange={load} />}
       />
@@ -90,17 +128,31 @@ export default function HomeScreen() {
 function FeedCard({ item, signedIn, onChange }: { item: FeedItem; signedIn: boolean; onChange: () => Promise<void> }) {
   const router = useRouter();
   const { width } = useWindowDimensions();
+  const cardWidth = width - 32;
   const [index, setIndex] = useState(0);
+  const [liked, setLiked] = useState(item.liked);
+  const [likes, setLikes] = useState(item.likeCount);
+  const [saved, setSaved] = useState(item.bookmarked);
   const lastTap = useRef(0);
   const slides: Slide[] = item.media.length ? item.media : [{ url: item.image, kind: "image" }];
-  const href = item.kind === "recipe" && item.recipeSlug ? `/recipe/${item.recipeSlug}` : item.recipeSlug ? `/recipe/${item.recipeSlug}` : `/user/${item.username}`;
+  const recipeHref = item.recipeSlug ? `/recipe/${item.recipeSlug}` : `/user/${item.username}`;
+  const detailHref = item.kind === "recipe" && item.recipeSlug ? `/recipe/${item.recipeSlug}` : item.recipeSlug ? `/recipe/${item.recipeSlug}` : `/user/${item.username}`;
 
   async function like(force?: boolean) {
     if (!signedIn) return;
-    const on = force ?? !item.liked;
+    const on = force ?? !liked;
+    setLiked(on);
+    setLikes((count) => Math.max(0, count + (on === liked ? 0 : on ? 1 : -1)));
     await api("/api/mobile/like", { method: "POST", body: JSON.stringify({ targetType: item.kind, targetId: item.id, on }) });
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     await onChange();
+  }
+
+  async function save() {
+    if (!signedIn) return;
+    const on = !saved;
+    setSaved(on);
+    await api("/api/mobile/save", { method: "POST", body: JSON.stringify({ targetType: item.kind, targetId: item.id, on }) });
   }
 
   function onPhoto() {
@@ -112,71 +164,96 @@ function FeedCard({ item, signedIn, onChange }: { item: FeedItem; signedIn: bool
     }
     lastTap.current = now;
     setTimeout(() => {
-      if (lastTap.current && Date.now() - lastTap.current >= 280) router.push(href);
+      if (lastTap.current && Date.now() - lastTap.current >= 280) router.push(detailHref);
     }, 290);
   }
 
   return (
     <View style={styles.card}>
       <Pressable style={styles.byline} onPress={() => router.push(`/user/${item.username}`)}>
-        <Avatar name={item.displayName} uri={item.avatarUrl} />
-        <View>
+        <Avatar name={item.displayName} uri={item.avatarUrl} size={34} />
+        <View style={{ flex: 1 }}>
           <Text style={styles.name}>{item.displayName}</Text>
-          <Text style={styles.handle}>@{item.username}</Text>
+          <Text style={styles.time}>{ago(item.createdAt)}</Text>
         </View>
+        {kicker(item.tags) ? <Text style={styles.kicker}>{kicker(item.tags)}</Text> : null}
       </Pressable>
       <Pressable onPress={onPhoto}>
         <ScrollView
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
-          onMomentumScrollEnd={(event) => setIndex(Math.round(event.nativeEvent.contentOffset.x / width))}
+          onMomentumScrollEnd={(event) => setIndex(Math.round(event.nativeEvent.contentOffset.x / cardWidth))}
         >
           {slides.map((slide, slideIndex) => (
-            <View key={`${slide.url}-${slideIndex}`} style={{ width }}>
+            <View key={`${slide.url}-${slideIndex}`} style={{ width: cardWidth }}>
               <SlideView slide={slide} active={slideIndex === index} />
             </View>
           ))}
         </ScrollView>
       </Pressable>
-      <View style={styles.actions}>
-        <Pressable onPress={() => void like()} style={styles.like}>
-          <Heart size={22} color={item.liked ? colors.accent : colors.ink} fill={item.liked ? colors.accent : "transparent"} strokeWidth={1.6} />
-          <Text style={styles.count}>{item.likeCount}</Text>
+      <View style={styles.body}>
+        <Pressable onPress={() => router.push(detailHref)}>
+          <Text style={styles.title}>{item.title}</Text>
+          {item.body ? <Text style={styles.copy} numberOfLines={3}>{item.body}</Text> : null}
         </Pressable>
-        <Text style={styles.count}>{item.commentCount} comments</Text>
+        <View style={styles.bottom}>
+          <Text style={styles.meta}>{metaLine(item)}</Text>
+          {item.recipeSlug ? (
+            <Pressable accessibilityLabel="Cook" onPress={() => router.push(recipeHref)} style={styles.cook}>
+              <Text style={styles.cookText}>Cook</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+      <View style={styles.actions}>
+        <Pressable accessibilityLabel={liked ? "Unlike" : "Like"} onPress={() => void like()} style={styles.countAction}>
+          <Heart size={18} color={liked ? accent : ink} fill={liked ? accent : "transparent"} strokeWidth={1.6} />
+          <Text style={styles.count}>{likes}</Text>
+        </Pressable>
+        <Pressable accessibilityLabel="Comments" onPress={() => router.push(detailHref)} style={styles.countAction}>
+          <MessageCircle size={18} color={ink} strokeWidth={1.6} />
+          <Text style={styles.count}>{item.commentCount}</Text>
+        </Pressable>
+        <Pressable accessibilityLabel={saved ? "Unsave" : "Save"} onPress={() => void save()} style={styles.action}>
+          <Bookmark size={18} color={saved ? accent : ink} fill={saved ? accent : "transparent"} strokeWidth={1.6} />
+        </Pressable>
         <SendButton targetType={item.kind} targetId={item.id} />
       </View>
-      <Pressable onPress={() => router.push(href)}>
-        <Text style={styles.title}>{item.title}</Text>
-        {item.body ? <Text style={styles.body} numberOfLines={3}>{item.body}</Text> : null}
-      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.paper },
-  header: { backgroundColor: colors.paper },
+  page: { flex: 1, backgroundColor: paper },
+  header: { backgroundColor: paper },
   bar: { flexDirection: "row", alignItems: "center", paddingHorizontal: 8, minHeight: 48 },
   side: { width: 52, alignItems: "flex-start", justifyContent: "center" },
   sideEnd: { alignItems: "flex-end" },
   brand: { flex: 1, alignItems: "center" },
   iconButton: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
-  dot: { position: "absolute", top: 8, right: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent },
-  tabs: { flexDirection: "row", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  dot: { position: "absolute", top: 7, right: 7, width: 8, height: 8, borderRadius: 4, backgroundColor: accent, borderWidth: 1.5, borderColor: paper },
+  tabs: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: tabLine },
   tab: { flex: 1, alignItems: "center", paddingTop: 10, paddingBottom: 10 },
-  tabText: { color: colors.muted, fontWeight: "600", fontSize: 15 },
-  tabOn: { color: colors.ink },
-  underline: { position: "absolute", left: 24, right: 24, bottom: 0, height: 2, backgroundColor: colors.accent },
-  error: { color: colors.accent, paddingHorizontal: 16 },
-  card: { backgroundColor: colors.white, borderBottomWidth: 1, borderBottomColor: colors.line, marginBottom: 10 },
-  byline: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12 },
-  name: { fontWeight: "600", color: colors.ink },
-  handle: { color: colors.muted, fontSize: 12 },
-  actions: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 12, paddingTop: 10 },
-  like: { flexDirection: "row", alignItems: "center", gap: 6 },
-  count: { color: colors.ink },
-  title: { fontFamily: fonts.display, fontSize: 28, color: colors.ink, paddingHorizontal: 12, paddingTop: 8 },
-  body: { fontFamily: fonts.displayItalic, fontSize: 16, color: colors.ink, paddingHorizontal: 12, paddingBottom: 14, paddingTop: 4 },
+  tabText: { color: inactive, fontWeight: "600", fontSize: 15 },
+  tabOn: { color: ink },
+  underline: { position: "absolute", left: "24%", right: "24%", bottom: 0, height: 2.5, borderTopLeftRadius: 99, borderTopRightRadius: 99, backgroundColor: accent },
+  error: { color: accent, paddingHorizontal: 16, paddingTop: 8 },
+  list: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 28 },
+  card: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: line, borderRadius: 16, overflow: "hidden" },
+  byline: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
+  name: { fontSize: 14, fontWeight: "600", color: ink },
+  time: { marginTop: 1, fontSize: 12, color: muted },
+  kicker: { maxWidth: 148, textAlign: "right", fontSize: 11, fontWeight: "600", letterSpacing: 0.6, color: muted },
+  body: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 16 },
+  title: { fontFamily: fonts.display, fontSize: 24, color: ink, marginBottom: 6 },
+  copy: { fontFamily: fonts.displayItalic, fontSize: 15, color: body, lineHeight: 21, marginBottom: 12 },
+  bottom: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  meta: { flex: 1, fontSize: 12.5, color: muted },
+  cook: { backgroundColor: ink, paddingVertical: 7, paddingHorizontal: 14, borderRadius: 8 },
+  cookText: { color: paper, fontSize: 12.5, fontWeight: "600" },
+  actions: { flexDirection: "row", alignItems: "center", gap: 4, borderTopWidth: 1, borderTopColor: hairline, paddingHorizontal: 8, paddingVertical: 4 },
+  action: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
+  countAction: { minHeight: 36, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 6 },
+  count: { color: ink, fontSize: 13, fontWeight: "600" },
 });

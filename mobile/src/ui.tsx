@@ -18,11 +18,11 @@ export function ChefHatMark({ size = 28 }: { size?: number }) {
   );
 }
 
-export function Wordmark() {
+export function Wordmark({ mark = 28, textSize = 20 }: { mark?: number; textSize?: number }) {
   return (
     <View style={styles.wordmark}>
-      <ChefHatMark size={28} />
-      <Text style={styles.word}>Sous Chef</Text>
+      <ChefHatMark size={mark} />
+      <Text style={[styles.word, { fontSize: textSize }]}>Sous Chef</Text>
     </View>
   );
 }
