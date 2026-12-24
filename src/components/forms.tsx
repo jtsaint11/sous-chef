@@ -122,7 +122,8 @@ export function SignInForm({ next }: { next: string }) {
 export function SignUpForm({ next }: { next: string }) {
   const router = useRouter();
   const [form, setForm] = useState({
-    displayName: "",
+    firstName: "",
+    lastName: "",
     username: "",
     email: "",
     password: "",
@@ -153,9 +154,14 @@ export function SignUpForm({ next }: { next: string }) {
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <Field label="Name" id="name">
-        <input id="name" className="field" required value={form.displayName} onChange={(event) => set("displayName", event.target.value)} />
-      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="First name" id="first-name">
+          <input id="first-name" className="field" autoComplete="given-name" required value={form.firstName} onChange={(event) => set("firstName", event.target.value)} />
+        </Field>
+        <Field label="Last name" id="last-name">
+          <input id="last-name" className="field" autoComplete="family-name" required value={form.lastName} onChange={(event) => set("lastName", event.target.value)} />
+        </Field>
+      </div>
       <Field label="Username" id="username">
         <input id="username" className="field" required minLength={3} maxLength={20} value={form.username} onChange={(event) => set("username", event.target.value)} />
       </Field>

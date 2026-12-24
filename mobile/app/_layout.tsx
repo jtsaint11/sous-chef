@@ -30,6 +30,8 @@ export default function RootLayout() {
           <Stack.Screen name="user/[username]" />
           <Stack.Screen name="cookbook/[id]" />
           <Stack.Screen name="settings" />
+          <Stack.Screen name="search" />
+          <Stack.Screen name="notifications" />
         </Stack>
       </SessionProvider>
     </SafeAreaProvider>

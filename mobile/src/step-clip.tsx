@@ -3,7 +3,7 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import { Play, Volume2, VolumeX } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { mediaUrl, uploadVideo } from "./api";
+import { mediaUrl, uploadPhoto, uploadVideo } from "./api";
 import { colors } from "./theme";
 import { RecipeThumb } from "./thumb";
 import type { StepClip } from "./types";
@@ -12,8 +12,8 @@ export function StepClipField({
   clips,
   onChange,
 }: {
-  clips: string[];
-  onChange: (clips: string[]) => void;
+  clips: { url: string; kind: "image" | "video" }[];
+  onChange: (clips: { url: string; kind: "image" | "video" }[]) => void;
 }) {
   const [progress, setProgress] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -25,15 +25,21 @@ export function StepClipField({
       setError("Photo library access is needed to add a clip.");
       return;
     }
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["videos"], quality: 0.8 });
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images", "videos"], quality: 0.8 });
     if (result.canceled || !result.assets[0]) return;
     setBusy(true);
     setError("");
     try {
-      const url = await uploadVideo(result.assets[0].uri, setProgress);
-      onChange([...clips, url]);
+      const asset = result.assets[0];
+      if (asset.type === "video") {
+        const url = await uploadVideo(asset.uri, setProgress);
+        onChange([...clips, { url, kind: "video" }]);
+      } else {
+        const url = await uploadPhoto(asset.uri);
+        onChange([...clips, { url, kind: "image" }]);
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not upload that clip.");
+      setError(err instanceof Error ? err.message : "Could not upload that photo or clip.");
     } finally {
       setBusy(false);
     }
@@ -50,9 +56,9 @@ export function StepClipField({
 
   return (
     <View style={styles.wrap}>
-      {clips.map((videoUrl, index) => (
-        <View key={`${videoUrl}-${index}`} style={styles.clip}>
-          <RecipeThumb uri={videoUrl} video style={styles.preview} />
+      {clips.map((clip, index) => (
+        <View key={`${clip.url}-${index}`} style={styles.clip}>
+          <RecipeThumb uri={clip.url} video={clip.kind === "video"} style={styles.preview} />
           <View style={styles.row}>
             <Pressable onPress={() => move(index, -1)}><Text style={styles.action}>Earlier</Text></Pressable>
             <Pressable onPress={() => move(index, 1)}><Text style={styles.action}>Later</Text></Pressable>
@@ -62,7 +68,7 @@ export function StepClipField({
       ))}
       <Pressable onPress={() => void attach()} disabled={busy || clips.length >= 8} style={styles.row}>
         <Play size={16} color={colors.accent} />
-        <Text style={styles.action}>{busy ? `Uploading ${progress}%` : "Add clip"}</Text>
+        <Text style={styles.action}>{busy ? `Uploading ${progress}%` : "Add photo or clip"}</Text>
       </Pressable>
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </View>
@@ -76,32 +82,43 @@ export function StepClipPreload({ videoUrl }: { videoUrl: string }) {
 
 export function StepClipStrip({ clips }: { clips: StepClip[] }) {
   if (!clips.length) return null;
-  if (clips.length === 1) return <StepClipPlayer videoUrl={clips[0].videoUrl} />;
+  if (clips.length === 1) return <StepMediaView clip={clips[0]} />;
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
       {clips.map((clip, index) => (
         <View key={`${clip.videoUrl}-${index}`} style={styles.stripItem}>
-          <StepClipPlayer videoUrl={clip.videoUrl} />
+          <StepMediaView clip={clip} />
         </View>
       ))}
     </ScrollView>
   );
 }
 
+function StepMediaView({ clip, cook = false }: { clip: StepClip; cook?: boolean }) {
+  if (clip.kind === "image") {
+    return <RecipeThumb uri={clip.videoUrl} style={cook ? styles.cook : styles.inline} />;
+  }
+  return <StepClipPlayer videoUrl={clip.videoUrl} cook={cook} />;
+}
+
 export function StepClipReel({ clips, nextUrl }: { clips: StepClip[]; nextUrl?: string }) {
   const [index, setIndex] = useState(0);
   const clip = clips[index] ?? clips[0];
-  const upcoming = clips[index + 1]?.videoUrl ?? nextUrl;
+  const upcoming = clips[index + 1];
   if (!clip) return null;
   return (
     <View>
-      <StepClipPlayer
-        videoUrl={clip.videoUrl}
-        cook
-        loop={clips.length === 1}
-        onEnded={() => setIndex((value) => (value + 1) % clips.length)}
-      />
-      {upcoming ? <StepClipPreload videoUrl={upcoming} /> : null}
+      {clip.kind === "image" ? (
+        <StepMediaView clip={clip} cook />
+      ) : (
+        <StepClipPlayer
+          videoUrl={clip.videoUrl}
+          cook
+          loop={clips.length === 1}
+          onEnded={() => setIndex((value) => (clips.length === 1 ? 0 : (value + 1) % clips.length))}
+        />
+      )}
+      {upcoming?.kind !== "image" && (upcoming?.videoUrl || nextUrl) ? <StepClipPreload videoUrl={upcoming?.videoUrl ?? nextUrl!} /> : null}
       {clips.length > 1 ? (
         <View style={styles.dots}>
           {clips.map((item, itemIndex) => (

@@ -1,10 +1,11 @@
 import * as Haptics from "expo-haptics";
-import { useRouter } from "expo-router";
-import { Heart } from "lucide-react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import { Bell, Heart, Search } from "lucide-react-native";
 import { SendButton } from "../../src/send";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { api } from "../../src/api";
+import { refreshUnreadCount, useUnreadCount } from "../../src/notifications";
 import { useSession } from "../../src/session";
 import { colors, fonts } from "../../src/theme";
 import type { FeedItem, Slide } from "../../src/types";
@@ -13,7 +14,9 @@ import { Avatar, SlideView, Wordmark } from "../../src/ui";
 
 export default function HomeScreen() {
   const { user } = useSession();
-  const top = useScreenTop();
+  const router = useRouter();
+  const top = useScreenTop(8);
+  const unread = useUnreadCount();
   const [tab, setTab] = useState<"for-you" | "following">("for-you");
   const [items, setItems] = useState<FeedItem[]>([]);
   const [error, setError] = useState("");
@@ -32,13 +35,45 @@ export default function HomeScreen() {
     void load();
   }, [load]);
 
+  useFocusEffect(
+    useCallback(() => {
+      if (user) void refreshUnreadCount();
+    }, [user]),
+  );
+
   return (
     <View style={[styles.page, { paddingTop: top }]}>
       <View style={styles.header}>
-        <Wordmark />
+        <View style={styles.bar}>
+          <View style={styles.side}>
+            <Pressable accessibilityLabel="Search" onPress={() => router.push("/search")} hitSlop={8} style={styles.iconButton}>
+              <Search size={22} color={colors.ink} strokeWidth={1.7} />
+            </Pressable>
+          </View>
+          <View style={styles.brand}>
+            <Wordmark />
+          </View>
+          <View style={[styles.side, styles.sideEnd]}>
+            <Pressable
+              accessibilityLabel="Notifications"
+              onPress={() => router.push(user ? "/notifications" : "/sign-in")}
+              hitSlop={8}
+              style={styles.iconButton}
+            >
+              <Bell size={22} color={colors.ink} strokeWidth={1.7} />
+              {unread > 0 ? <View style={styles.dot} /> : null}
+            </Pressable>
+          </View>
+        </View>
         <View style={styles.tabs}>
-          <Pressable onPress={() => setTab("for-you")}><Text style={[styles.tab, tab === "for-you" && styles.tabOn]}>For You</Text></Pressable>
-          <Pressable onPress={() => setTab("following")}><Text style={[styles.tab, tab === "following" && styles.tabOn]}>Following</Text></Pressable>
+          <Pressable onPress={() => setTab("for-you")} style={styles.tab}>
+            <Text style={[styles.tabText, tab === "for-you" && styles.tabOn]}>For You</Text>
+            {tab === "for-you" ? <View style={styles.underline} /> : null}
+          </Pressable>
+          <Pressable onPress={() => setTab("following")} style={styles.tab}>
+            <Text style={[styles.tabText, tab === "following" && styles.tabOn]}>Following</Text>
+            {tab === "following" ? <View style={styles.underline} /> : null}
+          </Pressable>
         </View>
       </View>
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -122,10 +157,18 @@ function FeedCard({ item, signedIn, onChange }: { item: FeedItem; signedIn: bool
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
-  header: { paddingHorizontal: 16, paddingBottom: 8, gap: 10 },
-  tabs: { flexDirection: "row", gap: 18 },
-  tab: { color: colors.muted, fontWeight: "600" },
+  header: { backgroundColor: colors.paper },
+  bar: { flexDirection: "row", alignItems: "center", paddingHorizontal: 8, minHeight: 48 },
+  side: { width: 52, alignItems: "flex-start", justifyContent: "center" },
+  sideEnd: { alignItems: "flex-end" },
+  brand: { flex: 1, alignItems: "center" },
+  iconButton: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  dot: { position: "absolute", top: 8, right: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent },
+  tabs: { flexDirection: "row", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  tab: { flex: 1, alignItems: "center", paddingTop: 10, paddingBottom: 10 },
+  tabText: { color: colors.muted, fontWeight: "600", fontSize: 15 },
   tabOn: { color: colors.ink },
+  underline: { position: "absolute", left: 24, right: 24, bottom: 0, height: 2, backgroundColor: colors.accent },
   error: { color: colors.accent, paddingHorizontal: 16 },
   card: { backgroundColor: colors.white, borderBottomWidth: 1, borderBottomColor: colors.line, marginBottom: 10 },
   byline: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12 },

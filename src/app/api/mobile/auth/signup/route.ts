@@ -9,6 +9,8 @@ export async function POST(req: Request) {
       password: String(body.password ?? ""),
       username: String(body.username ?? ""),
       displayName: String(body.displayName ?? ""),
+      firstName: String(body.firstName ?? ""),
+      lastName: String(body.lastName ?? ""),
       neighborhood: String(body.neighborhood ?? ""),
       role: String(body.role ?? ""),
       bio: String(body.bio ?? ""),

@@ -92,7 +92,7 @@ export function SiteChrome({
               <button type="button" className="grid h-10 w-10 shrink-0 place-items-center" aria-label="Menu" aria-expanded={menu} onClick={() => setMenuPath(path)}>
                 <MenuIcon size={22} />
               </button>
-              <Link href="/explore" className="grid h-10 w-10 place-items-center" aria-label="Search">
+              <Link href="/search" className="grid h-10 w-10 place-items-center" aria-label="Search">
                 <SearchIcon size={20} />
               </Link>
               <Link href="/notifications" className="relative grid h-10 w-10 place-items-center" aria-label="Alerts">
@@ -316,7 +316,7 @@ function RightRail({ rail, suggested }: { rail: Rail; suggested: DemoCook[] }) {
   const feature = rail.podium[0];
   return (
     <div className="space-y-6">
-      <form action="/explore" className="relative">
+      <form action="/search" className="relative">
         <SearchIcon size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
         <input name="q" aria-label="Search" placeholder="Search" className="field pl-9 text-sm" />
       </form>

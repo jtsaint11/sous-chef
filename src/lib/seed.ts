@@ -729,9 +729,22 @@ async function seedIfEmpty() {
 async function insertAll(q: Querier) {
   for (const user of users) {
     await q(
-      `insert into users (id, email, username, password_hash, display_name, bio, role, neighborhood, hue, is_demo, created_at)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,true,$10)`,
-      [user.id, user.email, user.username, "!", user.displayName, user.bio, user.role, user.neighborhood, user.hue, hoursAgo(400)],
+      `insert into users (id, email, username, password_hash, display_name, first_name, last_name, bio, role, neighborhood, hue, is_demo, created_at)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,true,$12)`,
+      [
+        user.id,
+        user.email,
+        user.username,
+        "!",
+        user.displayName,
+        user.displayName.split(" ")[0] ?? "",
+        user.displayName.split(" ").slice(1).join(" "),
+        user.bio,
+        user.role,
+        user.neighborhood,
+        user.hue,
+        hoursAgo(400),
+      ],
     );
   }
 

@@ -305,7 +305,7 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
       [id],
     ),
     sql<Record<string, unknown>>(
-      `select c.step_id, c.video_url
+      `select c.step_id, c.video_url, c.kind
        from step_clips c
        join steps s on s.id = c.step_id
        where s.recipe_id = $1
@@ -384,8 +384,8 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
     steps: steps.map((step): Step => {
       const listed = clipRows
         .filter((clip) => String(clip.step_id) === String(step.id))
-        .map((clip) => clipOf(String(clip.video_url)));
-      const clips = listed.length ? listed : step.video_url ? [clipOf(String(step.video_url))] : [];
+        .map((clip) => clipOf(String(clip.video_url), clip.kind === "image" ? "image" : "video"));
+      const clips = listed.length ? listed : step.video_url ? [clipOf(String(step.video_url), "video")] : [];
       return {
         body: String(step.body),
         timerSeconds: step.timer_seconds == null ? null : asNum(step.timer_seconds),
@@ -544,8 +544,10 @@ export async function getProfile(username: string, viewer: SessionUser | null) {
     neighborhood: String(row.neighborhood),
     hue: asNum(row.hue),
     followers: asNum(row.followers),
+    followerCount: asNum(row.followers),
     followingCount: asNum(row.following_count),
     recipeCount: asNum(row.recipe_count),
+    postCount: asNum(row.recipe_count),
     cookedCount: asNum(row.cooked_count),
     following: asFlag(row.following),
     blockedByMe: asFlag(row.blocked_by_me),
@@ -570,7 +572,25 @@ export async function getProfile(username: string, viewer: SessionUser | null) {
 export async function getNotifications(userId: string): Promise<NotificationItem[]> {
   await prepareDb();
   const rows = await sql<Record<string, unknown>>(
-    `select n.id, n.kind, n.href, n.message, n.created_at, n.read_at, u.username, u.hue, u.avatar_url
+    `select n.id, n.kind, n.href, n.message, n.created_at, n.read_at,
+        u.username, u.display_name, u.hue, u.avatar_url,
+        coalesce(
+          (select r.cover_url from recipes r where n.href = '/recipes/' || r.slug),
+          (select p.photo_url from posts p where n.href = '/p/' || p.id),
+          (
+            select coalesce(r.cover_url, p.photo_url)
+            from messages m
+            left join recipes r on m.share_type = 'recipe' and r.id = m.share_id
+            left join posts p on m.share_type = 'post' and p.id = m.share_id
+            where n.kind = 'share'
+              and n.href = '/messages/' || m.conversation_id
+              and m.share_id is not null
+              and m.created_at <= n.created_at + interval '2 seconds'
+            order by m.created_at desc
+            limit 1
+          )
+        ) as image,
+        (select r.slug from posts p join recipes r on r.id = p.recipe_id where n.href = '/p/' || p.id) as recipe_slug
      from notifications n
      left join users u on u.id = n.actor_id
      where n.user_id = $1
@@ -586,17 +606,31 @@ export async function getNotifications(userId: string): Promise<NotificationItem
      limit 50`,
     [userId],
   );
-  return rows.map((row) => ({
-    id: String(row.id),
-    kind: String(row.kind),
-    href: String(row.href).startsWith("/") && !String(row.href).startsWith("//") ? String(row.href) : "/notifications",
-    message: String(row.message),
-    createdAt: asIso(row.created_at),
-    read: row.read_at != null,
-    username: row.username ? String(row.username) : null,
-    hue: row.hue == null ? null : asNum(row.hue),
-    avatarUrl: row.avatar_url ? String(row.avatar_url) : null,
-  }));
+  return rows.map((row) => {
+    const href = String(row.href).startsWith("/") && !String(row.href).startsWith("//") ? String(row.href) : "/notifications";
+    return {
+      id: String(row.id),
+      kind: String(row.kind),
+      href,
+      mobileHref: mobileNotificationHref(href, row.recipe_slug ? String(row.recipe_slug) : null),
+      message: String(row.message),
+      createdAt: asIso(row.created_at),
+      read: row.read_at != null,
+      username: row.username ? String(row.username) : null,
+      displayName: row.display_name ? String(row.display_name) : null,
+      hue: row.hue == null ? null : asNum(row.hue),
+      avatarUrl: row.avatar_url ? String(row.avatar_url) : null,
+      image: row.image ? String(row.image) : null,
+    };
+  });
+}
+
+function mobileNotificationHref(href: string, recipeSlug: string | null) {
+  if (href.startsWith("/recipes/")) return `/recipe/${href.slice("/recipes/".length)}`;
+  if (href.startsWith("/u/")) return `/user/${href.slice("/u/".length)}`;
+  if (href.startsWith("/messages/")) return href;
+  if (href.startsWith("/p/") && recipeSlug) return `/recipe/${recipeSlug}`;
+  return "/notifications";
 }
 
 export async function getChallenge(viewer: SessionUser | null) {
@@ -832,6 +866,6 @@ export async function getRail(viewerId: string): Promise<Rail> {
   };
 }
 
-function clipOf(videoUrl: string): StepClip {
-  return { videoUrl, posterUrl: posterPath(videoUrl) || null };
+function clipOf(videoUrl: string, kind: "image" | "video"): StepClip {
+  return { videoUrl, posterUrl: kind === "video" ? posterPath(videoUrl) || null : null, kind };
 }

@@ -11,7 +11,7 @@ import { clipsOf } from "./types";
 import { Button } from "./ui";
 
 type Ingredient = { amount: string; unit: string; name: string; note: string };
-type StepDraft = { body: string; timerSeconds: number | null; clips: string[] };
+type StepDraft = { body: string; timerSeconds: number | null; clips: { url: string; kind: "image" | "video" }[] };
 type Difficulty = "easy" | "medium" | "chef";
 
 export type RecipeEditorValue = {
@@ -42,7 +42,7 @@ export function draftFromRecipe(recipe: Recipe): RecipeEditorValue {
       ? recipe.steps.map((step) => ({
           body: step.body,
           timerSeconds: step.timerSeconds,
-          clips: clipsOf(step).map((clip) => clip.videoUrl),
+          clips: clipsOf(step).map((clip) => ({ url: clip.videoUrl, kind: clip.kind === "image" ? "image" : "video" })),
         }))
       : [{ body: "", timerSeconds: null, clips: [] }],
   };
@@ -76,7 +76,7 @@ export function recipePayload(draft: RecipeEditorValue) {
     ingredients: draft.ingredients.filter((item) => item.name.trim()),
     steps: draft.steps
       .filter((step) => step.body.trim())
-      .map((step) => ({ body: step.body, timerSeconds: step.timerSeconds, clips: step.clips, videoUrl: step.clips[0] ?? "" })),
+      .map((step) => ({ body: step.body, timerSeconds: step.timerSeconds, clips: step.clips, videoUrl: step.clips[0]?.url ?? "" })),
   };
 }
 

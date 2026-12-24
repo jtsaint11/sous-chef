@@ -14,6 +14,11 @@ type Profile = {
   avatarUrl: string;
   following: boolean;
   blockedByMe: boolean;
+  postCount?: number;
+  recipeCount?: number;
+  followerCount?: number;
+  followers?: number;
+  followingCount?: number;
   recipes: { id: string; slug: string; title: string; image: string; video?: boolean }[];
 };
 
@@ -35,8 +40,18 @@ export default function UserScreen() {
 
   async function follow() {
     if (!profile) return;
-    await api("/api/mobile/follow", { method: "POST", body: JSON.stringify({ username: profile.username, on: !profile.following }) });
-    await load();
+    const next = !profile.following;
+    setProfile({
+      ...profile,
+      following: next,
+      followerCount: Math.max(0, (profile.followerCount ?? profile.followers ?? 0) + (next ? 1 : -1)),
+    });
+    try {
+      await api("/api/mobile/follow", { method: "POST", body: JSON.stringify({ username: profile.username, on: next }) });
+      await load();
+    } catch {
+      await load();
+    }
   }
 
   async function block() {
@@ -64,6 +79,11 @@ export default function UserScreen() {
             </View>
           </View>
           {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
+          <View style={styles.stats}>
+            <View style={styles.stat}><Text style={styles.statValue}>{profile.postCount ?? profile.recipeCount ?? profile.recipes.length}</Text><Text style={styles.statLabel}>Posts</Text></View>
+            <View style={styles.stat}><Text style={styles.statValue}>{profile.followerCount ?? profile.followers ?? 0}</Text><Text style={styles.statLabel}>Followers</Text></View>
+            <View style={styles.stat}><Text style={styles.statValue}>{profile.followingCount ?? 0}</Text><Text style={styles.statLabel}>Following</Text></View>
+          </View>
           <View style={styles.actions}>
             <Button label={profile.following ? "Following" : "Follow"} onPress={() => void follow()} />
             <Button label={profile.blockedByMe ? "Unblock" : "Block"} tone="ghost" onPress={() => void block()} />
@@ -89,6 +109,10 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.display, fontSize: 32, color: colors.ink },
   handle: { color: colors.muted },
   bio: { marginTop: 12, fontFamily: fonts.displayItalic, fontSize: 17, color: colors.ink },
+  stats: { flexDirection: "row", marginTop: 16, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line, paddingVertical: 12 },
+  stat: { flex: 1, alignItems: "center" },
+  statValue: { fontFamily: fonts.display, fontSize: 22, color: colors.ink },
+  statLabel: { marginTop: 2, color: colors.muted, fontSize: 11, fontWeight: "700", letterSpacing: 1.1, textTransform: "uppercase" },
   actions: { gap: 8, marginTop: 16 },
   grid: { flexDirection: "row", flexWrap: "wrap", marginTop: 16, marginHorizontal: -16 },
   tile: { width: "50%" },

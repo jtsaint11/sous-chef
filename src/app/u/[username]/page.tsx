@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ProfileHeader } from "@/components/edit-profile";
+import { ProfileStats } from "@/components/profile-stats";
 import { DeleteAccount } from "@/components/delete-account";
 import { AwardIcon, PencilIcon } from "@/components/icons";
 import { Avatar, Photo } from "@/components/ui";
@@ -73,12 +74,13 @@ async function Profile({
         blockedByMe={profile.blockedByMe}
       />
 
-      <dl className="grid grid-cols-4 border-b border-line py-4 text-center">
-        <Stat href={`/u/${profile.username}`} label="Dishes" value={profile.cookedCount} />
-        <Stat href={`/u/${profile.username}?tab=recipes`} label="Recipes" value={profile.recipeCount} />
-        <Stat href={`/u/${profile.username}?tab=followers`} label="Followers" value={profile.followers} />
-        <Stat href={`/u/${profile.username}?tab=following`} label="Following" value={profile.followingCount} />
-      </dl>
+      <ProfileStats
+        key={`${profile.username}:${profile.followerCount}`}
+        username={profile.username}
+        postCount={profile.postCount}
+        followerCount={profile.followerCount}
+        followingCount={profile.followingCount}
+      />
 
       {profile.blockedByMe ? (
         <p className="mt-8 text-muted">You blocked {profile.displayName}. Their cooking is hidden from your feeds.</p>
@@ -118,15 +120,6 @@ async function Profile({
       ) : null}
       {profile.isSelf && user && !user.isDemo ? <DeleteAccount /> : null}
     </div>
-  );
-}
-
-function Stat({ href, label, value }: { href: string; label: string; value: number }) {
-  return (
-    <Link href={href} className="block">
-      <dd className="nums font-display text-2xl leading-none">{value}</dd>
-      <dt className="mt-1 text-[11px] uppercase tracking-[0.12em] text-muted">{label}</dt>
-    </Link>
   );
 }
 
