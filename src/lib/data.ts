@@ -2,6 +2,7 @@ import { cache } from "react";
 import { one, sql } from "./db";
 import { prepareDb } from "./auth";
 import { asFlag, asIso, asNum, asRole } from "./format";
+import { posterPath } from "./media-url";
 import { rankFeed } from "./rank";
 import { attachGallery, loadSignals } from "./social";
 import type {
@@ -299,7 +300,7 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
       [id],
     ),
     sql<Record<string, unknown>>(
-      `select body, timer_seconds from steps where recipe_id = $1 order by position`,
+      `select body, timer_seconds, video_url from steps where recipe_id = $1 order by position`,
       [id],
     ),
     sql<{ tag: string }>(`select tag from recipe_tags where recipe_id = $1 order by tag`, [id]),
@@ -375,6 +376,8 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
       (step): Step => ({
         body: String(step.body),
         timerSeconds: step.timer_seconds == null ? null : asNum(step.timer_seconds),
+        videoUrl: step.video_url ? String(step.video_url) : null,
+        posterUrl: step.video_url ? posterPath(String(step.video_url)) || null : null,
       }),
     ),
     lineage: lineage.map(

@@ -38,6 +38,38 @@ async function notify(userId: string, actor: SessionUser, kind: string, href: st
   );
 }
 
+async function prepareSteps(steps: Body[]) {
+  const prepared = [];
+  for (const step of steps) {
+    prepared.push({
+      body: required(step.body, 800, "Every step needs instructions."),
+      timer:
+        step.timerSeconds == null || step.timerSeconds === ""
+          ? null
+          : numberIn(step.timerSeconds, 0, 86_400, "That timer is too long."),
+      videoUrl: await stepClip(step.videoUrl),
+    });
+  }
+  return prepared;
+}
+
+async function stepClip(value: unknown) {
+  const url = text(value, 120);
+  if (!url) return null;
+  const known = mediaUrl(url);
+  if (!known) throw new HttpError(400, "That step clip isn't available.");
+  if (known.kind === "file") {
+    const id = known.url.slice("/api/media/".length);
+    const row = await one<{ mime: string }>(`select mime from media where id = $1`, [id]);
+    if (!row || !row.mime.startsWith("video/")) {
+      throw new HttpError(400, "Upload that step clip again.");
+    }
+  } else if (known.kind !== "video") {
+    throw new HttpError(400, "A step clip needs to be a video.");
+  }
+  return known.url;
+}
+
 function mediaUrl(value: string) {
   if (/^\/api\/media\/med_[a-f0-9]{32}$/.test(value)) return { url: value, kind: "file" as const };
   if (/^\/images\/[a-z0-9-]+\.jpg$/.test(value)) return { url: value, kind: "image" as const };
@@ -320,13 +352,7 @@ async function createRecipe(user: SessionUser, body: Body) {
     unit: text(item.unit, 20),
     note: text(item.note, 80),
   }));
-  const preparedSteps = steps.map((step) => ({
-    body: required(step.body, 800, "Every step needs instructions."),
-    timer:
-      step.timerSeconds == null || step.timerSeconds === ""
-        ? null
-        : numberIn(step.timerSeconds, 0, 86_400, "That timer is too long."),
-  }));
+  const preparedSteps = await prepareSteps(steps);
   await transaction(async (q) => {
     await q(
       `insert into recipes (id, author_id, slug, title, description, cover_url, image_alt, prep_minutes, cook_minutes, servings, difficulty, forked_from_id, root_id)
@@ -343,8 +369,8 @@ async function createRecipe(user: SessionUser, body: Body) {
     for (let i = 0; i < preparedSteps.length; i++) {
       const step = preparedSteps[i];
       await q(
-        `insert into steps (id, recipe_id, position, body, timer_seconds) values ($1,$2,$3,$4,$5)`,
-        [crypto.randomUUID(), id, i + 1, step.body, step.timer],
+        `insert into steps (id, recipe_id, position, body, timer_seconds, video_url) values ($1,$2,$3,$4,$5,$6)`,
+        [crypto.randomUUID(), id, i + 1, step.body, step.timer, step.videoUrl],
       );
     }
     for (const tag of tags) {
@@ -413,13 +439,7 @@ async function updateRecipe(user: SessionUser, body: Body) {
     unit: text(item.unit, 20),
     note: text(item.note, 80),
   }));
-  const preparedSteps = steps.map((step) => ({
-    body: required(step.body, 800, "Every step needs instructions."),
-    timer:
-      step.timerSeconds == null || step.timerSeconds === ""
-        ? null
-        : numberIn(step.timerSeconds, 0, 86_400, "That timer is too long."),
-  }));
+  const preparedSteps = await prepareSteps(steps);
   const id = existing.id;
   await transaction(async (q) => {
     await q(
@@ -442,8 +462,8 @@ async function updateRecipe(user: SessionUser, body: Body) {
     for (let i = 0; i < preparedSteps.length; i++) {
       const step = preparedSteps[i];
       await q(
-        `insert into steps (id, recipe_id, position, body, timer_seconds) values ($1,$2,$3,$4,$5)`,
-        [crypto.randomUUID(), id, i + 1, step.body, step.timer],
+        `insert into steps (id, recipe_id, position, body, timer_seconds, video_url) values ($1,$2,$3,$4,$5,$6)`,
+        [crypto.randomUUID(), id, i + 1, step.body, step.timer, step.videoUrl],
       );
     }
     for (const tag of tags) {

@@ -58,11 +58,12 @@ async function Editor({ searchParams }: { searchParams: Promise<{ from?: string 
       tags: recipe.tags.join(", "),
       ingredients: recipe.ingredients,
       steps: recipe.steps.map((step) => {
-        if (!step.timerSeconds) return { body: step.body, minutes: "", seconds: "" };
+        if (!step.timerSeconds) return { body: step.body, minutes: "", seconds: "", videoUrl: step.videoUrl ?? "" };
         return {
           body: step.body,
           minutes: String(Math.floor(step.timerSeconds / 60)),
           seconds: String(step.timerSeconds % 60),
+          videoUrl: step.videoUrl ?? "",
         };
       }),
       forkedFromId: recipe.id,

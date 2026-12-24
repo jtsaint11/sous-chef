@@ -5,6 +5,7 @@ import { api } from "../../src/api";
 import { colors, fonts } from "../../src/theme";
 import type { Recipe } from "../../src/types";
 import { SendButton } from "../../src/send";
+import { StepClipPlayer } from "../../src/step-clip";
 import { Avatar, Button, SlideView } from "../../src/ui";
 
 export default function RecipeScreen() {
@@ -103,7 +104,10 @@ export default function RecipeScreen() {
       ))}
       <Text style={styles.section}>Steps</Text>
       {recipe.steps.map((step, stepIndex) => (
-        <Text key={stepIndex} style={styles.step}>{stepIndex + 1}. {step.body}</Text>
+        <View key={stepIndex}>
+          <Text style={styles.step}>{stepIndex + 1}. {step.body}</Text>
+          {step.videoUrl ? <StepClipPlayer videoUrl={step.videoUrl} /> : null}
+        </View>
       ))}
       <Text style={styles.section}>Comments</Text>
       {recipe.comments.map((item) => (

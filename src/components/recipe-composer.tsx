@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { DictatePanel } from "@/components/dictate";
-import { CitrusIcon, PlusIcon } from "@/components/icons";
+import { CitrusIcon, PlayIcon, PlusIcon } from "@/components/icons";
+import { posterPath } from "@/lib/media-url";
+import { uploadVideo } from "@/lib/photos";
 import { MediaPicker, type DraftSlide } from "@/components/media-picker";
 import { catalogByTab, CATALOG_TABS, searchCatalog, type CatalogItem } from "@/lib/catalog";
 import { act } from "@/lib/client";
@@ -12,7 +14,7 @@ import type { OrganizedRecipe } from "@/lib/dictate";
 
 type Difficulty = "easy" | "medium" | "chef";
 type IngredientRow = { id: string; amount: string; unit: string; name: string; note: string };
-type StepRow = { id: string; body: string; minutes: string; seconds: string };
+type StepRow = { id: string; body: string; minutes: string; seconds: string; videoUrl: string };
 
 export type RecipeDraft = {
   title: string;
@@ -24,7 +26,7 @@ export type RecipeDraft = {
   difficulty?: Difficulty | null;
   tags: string;
   ingredients: { amount: string; unit: string; name: string; note: string }[];
-  steps: { body: string; minutes: string; seconds: string }[];
+  steps: { body: string; minutes: string; seconds: string; videoUrl?: string }[];
   forkedFromId: string | null;
   attribution: { username: string; title: string; slug: string } | null;
   media?: { url: string; kind: "image" | "video" }[];
@@ -220,8 +222,8 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
     );
     setSteps(
       template.steps.length
-        ? template.steps.map((step) => ({ id: nextId("step"), body: step.body, minutes: step.minutes, seconds: "" }))
-        : [{ id: nextId("step"), body: "", minutes: "", seconds: "" }],
+        ? template.steps.map((step) => ({ id: nextId("step"), body: step.body, minutes: step.minutes, seconds: "", videoUrl: "" }))
+        : [{ id: nextId("step"), body: "", minutes: "", seconds: "", videoUrl: "" }],
     );
   }
 
@@ -262,7 +264,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
   }
 
   function addStep(partial: { body: string; minutes: string }, replaceBlank = true) {
-    const row = { id: nextId("step"), body: partial.body, minutes: partial.minutes, seconds: "" };
+    const row = { id: nextId("step"), body: partial.body, minutes: partial.minutes, seconds: "", videoUrl: "" };
     setSteps((list) => {
       const onlyBlank = replaceBlank && list.length === 1 && !list[0].body;
       return onlyBlank ? [row] : [...list, row];
@@ -310,7 +312,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
       setIngredients(parsed.ingredients.map((item) => ({ ...item, id: nextId("ing") })));
     }
     if (parsed.steps.length) {
-      setSteps(parsed.steps.map((step) => ({ ...step, id: nextId("step") })));
+      setSteps(parsed.steps.map((step) => ({ ...step, videoUrl: "", id: nextId("step") })));
     }
     setPasteOpen(false);
   }
@@ -325,7 +327,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
     if (recipe.tags.length) setTags(recipe.tags);
     if (recipe.ingredients.length) setIngredients(recipe.ingredients.map((item) => ({ ...item, id: nextId("ing") })));
     if (recipe.steps.length) {
-      const rows = recipe.steps.map((step) => ({ id: nextId("step"), body: step.body, minutes: step.minutes, seconds: "" }));
+      const rows = recipe.steps.map((step) => ({ id: nextId("step"), body: step.body, minutes: step.minutes, seconds: "", videoUrl: "" }));
       setSteps(rows);
       setActiveStep(rows[0]?.id ?? null);
     }
@@ -361,7 +363,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
         tweaks: tweaks.join(", "),
         enterChallenge: challenge,
         ingredients: namedIngredients.map(({ amount, unit, name, note }) => ({ amount, unit, name, note })),
-        steps: readySteps.map((step) => ({ body: step.body, timerSeconds: timerSeconds(step) })),
+        steps: readySteps.map((step) => ({ body: step.body, timerSeconds: timerSeconds(step), videoUrl: step.videoUrl })),
         forkedFromId: draft.forkedFromId,
       })) as { slug?: string };
       router.push(result.slug ? `/recipes/${result.slug}` : "/");
@@ -707,6 +709,10 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
                   onFocus={() => setActiveStep(step.id)}
                   onChange={(event) => patchStep(step.id, { body: event.target.value })}
                 />
+                <StepClipField
+                  videoUrl={step.videoUrl}
+                  onChange={(videoUrl) => patchStep(step.id, { videoUrl })}
+                />
                 {activeStep === step.id && namedIngredients.length ? (
                   <div className="mt-2 flex flex-wrap gap-1">
                     {namedIngredients.map((item) => (
@@ -859,7 +865,53 @@ function rowsFrom(items: RecipeDraft["ingredients"], prefix: string): Ingredient
 
 function stepRowsFrom(items: RecipeDraft["steps"], prefix: string): StepRow[] {
   const source = items.length ? items : [{ body: "", minutes: "", seconds: "" }];
-  return source.map((item, index) => ({ ...item, id: `${prefix}-${index + 1}` }));
+  return source.map((item, index) => ({ ...item, videoUrl: item.videoUrl ?? "", id: `${prefix}-${index + 1}` }));
+}
+
+function StepClipField({ videoUrl, onChange }: { videoUrl: string; onChange: (videoUrl: string) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [progress, setProgress] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function attach(file: File | undefined) {
+    if (!file) return;
+    setBusy(true);
+    setError("");
+    try {
+      const url = await uploadVideo(file, setProgress);
+      onChange(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not upload that clip.");
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = "";
+    }
+  }
+
+  return (
+    <div className="mt-2">
+      {videoUrl ? (
+        <div>
+          <div className="relative overflow-hidden bg-black">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={posterPath(videoUrl) || videoUrl} alt="" className="aspect-video w-full object-cover" />
+          </div>
+          <div className="mt-2 flex gap-3 text-xs font-semibold text-ink">
+            <button type="button" onClick={() => input.current?.click()}>Replace clip</button>
+            <button type="button" onClick={() => onChange("")}>Remove clip</button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" className="inline-flex items-center gap-1.5 text-sm font-semibold text-terra" onClick={() => input.current?.click()} disabled={busy}>
+          <PlayIcon size={14} /> {busy ? `Uploading ${progress}%` : "Add clip"}
+        </button>
+      )}
+      {busy && videoUrl ? <p className="nums mt-1 text-xs text-muted">Uploading {progress}%</p> : null}
+      {error ? <p className="mt-1 text-sm text-terra">{error}</p> : null}
+      <input ref={input} className="sr-only" type="file" accept="video/*,.mov,.mp4,.m4v,.webm,.3gp" onChange={(event) => void attach(event.target.files?.[0])} />
+    </div>
+  );
 }
 
 function splitTags(value: string) {
@@ -949,7 +1001,7 @@ function parseNotes(raw: string) {
     const body = numbered?.[1] ?? text;
     const looksLikeStep = mode === "steps" || Boolean(numbered) || VERB.test(body);
     if (looksLikeStep) {
-      steps.push({ body, minutes: timerOf(body), seconds: "" });
+      steps.push({ body, minutes: timerOf(body), seconds: "", videoUrl: "" });
       mode = "steps";
       continue;
     }
@@ -959,7 +1011,7 @@ function parseNotes(raw: string) {
       if (mode === "auto") mode = "ingredients";
       continue;
     }
-    steps.push({ body: text, minutes: timerOf(text), seconds: "" });
+    steps.push({ body: text, minutes: timerOf(text), seconds: "", videoUrl: "" });
     mode = "steps";
   }
   return { ingredients, steps };

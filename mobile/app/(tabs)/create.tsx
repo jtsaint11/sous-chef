@@ -5,9 +5,11 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import { api, uploadPhoto, uploadVideo } from "../../src/api";
 import { colors, fonts } from "../../src/theme";
 import type { DraftSlide } from "../../src/types";
+import { StepClipField } from "../../src/step-clip";
 import { Button } from "../../src/ui";
 
 type Ingredient = { amount: string; unit: string; name: string; note: string };
+type StepDraft = { body: string; videoUrl: string };
 
 export default function CreateScreen() {
   const router = useRouter();
@@ -15,7 +17,7 @@ export default function CreateScreen() {
   const [description, setDescription] = useState("");
   const [slides, setSlides] = useState<DraftSlide[]>([]);
   const [ingredients, setIngredients] = useState<Ingredient[]>([{ amount: "", unit: "", name: "", note: "" }]);
-  const [steps, setSteps] = useState<string[]>([""]);
+  const [steps, setSteps] = useState<StepDraft[]>([{ body: "", videoUrl: "" }]);
   const [query, setQuery] = useState("");
   const [catalog, setCatalog] = useState<{ name: string; amount: string; unit: string; note: string }[]>([]);
   const [spoken, setSpoken] = useState("");
@@ -74,7 +76,7 @@ export default function CreateScreen() {
     if (data.recipe.title) setTitle(data.recipe.title);
     if (data.recipe.description) setDescription(data.recipe.description);
     if (data.recipe.ingredients?.length) setIngredients(data.recipe.ingredients);
-    if (data.recipe.steps?.length) setSteps(data.recipe.steps.map((step) => step.body));
+    if (data.recipe.steps?.length) setSteps(data.recipe.steps.map((step) => ({ body: step.body, videoUrl: "" })));
   }
 
   async function publish() {
@@ -93,7 +95,7 @@ export default function CreateScreen() {
           difficulty: "easy",
           tags: "weeknight",
           ingredients: ingredients.filter((item) => item.name.trim()),
-          steps: steps.filter((step) => step.trim()).map((body) => ({ body })),
+          steps: steps.filter((step) => step.body.trim()).map((step) => ({ body: step.body, videoUrl: step.videoUrl })),
         }),
       });
       router.push(`/recipe/${result.slug}`);
@@ -146,17 +148,19 @@ export default function CreateScreen() {
       <Button label="Add ingredient" tone="ghost" onPress={() => setIngredients((current) => [...current, { amount: "", unit: "", name: "", note: "" }])} />
       <Text style={styles.section}>Steps</Text>
       {steps.map((step, index) => (
-        <TextInput
-          key={index}
-          style={[styles.input, styles.area]}
-          multiline
-          placeholder={`Step ${index + 1}`}
-          placeholderTextColor={colors.muted}
-          value={step}
-          onChangeText={(value) => setSteps((current) => current.map((row, rowIndex) => (rowIndex === index ? value : row)))}
-        />
+        <View key={index} style={{ gap: 8 }}>
+          <TextInput
+            style={[styles.input, styles.area]}
+            multiline
+            placeholder={`Step ${index + 1}`}
+            placeholderTextColor={colors.muted}
+            value={step.body}
+            onChangeText={(value) => setSteps((current) => current.map((row, rowIndex) => (rowIndex === index ? { ...row, body: value } : row)))}
+          />
+          <StepClipField videoUrl={step.videoUrl} onChange={(videoUrl) => setSteps((current) => current.map((row, rowIndex) => (rowIndex === index ? { ...row, videoUrl } : row)))} />
+        </View>
       ))}
-      <Button label="Add step" tone="ghost" onPress={() => setSteps((current) => [...current, ""])} />
+      <Button label="Add step" tone="ghost" onPress={() => setSteps((current) => [...current, { body: "", videoUrl: "" }])} />
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <Button label="Publish recipe" onPress={() => void publish()} />
     </ScrollView>

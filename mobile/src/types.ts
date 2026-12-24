@@ -42,7 +42,7 @@ export type Recipe = {
   tags: string[];
   media: Slide[];
   ingredients: { amount: string; unit: string; name: string; note: string }[];
-  steps: { body: string; timerSeconds: number | null }[];
+  steps: { body: string; timerSeconds: number | null; videoUrl?: string | null; posterUrl?: string | null }[];
   comments: { id: string; body: string; displayName: string; username: string }[];
   likeCount: number;
   liked: boolean;

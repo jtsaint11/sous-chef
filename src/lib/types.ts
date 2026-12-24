@@ -75,6 +75,8 @@ export type Ingredient = {
 export type Step = {
   body: string;
   timerSeconds: number | null;
+  videoUrl: string | null;
+  posterUrl: string | null;
 };
 
 export type Comment = {
