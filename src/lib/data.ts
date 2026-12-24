@@ -32,6 +32,8 @@ function pulse(type: "post" | "recipe", id: string) {
     exists(select 1 from reactions x where x.user_id = $1 and x.target_type = '${type}' and x.target_id = ${id} and x.emoji = 'kiss') as my_kiss,
     exists(select 1 from bookmarks b where b.user_id = $1 and b.target_type = '${type}' and b.target_id = ${id}) as bookmarked,
         (select coalesce(string_agg(tag, ',' order by tag), '') from recipe_tags t where t.recipe_id = r.id) as tags,
+    coalesce(r.prep_minutes, 0) as prep_minutes,
+    coalesce(r.cook_minutes, 0) as cook_minutes,
     coalesce(r.prep_minutes + r.cook_minutes, 0) as minutes`;
 }
 
@@ -82,6 +84,8 @@ function mapFeed(row: Record<string, unknown>): FeedItem {
       .map((tag) => tag.trim())
       .filter(Boolean),
     minutes: asNum(row.minutes),
+    prepMinutes: asNum(row.prep_minutes),
+    cookMinutes: asNum(row.cook_minutes),
     servings: asNum(row.servings),
     cookedCount: asNum(row.cooked_count),
     following: asFlag(row.following_author),
@@ -203,6 +207,56 @@ export async function getFeed(mode: "foryou" | "following" | "explore", viewerId
   });
 }
 
+export type FollowPerson = {
+  username: string;
+  displayName: string;
+  bio: string;
+  avatarUrl: string;
+  hue: number;
+  isFollowing: boolean;
+  isSelf: boolean;
+};
+
+export async function getFollowList(
+  username: string,
+  viewer: SessionUser | null,
+  list: "followers" | "following",
+  offset = 0,
+  limit = 40,
+) {
+  await prepareDb();
+  const owner = await one<{ id: string }>(`select id from users where username = $1`, [username]);
+  if (!owner) return null;
+  const viewerId = viewer?.id ?? "";
+  const join = list === "followers" ? "f.follower_id" : "f.following_id";
+  const where = list === "followers" ? "f.following_id" : "f.follower_id";
+  const rows = await sql<Record<string, unknown>>(
+    `select u.username, u.display_name, u.bio, u.avatar_url, u.hue,
+        exists(select 1 from follows mine where mine.follower_id = $2 and mine.following_id = u.id) as is_following,
+        (u.id = $2) as is_self
+     from follows f
+     join users u on u.id = ${join}
+     where ${where} = $1
+       and ${notBlocked("u.id")}
+     order by f.created_at desc
+     limit $3 offset $4`,
+    [owner.id, viewerId, limit, offset],
+  );
+  return {
+    list,
+    people: rows.map((row) => ({
+      username: String(row.username),
+      displayName: String(row.display_name),
+      bio: String(row.bio ?? ""),
+      avatarUrl: String(row.avatar_url ?? ""),
+      hue: asNum(row.hue),
+      isFollowing: asFlag(row.is_following),
+      isSelf: asFlag(row.is_self),
+    })),
+    nextOffset: rows.length === limit ? offset + limit : null,
+  };
+}
+
 export async function getSuggested(viewerId: string) {
   await prepareDb();
   const viewer = viewerId || "";
@@ -305,7 +359,7 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
       [id],
     ),
     sql<Record<string, unknown>>(
-      `select c.step_id, c.video_url
+      `select c.step_id, c.video_url, c.kind
        from step_clips c
        join steps s on s.id = c.step_id
        where s.recipe_id = $1
@@ -384,8 +438,8 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
     steps: steps.map((step): Step => {
       const listed = clipRows
         .filter((clip) => String(clip.step_id) === String(step.id))
-        .map((clip) => clipOf(String(clip.video_url)));
-      const clips = listed.length ? listed : step.video_url ? [clipOf(String(step.video_url))] : [];
+        .map((clip) => clipOf(String(clip.video_url), clip.kind === "image" ? "image" : "video"));
+      const clips = listed.length ? listed : step.video_url ? [clipOf(String(step.video_url), "video")] : [];
       return {
         body: String(step.body),
         timerSeconds: step.timer_seconds == null ? null : asNum(step.timer_seconds),
@@ -544,8 +598,10 @@ export async function getProfile(username: string, viewer: SessionUser | null) {
     neighborhood: String(row.neighborhood),
     hue: asNum(row.hue),
     followers: asNum(row.followers),
+    followerCount: asNum(row.followers),
     followingCount: asNum(row.following_count),
     recipeCount: asNum(row.recipe_count),
+    postCount: asNum(row.recipe_count),
     cookedCount: asNum(row.cooked_count),
     following: asFlag(row.following),
     blockedByMe: asFlag(row.blocked_by_me),
@@ -570,7 +626,25 @@ export async function getProfile(username: string, viewer: SessionUser | null) {
 export async function getNotifications(userId: string): Promise<NotificationItem[]> {
   await prepareDb();
   const rows = await sql<Record<string, unknown>>(
-    `select n.id, n.kind, n.href, n.message, n.created_at, n.read_at, u.username, u.hue, u.avatar_url
+    `select n.id, n.kind, n.href, n.message, n.created_at, n.read_at,
+        u.username, u.display_name, u.hue, u.avatar_url,
+        coalesce(
+          (select r.cover_url from recipes r where n.href = '/recipes/' || r.slug),
+          (select p.photo_url from posts p where n.href = '/p/' || p.id),
+          (
+            select coalesce(r.cover_url, p.photo_url)
+            from messages m
+            left join recipes r on m.share_type = 'recipe' and r.id = m.share_id
+            left join posts p on m.share_type = 'post' and p.id = m.share_id
+            where n.kind = 'share'
+              and n.href = '/messages/' || m.conversation_id
+              and m.share_id is not null
+              and m.created_at <= n.created_at + interval '2 seconds'
+            order by m.created_at desc
+            limit 1
+          )
+        ) as image,
+        (select r.slug from posts p join recipes r on r.id = p.recipe_id where n.href = '/p/' || p.id) as recipe_slug
      from notifications n
      left join users u on u.id = n.actor_id
      where n.user_id = $1
@@ -586,17 +660,31 @@ export async function getNotifications(userId: string): Promise<NotificationItem
      limit 50`,
     [userId],
   );
-  return rows.map((row) => ({
-    id: String(row.id),
-    kind: String(row.kind),
-    href: String(row.href).startsWith("/") && !String(row.href).startsWith("//") ? String(row.href) : "/notifications",
-    message: String(row.message),
-    createdAt: asIso(row.created_at),
-    read: row.read_at != null,
-    username: row.username ? String(row.username) : null,
-    hue: row.hue == null ? null : asNum(row.hue),
-    avatarUrl: row.avatar_url ? String(row.avatar_url) : null,
-  }));
+  return rows.map((row) => {
+    const href = String(row.href).startsWith("/") && !String(row.href).startsWith("//") ? String(row.href) : "/notifications";
+    return {
+      id: String(row.id),
+      kind: String(row.kind),
+      href,
+      mobileHref: mobileNotificationHref(href, row.recipe_slug ? String(row.recipe_slug) : null),
+      message: String(row.message),
+      createdAt: asIso(row.created_at),
+      read: row.read_at != null,
+      username: row.username ? String(row.username) : null,
+      displayName: row.display_name ? String(row.display_name) : null,
+      hue: row.hue == null ? null : asNum(row.hue),
+      avatarUrl: row.avatar_url ? String(row.avatar_url) : null,
+      image: row.image ? String(row.image) : null,
+    };
+  });
+}
+
+function mobileNotificationHref(href: string, recipeSlug: string | null) {
+  if (href.startsWith("/recipes/")) return `/recipe/${href.slice("/recipes/".length)}`;
+  if (href.startsWith("/u/")) return `/user/${href.slice("/u/".length)}`;
+  if (href.startsWith("/messages/")) return href;
+  if (href.startsWith("/p/") && recipeSlug) return `/recipe/${recipeSlug}`;
+  return "/notifications";
 }
 
 export async function getChallenge(viewer: SessionUser | null) {
@@ -832,6 +920,6 @@ export async function getRail(viewerId: string): Promise<Rail> {
   };
 }
 
-function clipOf(videoUrl: string): StepClip {
-  return { videoUrl, posterUrl: posterPath(videoUrl) || null };
+function clipOf(videoUrl: string, kind: "image" | "video"): StepClip {
+  return { videoUrl, posterUrl: kind === "video" ? posterPath(videoUrl) || null : null, kind };
 }

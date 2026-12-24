@@ -1,5 +1,5 @@
 export type Slide = { url: string; kind: "image" | "video"; alt?: string };
-export type StepClip = { videoUrl: string; posterUrl?: string | null };
+export type StepClip = { videoUrl: string; posterUrl?: string | null; kind?: "image" | "video" };
 
 export type User = {
   id: string;
@@ -28,6 +28,12 @@ export type FeedItem = {
   bookmarked: boolean;
   commentCount: number;
   media: Slide[];
+  createdAt?: string;
+  tags?: string[];
+  minutes?: number;
+  prepMinutes?: number;
+  cookMinutes?: number;
+  servings?: number;
 };
 
 export type Recipe = {
@@ -54,8 +60,18 @@ export type Recipe = {
 
 export type DraftSlide = { url: string; kind: "image" | "video"; local?: string };
 
-export function clipsOf(step: { clips?: StepClip[]; videoUrl?: string | null; posterUrl?: string | null }) {
-  if (step.clips?.length) return step.clips;
-  if (step.videoUrl) return [{ videoUrl: step.videoUrl, posterUrl: step.posterUrl ?? null }];
+export function clipsOf(step: {
+  clips?: { videoUrl: string; posterUrl?: string | null; kind?: string }[];
+  videoUrl?: string | null;
+  posterUrl?: string | null;
+}): StepClip[] {
+  if (step.clips?.length) {
+    return step.clips.map((clip) => ({
+      videoUrl: clip.videoUrl,
+      posterUrl: clip.posterUrl ?? null,
+      kind: clip.kind === "image" ? "image" : "video",
+    }));
+  }
+  if (step.videoUrl) return [{ videoUrl: step.videoUrl, posterUrl: step.posterUrl ?? null, kind: "video" }];
   return [];
 }

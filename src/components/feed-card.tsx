@@ -2,37 +2,36 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Carousel } from "@/components/carousel";
-import { ChefHatIcon, CommentIcon, FlameIcon, HeartIcon, MoreIcon, RemixIcon, UtensilsIcon } from "@/components/icons";
+import { CommentIcon, HeartIcon } from "@/components/icons";
 import { SaveButton, SendButton } from "@/components/share";
-import { FollowButton } from "@/components/engage";
 import { act } from "@/lib/client";
-import { ago, minutesLabel } from "@/lib/format";
+import { ago } from "@/lib/format";
 import { tap } from "@/lib/haptics";
 import type { FeedItem } from "@/lib/types";
 import { Avatar } from "./ui";
 
-export function FeedCard({ item, signedIn, self }: { item: FeedItem; signedIn: boolean; self?: boolean }) {
+function kicker(tags: string[]) {
+  return tags.slice(0, 2).map((tag) => tag.replace(/-/g, " ").toUpperCase()).join(" · ");
+}
+
+function metaLine(item: FeedItem) {
+  return [
+    item.prepMinutes ? `${item.prepMinutes}m prep` : null,
+    item.cookMinutes ? `${item.cookMinutes}m cook` : null,
+    item.servings ? `${item.servings} servings` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+export function FeedCard({ item, signedIn }: { item: FeedItem; signedIn: boolean; self?: boolean }) {
   const router = useRouter();
-  const href = item.kind === "recipe" ? `/recipes/${item.recipeSlug}` : `/p/${item.id}`;
-  const recipeHref = item.recipeSlug ? `/recipes/${item.recipeSlug}` : href;
-  const cookHref = item.recipeSlug ? `/recipes/${item.recipeSlug}/cook` : href;
-  const remixHref = item.recipeSlug ? `/recipes/new?from=${item.recipeSlug}` : "/recipes/new";
-  const cookedHref = item.recipeSlug ? `/cook/new?recipe=${item.recipeSlug}` : "/cook/new";
+  const href = item.kind === "recipe" && item.recipeSlug ? `/recipes/${item.recipeSlug}` : item.recipeSlug ? `/recipes/${item.recipeSlug}` : `/p/${item.id}`;
   const [liked, setLiked] = useState(item.liked);
   const [likes, setLikes] = useState(item.likeCount);
-  const [burst, setBurst] = useState(false);
   const [saved, setSaved] = useState(item.bookmarked);
-  const [menu, setMenu] = useState(false);
-  const [reactions, setReactions] = useState({
-    fire: item.fire,
-    need: item.need,
-    kiss: item.kiss,
-    myFire: item.myFire,
-    myNeed: item.myNeed,
-    myKiss: item.myKiss,
-  });
   const lastTap = useRef(0);
   const navTimer = useRef(0);
   const card = useRef<HTMLElement>(null);
@@ -47,18 +46,10 @@ export function FeedCard({ item, signedIn, self }: { item: FeedItem; signedIn: b
       return;
     }
     const next = forceOn ? true : !liked;
-    if (next === liked && forceOn) {
-      setBurst(true);
-      window.setTimeout(() => setBurst(false), 700);
-      return;
-    }
+    if (next === liked && forceOn) return;
     setLiked(next);
     setLikes((count) => Math.max(0, count + (next ? 1 : -1)));
-    if (next) {
-      setBurst(true);
-      tap(8);
-      window.setTimeout(() => setBurst(false), 700);
-    }
+    if (next) tap(8);
     try {
       await act({ type: next ? "like" : "unlike", targetType: item.kind, targetId: item.id });
     } catch {
@@ -71,7 +62,7 @@ export function FeedCard({ item, signedIn, self }: { item: FeedItem; signedIn: b
     const now = Date.now();
     if (now - lastTap.current < 280) {
       window.clearTimeout(navTimer.current);
-      like(true);
+      void like(true);
     } else {
       navTimer.current = window.setTimeout(() => router.push(href), 260);
     }
@@ -95,148 +86,51 @@ export function FeedCard({ item, signedIn, self }: { item: FeedItem; signedIn: b
     return () => observer.disconnect();
   }, [item.id, item.kind, signedIn]);
 
-  async function toggleReaction(key: "fire" | "need" | "kiss") {
-    if (!signedIn) return signIn();
-    const mineKey = key === "fire" ? "myFire" : key === "need" ? "myNeed" : "myKiss";
-    const on = !reactions[mineKey];
-    setReactions((current) => ({
-      ...current,
-      [key]: Math.max(0, current[key] + (on ? 1 : -1)),
-      [mineKey]: on,
-    }));
-    try {
-      await act({ type: "react", emoji: key, targetType: item.kind, targetId: item.id });
-    } catch {
-      setReactions((current) => ({
-        ...current,
-        [key]: item[key],
-        [mineKey]: item[mineKey === "myFire" ? "myFire" : mineKey === "myNeed" ? "myNeed" : "myKiss"],
-      }));
-    }
-  }
-
-  const meta = [
-    item.minutes ? minutesLabel(item.minutes) : null,
-    item.servings ? `${item.servings} servings` : null,
-    item.cookedCount ? `${item.cookedCount} cooked` : null,
-  ].filter(Boolean);
-
   return (
-    <article ref={card} className="border-b border-line bg-white md:border md:border-line">
-      <header className="flex items-center gap-3 px-3 py-2.5">
+    <article ref={card} className="mb-4 overflow-hidden rounded-2xl border border-[#EAE6DE] bg-white">
+      <header className="flex items-center gap-2.5 px-3.5 py-3">
         <Link href={`/u/${item.username}`} className="shrink-0">
           <Avatar name={item.displayName} hue={item.hue} size={34} src={item.avatarUrl} />
         </Link>
         <span className="min-w-0 flex-1">
-          <Link href={`/u/${item.username}`} className="flex min-w-0 items-baseline gap-1.5">
-            <span className="truncate text-sm font-semibold">{item.displayName}</span>
-            <span className="truncate text-xs text-muted">@{item.username}</span>
+          <Link href={`/u/${item.username}`} className="block truncate text-[14px] font-semibold text-[#1C1917]">
+            {item.displayName}
           </Link>
-          <span className="nums block text-[11px] text-muted">{ago(item.createdAt)}</span>
+          <span className="nums block text-[12px] text-[#78716C]">{ago(item.createdAt)}</span>
         </span>
-        {self ? null : (
-          <FollowButton username={item.username} following={item.following} signedIn={signedIn} variant="text" />
-        )}
-        <button type="button" className="grid h-8 w-8 place-items-center text-ink" aria-label="More" onClick={() => setMenu((open) => !open)}>
-          <MoreIcon size={18} />
-        </button>
+        {kicker(item.tags) ? (
+          <span className="max-w-[11rem] shrink-0 text-right text-[11px] font-semibold uppercase tracking-[0.6px] text-[#78716C]">{kicker(item.tags)}</span>
+        ) : null}
       </header>
-      {menu ? (
-        <div className="mx-3 mb-2 border border-line bg-white px-3 py-2 text-sm">
-          <ReportInline targetType={item.kind} targetId={item.id} signedIn={signedIn} />
-          <button
-            type="button"
-            className="mt-1 font-semibold"
-            onClick={async () => {
-              if (!signedIn) return signIn();
-              await act({ type: "block", username: item.username });
-              router.refresh();
-            }}
-          >
-            Block @{item.username}
-          </button>
-        </div>
-      ) : null}
       <div className="relative" onClick={onPhotoTap}>
         <Carousel slides={item.media.length ? item.media : [{ url: item.image, kind: "image", alt: item.imageAlt }]} label={item.title} />
-        {burst ? (
-          <span className="pointer-events-none absolute left-1/2 top-1/2 text-white drop-shadow" style={{ animation: "heart-pop 0.7s ease-out both" }}>
-            <HeartIcon filled size={84} />
-          </span>
-        ) : null}
       </div>
-      <div className="px-1 py-2 md:px-3">
-        <div className="flex items-center">
-          <IconButton label={liked ? "Unlike" : "Like"} onClick={() => like(false)} active={liked}>
-            <HeartIcon filled={liked} size={24} />
-            <span className="nums text-sm">{likes}</span>
-          </IconButton>
-          <Link href={href} className="press nums inline-flex h-9 items-center gap-1.5 px-1.5 text-sm" aria-label="Comments">
-            <CommentIcon size={23} /> {item.commentCount}
-          </Link>
-          <Link href={signedIn ? remixHref : `/sign-in?next=${encodeURIComponent(remixHref)}`} className="press grid h-9 w-9 place-items-center" aria-label="Remix">
-            <RemixIcon size={22} />
-          </Link>
-          <Link href={signedIn ? cookedHref : `/sign-in?next=${encodeURIComponent(cookedHref)}`} className="press grid h-9 w-9 place-items-center" aria-label="Cooked this">
-            <UtensilsIcon size={22} />
-          </Link>
-          <SendButton signedIn={signedIn} targetType={item.kind} targetId={item.id} />
-          <div className="ml-auto">
-            <SaveButton saved={saved} signedIn={signedIn} targetType={item.kind} targetId={item.id} onChange={setSaved} />
-          </div>
-        </div>
-        <div className="mt-1 flex gap-3 px-1.5 text-muted">
-          <button type="button" aria-label="Flame" onClick={() => toggleReaction("fire")} className={`nums inline-flex items-center gap-1 text-xs ${reactions.myFire ? "text-terra" : ""}`}>
-            <FlameIcon size={14} /> {reactions.fire}
-          </button>
-          <button type="button" aria-label="Need this" onClick={() => toggleReaction("need")} className={`nums inline-flex items-center gap-1 text-xs ${reactions.myNeed ? "text-ink" : ""}`}>
-            <UtensilsIcon size={14} /> {reactions.need}
-          </button>
-          <button type="button" aria-label="Chef" onClick={() => toggleReaction("kiss")} className={`nums inline-flex items-center gap-1 text-xs ${reactions.myKiss ? "text-ink" : ""}`}>
-            <ChefHatIcon size={14} /> {reactions.kiss}
-          </button>
-        </div>
-        <h2 className="mt-2 px-1.5 font-display text-[1.65rem] leading-[1.15] tracking-[-0.02em]">
+      <div className="px-4 pb-4 pt-3.5">
+        <h2 className="mb-1.5 font-display text-[24px] leading-tight text-[#1C1917]">
           <Link href={href}>{item.title}</Link>
         </h2>
-        {item.body ? <p className="mt-1 line-clamp-3 px-1.5 font-display text-[17px] italic leading-snug text-ink/90">{item.body}</p> : null}
-        {meta.length ? <p className="nums mt-2 px-1.5 text-xs text-muted">{meta.join(" · ")}</p> : null}
-        <p className="mt-2 flex gap-4 px-1.5 text-sm font-semibold">
-          <Link href={recipeHref} className="text-ink">Read recipe</Link>
-          <Link href={cookHref} className="text-terra">Cook-along</Link>
-        </p>
+        {item.body ? <p className="mb-3 line-clamp-3 font-display text-[15px] italic leading-[21px] text-[#44403C]">{item.body}</p> : null}
+        <div className="flex items-center justify-between gap-3">
+          <p className="nums min-w-0 flex-1 text-[12.5px] text-[#78716C]">{metaLine(item)}</p>
+          {item.recipeSlug ? (
+            <Link href={`/recipes/${item.recipeSlug}`} className="rounded-lg bg-[#1C1917] px-3.5 py-[7px] text-[12.5px] font-semibold text-[#FAF9F6]">
+              Cook
+            </Link>
+          ) : null}
+        </div>
+      </div>
+      <div className="flex items-center gap-1 border-t border-[#F0ECE4] px-2 py-1 text-[#1C1917]">
+        <button type="button" aria-label={liked ? "Unlike" : "Like"} onClick={() => void like(false)} className={`inline-flex h-9 items-center gap-1.5 px-1.5 text-[13px] font-semibold ${liked ? "text-[#D9531E]" : ""}`}>
+          <HeartIcon filled={liked} size={18} />
+          <span className="nums">{likes}</span>
+        </button>
+        <Link href={href} aria-label="Comments" className="inline-flex h-9 items-center gap-1.5 px-1.5 text-[13px] font-semibold">
+          <CommentIcon size={18} />
+          <span className="nums">{item.commentCount}</span>
+        </Link>
+        <SaveButton saved={saved} signedIn={signedIn} targetType={item.kind} targetId={item.id} onChange={setSaved} />
+        <SendButton signedIn={signedIn} targetType={item.kind} targetId={item.id} />
       </div>
     </article>
-  );
-}
-
-function IconButton({ children, onClick, label, active }: { children: ReactNode; onClick: () => void; label: string; active?: boolean }) {
-  return (
-    <button type="button" aria-label={label} onClick={onClick} className={`press inline-flex h-9 items-center gap-1.5 px-1.5 ${active ? "text-terra" : "text-ink"}`}>
-      {children}
-    </button>
-  );
-}
-
-function ReportInline({ targetType, targetId, signedIn }: { targetType: "post" | "recipe"; targetId: string; signedIn: boolean }) {
-  const router = useRouter();
-  const [done, setDone] = useState(false);
-  if (done) return <p className="text-muted">Report received. Thank you.</p>;
-  return (
-    <form
-      onSubmit={async (event) => {
-        event.preventDefault();
-        if (!signedIn) {
-          router.push(`/sign-in?next=${encodeURIComponent(window.location.pathname)}`);
-          return;
-        }
-        await act({ type: "report", targetType, targetId, reason: "other", details: "" });
-        setDone(true);
-      }}
-    >
-      <button className="font-semibold" type="submit">
-        Report
-      </button>
-    </form>
   );
 }

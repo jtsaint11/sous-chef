@@ -56,6 +56,8 @@ export type FeedItem = {
   bookmarked: boolean;
   tags: string[];
   minutes: number;
+  prepMinutes: number;
+  cookMinutes: number;
   servings: number;
   cookedCount: number;
   following: boolean;
@@ -75,6 +77,7 @@ export type Ingredient = {
 export type StepClip = {
   videoUrl: string;
   posterUrl: string | null;
+  kind: "image" | "video";
 };
 
 export type Step = {
@@ -156,12 +159,15 @@ export type NotificationItem = {
   id: string;
   kind: string;
   href: string;
+  mobileHref: string;
   message: string;
   createdAt: string;
   read: boolean;
   username: string | null;
+  displayName: string | null;
   hue: number | null;
   avatarUrl: string | null;
+  image: string | null;
 };
 
 export type ChallengeEntry = {

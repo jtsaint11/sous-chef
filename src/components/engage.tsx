@@ -81,11 +81,13 @@ export function FollowButton({
     const next = !on;
     setPending({ username, on: next });
     setError("");
+    window.dispatchEvent(new CustomEvent("chef-follow", { detail: { username, following: next } }));
     try {
       await act({ type: next ? "follow" : "unfollow", username });
       router.refresh();
     } catch (err) {
       setPending(null);
+      window.dispatchEvent(new CustomEvent("chef-follow", { detail: { username, following: !next } }));
       setError(err instanceof Error ? err.message : "Could not update that follow.");
     }
   }

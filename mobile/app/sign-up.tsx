@@ -11,7 +11,7 @@ const NEIGHBORHOODS = ["Seminole Heights", "Hyde Park", "Ybor City", "West Tampa
 export default function SignUp() {
   const { signUp } = useSession();
   const router = useRouter();
-  const [form, setForm] = useState({ email: "", password: "", username: "", displayName: "", neighborhood: "Hyde Park", role: "home_cook", bio: "" });
+  const [form, setForm] = useState({ email: "", password: "", username: "", firstName: "", lastName: "", neighborhood: "Hyde Park", role: "home_cook", bio: "" });
   const [error, setError] = useState("");
   const top = useScreenTop(20);
 
@@ -33,7 +33,8 @@ export default function SignUp() {
     <ScrollView style={styles.page} contentContainerStyle={[styles.content, { paddingTop: top }]}>
       <Wordmark />
       <Text style={styles.title}>Pull up a chair</Text>
-      <TextInput style={styles.input} placeholder="Name" placeholderTextColor={colors.muted} value={form.displayName} onChangeText={(value) => set("displayName", value)} />
+      <TextInput style={styles.input} placeholder="First name" placeholderTextColor={colors.muted} autoComplete="given-name" textContentType="givenName" value={form.firstName} onChangeText={(value) => set("firstName", value)} />
+      <TextInput style={styles.input} placeholder="Last name" placeholderTextColor={colors.muted} autoComplete="family-name" textContentType="familyName" value={form.lastName} onChangeText={(value) => set("lastName", value)} />
       <TextInput style={styles.input} autoCapitalize="none" placeholder="Username" placeholderTextColor={colors.muted} value={form.username} onChangeText={(value) => set("username", value)} />
       <TextInput style={styles.input} autoCapitalize="none" keyboardType="email-address" placeholder="Email" placeholderTextColor={colors.muted} value={form.email} onChangeText={(value) => set("email", value)} />
       <TextInput style={styles.input} secureTextEntry placeholder="Password" placeholderTextColor={colors.muted} value={form.password} onChangeText={(value) => set("password", value)} />

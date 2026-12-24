@@ -6,7 +6,8 @@ import { useRef, useState, type FormEvent, type PointerEvent as ReactPointerEven
 import { DictatePanel } from "@/components/dictate";
 import { CitrusIcon, PlayIcon, PlusIcon } from "@/components/icons";
 import { posterPath } from "@/lib/media-url";
-import { uploadVideo } from "@/lib/photos";
+import { isVideoFile } from "@/lib/media-type";
+import { compressPhoto, uploadPhoto, uploadVideo } from "@/lib/photos";
 import { MediaPicker, type DraftSlide } from "@/components/media-picker";
 import { catalogByTab, CATALOG_TABS, searchCatalog, type CatalogItem } from "@/lib/catalog";
 import { act } from "@/lib/client";
@@ -14,7 +15,8 @@ import type { OrganizedRecipe } from "@/lib/dictate";
 
 type Difficulty = "easy" | "medium" | "chef";
 type IngredientRow = { id: string; amount: string; unit: string; name: string; note: string };
-type StepRow = { id: string; body: string; minutes: string; seconds: string; clips: string[] };
+type StepMedia = { url: string; kind: "image" | "video" };
+type StepRow = { id: string; body: string; minutes: string; seconds: string; clips: StepMedia[] };
 
 export type RecipeDraft = {
   title: string;
@@ -26,7 +28,7 @@ export type RecipeDraft = {
   difficulty?: Difficulty | null;
   tags: string;
   ingredients: { amount: string; unit: string; name: string; note: string }[];
-  steps: { body: string; minutes: string; seconds: string; videoUrl?: string; clips?: string[] }[];
+  steps: { body: string; minutes: string; seconds: string; videoUrl?: string; clips?: StepMedia[] }[];
   forkedFromId: string | null;
   attribution: { username: string; title: string; slug: string } | null;
   media?: { url: string; kind: "image" | "video" }[];
@@ -363,7 +365,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
         tweaks: tweaks.join(", "),
         enterChallenge: challenge,
         ingredients: namedIngredients.map(({ amount, unit, name, note }) => ({ amount, unit, name, note })),
-        steps: readySteps.map((step) => ({ body: step.body, timerSeconds: timerSeconds(step), clips: step.clips, videoUrl: step.clips[0] ?? "" })),
+        steps: readySteps.map((step) => ({ body: step.body, timerSeconds: timerSeconds(step), clips: step.clips, videoUrl: step.clips[0]?.url ?? "" })),
         forkedFromId: draft.forkedFromId,
       })) as { slug?: string };
       router.push(result.slug ? `/recipes/${result.slug}` : "/");
@@ -869,12 +871,12 @@ function stepRowsFrom(items: RecipeDraft["steps"], prefix: string): StepRow[] {
     body: item.body,
     minutes: item.minutes,
     seconds: item.seconds,
-    clips: item.clips?.length ? item.clips : item.videoUrl ? [item.videoUrl] : [],
+    clips: item.clips?.length ? item.clips : item.videoUrl ? [{ url: item.videoUrl, kind: "video" as const }] : [],
     id: `${prefix}-${index + 1}`,
   }));
 }
 
-function StepClipField({ clips, onChange }: { clips: string[]; onChange: (clips: string[]) => void }) {
+function StepClipField({ clips, onChange }: { clips: StepMedia[]; onChange: (clips: StepMedia[]) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -885,10 +887,18 @@ function StepClipField({ clips, onChange }: { clips: string[]; onChange: (clips:
     setBusy(true);
     setError("");
     try {
-      const url = await uploadVideo(file, setProgress);
-      onChange([...clips, url]);
+      if (isVideoFile(file)) {
+        const url = await uploadVideo(file, setProgress);
+        onChange([...clips, { url, kind: "video" }]);
+      } else if (file.type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)) {
+        const prepared = await compressPhoto(file);
+        const url = await uploadPhoto(prepared, setProgress);
+        onChange([...clips, { url, kind: "image" }]);
+      } else {
+        throw new Error("Use a photo or a video.");
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not upload that clip.");
+      setError(err instanceof Error ? err.message : "Could not upload that photo or clip.");
     } finally {
       setBusy(false);
       if (input.current) input.current.value = "";
@@ -906,24 +916,24 @@ function StepClipField({ clips, onChange }: { clips: string[]; onChange: (clips:
 
   return (
     <div className="mt-2 space-y-2">
-      {clips.map((videoUrl, index) => (
-        <div key={`${videoUrl}-${index}`}>
+      {clips.map((clip, index) => (
+        <div key={`${clip.url}-${index}`}>
           <div className="relative overflow-hidden bg-black">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={posterPath(videoUrl) || videoUrl} alt="" className="aspect-video w-full object-cover" />
+            <img src={clip.kind === "video" ? posterPath(clip.url) || clip.url : clip.url} alt="" className="aspect-video w-full object-cover" />
           </div>
           <div className="mt-2 flex gap-3 text-xs font-semibold text-ink">
             <button type="button" disabled={index === 0} onClick={() => moveClip(index, -1)}>Earlier</button>
             <button type="button" disabled={index === clips.length - 1} onClick={() => moveClip(index, 1)}>Later</button>
-            <button type="button" onClick={() => onChange(clips.filter((_, item) => item !== index))}>Remove clip</button>
+            <button type="button" onClick={() => onChange(clips.filter((_, item) => item !== index))}>Remove</button>
           </div>
         </div>
       ))}
       <button type="button" className="inline-flex items-center gap-1.5 text-sm font-semibold text-terra" onClick={() => input.current?.click()} disabled={busy || clips.length >= 8}>
-        <PlayIcon size={14} /> {busy ? `Uploading ${progress}%` : "Add clip"}
+        <PlayIcon size={14} /> {busy ? `Uploading ${progress}%` : "Add photo or clip"}
       </button>
       {error ? <p className="mt-1 text-sm text-terra">{error}</p> : null}
-      <input ref={input} className="sr-only" type="file" accept="video/*,.mov,.mp4,.m4v,.webm,.3gp" onChange={(event) => void attach(event.target.files?.[0])} />
+      <input ref={input} className="sr-only" type="file" accept="image/*,video/*" onChange={(event) => void attach(event.target.files?.[0])} />
     </div>
   );
 }

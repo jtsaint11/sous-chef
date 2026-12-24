@@ -14,6 +14,8 @@ export async function POST(req: Request) {
       password: body.password ?? "",
       username: body.username ?? "",
       displayName: body.displayName ?? "",
+      firstName: body.firstName ?? "",
+      lastName: body.lastName ?? "",
       neighborhood: body.neighborhood ?? "",
       role: body.role ?? "",
       bio: body.bio ?? "",

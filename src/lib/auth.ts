@@ -112,7 +112,9 @@ export async function signUpUser(input: {
   email: string;
   password: string;
   username: string;
-  displayName: string;
+  displayName?: string;
+  firstName?: string;
+  lastName?: string;
   neighborhood: string;
   role: string;
   bio: string;
@@ -120,7 +122,9 @@ export async function signUpUser(input: {
   await prepareDb();
   const email = input.email.trim().toLowerCase();
   const username = input.username.trim().toLowerCase();
-  const displayName = input.displayName.trim().replace(/\s+/g, " ");
+  const firstName = (input.firstName ?? "").trim().replace(/\s+/g, " ");
+  const lastName = (input.lastName ?? "").trim().replace(/\s+/g, " ");
+  const displayName = firstName && lastName ? `${firstName} ${lastName}` : (input.displayName ?? "").trim().replace(/\s+/g, " ");
   const neighborhood = NEIGHBORHOODS.includes(input.neighborhood.trim()) ? input.neighborhood.trim() : "";
   const bio = input.bio.trim();
   const role = input.role === "chef" ? "chef" : input.role === "home_cook" ? "home_cook" : "";
@@ -129,6 +133,9 @@ export async function signUpUser(input: {
   }
   if (!/^[a-z0-9_]{3,20}$/.test(username)) {
     throw new HttpError(400, "Usernames are 3–20 characters: letters, numbers, and underscores.");
+  }
+  if (!firstName || !lastName) {
+    throw new HttpError(400, "Add your first and last name.");
   }
   if (displayName.length < 2 || displayName.length > 60) {
     throw new HttpError(400, "Add a name people will recognize.");
@@ -144,9 +151,9 @@ export async function signUpUser(input: {
   const hue = (username.charCodeAt(0) * 17 + username.charCodeAt(1)) % 360;
   try {
     await sql(
-      `insert into users (id, email, username, password_hash, display_name, bio, role, neighborhood, hue, is_demo)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,false)`,
-      [crypto.randomUUID(), email, username, passwordHash, displayName, bio, role, neighborhood, hue],
+      `insert into users (id, email, username, password_hash, display_name, first_name, last_name, bio, role, neighborhood, hue, is_demo)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,false)`,
+      [crypto.randomUUID(), email, username, passwordHash, displayName, firstName, lastName, bio, role, neighborhood, hue],
     );
   } catch (error) {
     const code = (error as { code?: string }).code;

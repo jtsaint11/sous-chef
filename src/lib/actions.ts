@@ -51,49 +51,48 @@ async function prepareSteps(steps: Body[]) {
       videoUrl: null as string | null,
     });
     const last = prepared[prepared.length - 1];
-    last.videoUrl = last.clips[0] ?? null;
+    last.videoUrl = last.clips[0]?.url ?? null;
   }
   return prepared;
 }
 
 async function stepClips(step: Body) {
   const raw = Array.isArray(step.clips) ? step.clips : step.videoUrl ? [step.videoUrl] : [];
-  const clips: string[] = [];
+  const clips: { url: string; kind: "image" | "video" }[] = [];
   for (const item of raw.slice(0, 8)) {
-    const url = await stepClip(typeof item === "string" ? item : (item as Body)?.videoUrl);
-    if (url && !clips.includes(url)) clips.push(url);
+    const source = typeof item === "string" ? item : ((item as Body)?.url ?? (item as Body)?.videoUrl);
+    const clip = await stepMedia(source);
+    if (clip && !clips.some((saved) => saved.url === clip.url)) clips.push(clip);
   }
   return clips;
 }
 
-async function stepClip(value: unknown) {
+async function stepMedia(value: unknown) {
   const url = text(value, 120);
   if (!url) return null;
   const known = mediaUrl(url);
-  if (!known) throw new HttpError(400, "That step clip isn't available.");
+  if (!known) throw new HttpError(400, "That step photo or clip isn't available.");
   if (known.kind === "file") {
     const id = known.url.slice("/api/media/".length);
     const row = await one<{ mime: string }>(`select mime from media where id = $1`, [id]);
-    if (!row || !row.mime.startsWith("video/")) {
-      throw new HttpError(400, "Upload that step clip again.");
-    }
-  } else if (known.kind !== "video") {
-    throw new HttpError(400, "A step clip needs to be a video.");
+    if (!row) throw new HttpError(400, "Upload that step photo or clip again.");
+    return { url: known.url, kind: row.mime.startsWith("video/") ? "video" as const : "image" as const };
   }
-  return known.url;
+  return { url: known.url, kind: known.kind };
 }
 
 async function insertClips(
   q: Querier,
   stepId: string,
-  clips: string[],
+  clips: { url: string; kind: "image" | "video" }[],
 ) {
   for (let i = 0; i < clips.length; i++) {
-    await q(`insert into step_clips (id, step_id, position, video_url) values ($1,$2,$3,$4)`, [
+    await q(`insert into step_clips (id, step_id, position, video_url, kind) values ($1,$2,$3,$4,$5)`, [
       crypto.randomUUID(),
       stepId,
       i + 1,
-      clips[i],
+      clips[i].url,
+      clips[i].kind,
     ]);
   }
 }
@@ -879,6 +878,14 @@ async function sendTo(user: SessionUser, body: Body) {
     );
     await sql(`update conversations set updated_at = now() where id = $1`, [conversationId]);
     await sql(`update conversation_members set last_read_at = now() where conversation_id = $1 and user_id = $2`, [conversationId, user.id]);
+    const shared = shareType ? await targetInfo(shareType, shareId) : null;
+    await notify(
+      other.id,
+      user,
+      shareType ? "share" : "message",
+      `/messages/${conversationId}`,
+      shareType ? `${user.displayName} sent you ${shared?.label ?? "a recipe"}.` : `${user.displayName} sent you a message.`,
+    );
     conversationIds.push(conversationId);
   }
   if (!conversationIds.length) throw new HttpError(400, "Choose a cook you can message.");
