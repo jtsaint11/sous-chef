@@ -13,6 +13,7 @@ type Person = {
   bio: string;
   avatarUrl: string;
   following: boolean;
+  isSelf?: boolean;
   recipeCount: number;
   followerCount: number;
 };
@@ -26,6 +27,7 @@ type RecipeHit = {
   author: string;
   minutes: number;
   tags: string[];
+  notes?: string;
 };
 type Result = {
   recipes: RecipeHit[];
@@ -107,16 +109,19 @@ export default function SearchScreen() {
             <Pressable
               key={`${recipe.kind}-${recipe.id}`}
               style={styles.recipe}
-              onPress={() => recipe.slug && router.push(`/recipe/${recipe.slug}`)}
+              onPress={() => {
+                if (recipe.slug) router.push(`/recipe/${recipe.slug}`);
+              }}
             >
               <RecipeThumb uri={recipe.image} video={recipe.video} style={styles.thumb} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.recipeTitle}>{recipe.title}</Text>
                 <Text style={styles.meta}>
-                  {recipe.author}
+                  {recipe.kind === "post" ? `Cooked by ${recipe.author}` : recipe.author}
                   {recipe.minutes ? ` · ${recipe.minutes} min` : ""}
                   {recipe.tags.length ? ` · ${recipe.tags.join(" · ")}` : ""}
                 </Text>
+                {recipe.kind === "post" && recipe.notes ? <Text style={styles.meta}>{recipe.notes}</Text> : null}
               </View>
             </Pressable>
           ))
@@ -131,7 +136,9 @@ export default function SearchScreen() {
                   <Text style={styles.meta}>@{person.username}</Text>
                 </View>
               </Pressable>
-              <Button label={person.following ? "Following" : "Follow"} tone="ghost" onPress={() => void follow(person)} />
+              {person.isSelf ? null : (
+                <Button label={person.following ? "Following" : "Follow"} tone="ghost" onPress={() => void follow(person)} />
+              )}
             </View>
           ))
         : null}

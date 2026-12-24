@@ -16,6 +16,7 @@ type SearchRecipe = {
   author: string;
   minutes: number;
   tags: string[];
+  notes: string;
 };
 type SearchPerson = {
   username: string;
@@ -24,6 +25,7 @@ type SearchPerson = {
   avatarUrl: string;
   hue: number;
   following: boolean;
+  isSelf: boolean;
 };
 type SearchResult = {
   recipes: SearchRecipe[];
@@ -117,7 +119,7 @@ function RecipeList({ recipes }: { recipes: SearchRecipe[] }) {
   if (!recipes.length) return null;
   return (
     <section>
-      <h2 className="font-display text-2xl">Recipes</h2>
+      <h2 className="font-display text-2xl">Recipes and dishes</h2>
       <ul className="mt-3 space-y-3">
         {recipes.map((recipe) => (
           <li key={`${recipe.kind}-${recipe.id}`}>
@@ -126,10 +128,11 @@ function RecipeList({ recipes }: { recipes: SearchRecipe[] }) {
               <span>
                 <span className="block font-semibold">{recipe.title}</span>
                 <span className="mt-1 block text-sm text-muted">
-                  {recipe.author}
+                  {recipe.kind === "post" ? `Cooked by ${recipe.author}` : recipe.author}
                   {recipe.minutes ? ` · ${recipe.minutes} min` : ""}
                   {recipe.tags.length ? ` · ${recipe.tags.join(" · ")}` : ""}
                 </span>
+                {recipe.kind === "post" && recipe.notes ? <span className="mt-1 block text-sm text-muted">{recipe.notes}</span> : null}
               </span>
             </Link>
           </li>
@@ -154,16 +157,18 @@ function PeopleList({ people, onFollow }: { people: SearchPerson[]; onFollow: (u
                 <span className="block truncate text-sm text-muted">@{person.username}</span>
               </span>
             </Link>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => {
-                const next = !person.following;
-                void act({ type: next ? "follow" : "unfollow", username: person.username }).then(() => onFollow(person.username, next));
-              }}
-            >
-              {person.following ? "Following" : "Follow"}
-            </button>
+            {person.isSelf ? null : (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => {
+                  const next = !person.following;
+                  void act({ type: next ? "follow" : "unfollow", username: person.username }).then(() => onFollow(person.username, next));
+                }}
+              >
+                {person.following ? "Following" : "Follow"}
+              </button>
+            )}
           </li>
         ))}
       </ul>
