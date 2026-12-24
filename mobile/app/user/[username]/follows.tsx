@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../src/api";
 import { BackButton, useScreenTop } from "../../../src/back-button";
-import { colors, fonts } from "../../../src/theme";
+import { useTheme, fonts } from "../../../src/theme";
 import { Avatar, Button } from "../../../src/ui";
 
 type Person = {
@@ -16,6 +16,8 @@ type Person = {
 };
 
 export default function FollowsScreen() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const { username, list: rawList } = useLocalSearchParams<{ username: string; list?: string }>();
   const router = useRouter();
   const top = useScreenTop();
@@ -80,7 +82,8 @@ export default function FollowsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
+  return StyleSheet.create({
   page: { flex: 1, backgroundColor: "#FAF9F6" },
   content: { padding: 16, paddingBottom: 48 },
   title: { fontFamily: fonts.display, fontSize: 36, color: "#1C1917" },
@@ -96,4 +99,5 @@ const styles = StyleSheet.create({
   bio: { marginTop: 2, color: "#44403C", fontSize: 13 },
   empty: { marginTop: 18, color: "#78716C" },
   error: { marginTop: 12, color: "#D9531E" },
-});
+  });
+}

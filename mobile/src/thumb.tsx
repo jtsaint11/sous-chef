@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Image, type ImageStyle } from "expo-image";
 import type { StyleProp } from "react-native";
 import { mediaUrl } from "./api";
-import { colors } from "./theme";
+import { useTheme } from "./theme";
 
 export function RecipeThumb({
   uri,
@@ -14,6 +14,7 @@ export function RecipeThumb({
   video?: boolean;
   style?: StyleProp<ImageStyle>;
 }) {
+  const { colors } = useTheme();
   const remote = mediaUrl(uri);
   const poster = video && uri.startsWith("/api/media/") ? mediaUrl(`${uri}/poster`) : remote;
   const [src, setSrc] = useState(poster);

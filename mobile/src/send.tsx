@@ -3,7 +3,7 @@ import { Send } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { api } from "./api";
-import { colors, fonts } from "./theme";
+import { useTheme, fonts } from "./theme";
 import { Avatar, Button } from "./ui";
 
 type Cook = { username: string; display_name: string; hue: number; avatar_url?: string };
@@ -16,6 +16,8 @@ export function SendButton({
   targetType: "recipe" | "post";
   targetId: string;
 }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -45,6 +47,8 @@ function SendSheet({
   targetId: string;
   onClose: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const [cooks, setCooks] = useState<Cook[]>([]);
   const [threads, setThreads] = useState<Thread[]>([]);
   const [query, setQuery] = useState("");
@@ -144,7 +148,8 @@ function SendSheet({
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
+  return StyleSheet.create({
   icon: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   scrim: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(20,20,19,0.35)" },
   sheet: { maxHeight: "82%", backgroundColor: colors.paper, padding: 16, paddingBottom: 28, gap: 10 },
@@ -158,4 +163,5 @@ const styles = StyleSheet.create({
   check: { width: 18, height: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white },
   checkOn: { backgroundColor: colors.ink, borderColor: colors.ink },
   error: { color: colors.accent },
-});
+  });
+}

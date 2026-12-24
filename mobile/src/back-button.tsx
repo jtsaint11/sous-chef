@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
 import { Pressable, StyleSheet, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors } from "./theme";
+import { useTheme } from "./theme";
 
 export function useScreenTop(extra = 16) {
   const insets = useSafeAreaInsets();
@@ -20,6 +20,8 @@ export function BackButton({
   tone?: "paper" | "cook";
   flush?: boolean;
 }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const router = useRouter();
   const cook = tone === "cook";
   return (
@@ -36,7 +38,8 @@ export function BackButton({
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
+  return StyleSheet.create({
   button: {
     alignSelf: "flex-start",
     minHeight: 38,
@@ -56,4 +59,5 @@ const styles = StyleSheet.create({
   cook: { backgroundColor: "rgba(255,255,255,0.08)", borderColor: "rgba(246,239,230,0.28)" },
   cookPressed: { backgroundColor: "rgba(255,255,255,0.16)" },
   cookLabel: { color: "#f6efe6" },
-});
+  });
+}

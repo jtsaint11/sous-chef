@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-
 import { api, uploadPhoto, uploadVideo } from "./api";
 import { BackButton, useScreenTop } from "./back-button";
 import { StepClipField } from "./step-clip";
-import { colors, fonts } from "./theme";
+import { useTheme, fonts } from "./theme";
 import { RecipeThumb } from "./thumb";
 import type { DraftSlide, Recipe } from "./types";
 import { clipsOf } from "./types";
@@ -95,6 +95,8 @@ export function RecipeEditor({
   onSubmit: () => Promise<void>;
   showBack?: boolean;
 }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const top = useScreenTop();
   const [query, setQuery] = useState("");
   const [catalog, setCatalog] = useState<{ name: string; amount: string; unit: string; note: string }[]>([]);
@@ -271,7 +273,8 @@ export function RecipeEditor({
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
+  return StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
   content: { padding: 16, gap: 10, paddingBottom: 48 },
   title: { fontFamily: fonts.display, fontSize: 40, color: colors.ink },
@@ -294,4 +297,5 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
   chipText: { color: colors.ink, fontWeight: "600", textTransform: "capitalize" },
   chipTextOn: { color: colors.white },
-});
+  });
+}

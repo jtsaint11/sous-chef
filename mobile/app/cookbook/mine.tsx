@@ -3,13 +3,15 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "../../src/api";
 import { RecipeThumb } from "../../src/thumb";
-import { colors, fonts } from "../../src/theme";
+import { useTheme, fonts } from "../../src/theme";
 import { BackButton, useScreenTop } from "../../src/back-button";
 import { Button } from "../../src/ui";
 
 type OwnRecipe = { id: string; slug: string; title: string; image: string; video: boolean };
 
 export default function MyRecipesScreen() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const router = useRouter();
   const [recipes, setRecipes] = useState<OwnRecipe[] | null>(null);
   const top = useScreenTop();
@@ -46,7 +48,8 @@ export default function MyRecipesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
+  return StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
   content: { padding: 16, paddingBottom: 40 },
   heading: { marginTop: 12, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
@@ -57,4 +60,5 @@ const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", marginTop: 16 },
   tile: { width: "33.33%", padding: 1 },
   image: { width: "100%", aspectRatio: 1, backgroundColor: colors.chip },
-});
+  });
+}

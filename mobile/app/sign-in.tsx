@@ -2,11 +2,13 @@ import { Link, useRouter } from "expo-router";
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSession } from "../src/session";
-import { colors, fonts } from "../src/theme";
+import { useTheme, fonts } from "../src/theme";
 import { useScreenTop } from "../src/back-button";
 import { Button, Wordmark } from "../src/ui";
 
 export default function SignIn() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const { signIn } = useSession();
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -37,10 +39,12 @@ export default function SignIn() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
+  return StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper, padding: 24, gap: 12 },
   title: { fontFamily: fonts.display, fontSize: 40, color: colors.ink, marginTop: 18 },
   input: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, padding: 14, color: colors.ink },
   error: { color: colors.accent },
   link: { marginTop: 8, color: colors.accent, fontWeight: "600" },
-});
+  });
+}

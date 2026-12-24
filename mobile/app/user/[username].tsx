@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "../../src/api";
 import { ProfileGrid } from "../../src/profile-grid";
-import { colors, fonts } from "../../src/theme";
+import { useTheme, fonts } from "../../src/theme";
 import { BackButton, useScreenTop } from "../../src/back-button";
 import { Avatar, Button } from "../../src/ui";
 
@@ -23,6 +23,8 @@ type Profile = {
 };
 
 export default function UserScreen() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const { username } = useLocalSearchParams<{ username: string }>();
   const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -96,7 +98,8 @@ export default function UserScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
+  return StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
   content: { padding: 16, paddingBottom: 40 },
   header: { flexDirection: "row", gap: 14, alignItems: "center", marginTop: 12 },
@@ -109,4 +112,5 @@ const styles = StyleSheet.create({
   statLabel: { marginTop: 2, color: colors.muted, fontSize: 11, fontWeight: "700", letterSpacing: 1.1, textTransform: "uppercase" },
   actions: { gap: 8, marginTop: 16 },
   error: { color: colors.accent },
-});
+  });
+}

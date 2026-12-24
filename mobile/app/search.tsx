@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { api } from "../src/api";
 import { BackButton, useScreenTop } from "../src/back-button";
-import { colors, fonts } from "../src/theme";
+import { useTheme, fonts } from "../src/theme";
 import { RecipeThumb } from "../src/thumb";
 import { Avatar, Button } from "../src/ui";
 
@@ -37,6 +37,8 @@ type Result = {
 };
 
 export default function SearchScreen() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const router = useRouter();
   const top = useScreenTop();
   const [query, setQuery] = useState("");
@@ -147,7 +149,8 @@ export default function SearchScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
+  return StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
   content: { padding: 16, paddingBottom: 48, gap: 12 },
   title: { fontFamily: fonts.display, fontSize: 40, color: colors.ink },
@@ -166,4 +169,5 @@ const styles = StyleSheet.create({
   person: { flexDirection: "row", alignItems: "center", gap: 8 },
   personMain: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
   error: { color: colors.accent },
-});
+  });
+}

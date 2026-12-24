@@ -7,23 +7,17 @@ import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View
 import { api } from "../../src/api";
 import { refreshUnreadCount, useUnreadCount } from "../../src/notifications";
 import { useSession } from "../../src/session";
-import { fonts } from "../../src/theme";
+import { useTheme, fonts } from "../../src/theme";
 import type { FeedItem, Slide } from "../../src/types";
 import { useScreenTop } from "../../src/back-button";
 import { Avatar, SlideView, Wordmark } from "../../src/ui";
 import { BitesTray, type BiteTrayData } from "../../src/bites";
 
-const ink = "#1C1917";
-const paper = "#FAF9F6";
-const muted = "#78716C";
-const body = "#44403C";
-const line = "#EAE6DE";
-const tabLine = "#E7E3DA";
-const hairline = "#F0ECE4";
-const inactive = "#878075";
 const accent = "#D9531E";
 
 function ago(iso?: string) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   if (!iso) return "";
   const diff = Date.now() - new Date(iso).getTime();
   const minutes = Math.round(diff / 60000);
@@ -37,10 +31,14 @@ function ago(iso?: string) {
 }
 
 function kicker(tags?: string[]) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   return (tags ?? []).slice(0, 2).map((tag) => tag.replace(/-/g, " ").toUpperCase()).join(" · ");
 }
 
 function metaLine(item: FeedItem) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const parts = [
     item.prepMinutes ? `${item.prepMinutes}m prep` : null,
     item.cookMinutes ? `${item.cookMinutes}m cook` : null,
@@ -50,6 +48,9 @@ function metaLine(item: FeedItem) {
 }
 
 export default function HomeScreen() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
+  const ink = colors.ink;
   const { user } = useSession();
   const router = useRouter();
   const top = useScreenTop(8);
@@ -134,6 +135,9 @@ export default function HomeScreen() {
 }
 
 function FeedCard({ item, signedIn, onChange }: { item: FeedItem; signedIn: boolean; onChange: () => Promise<void> }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
+  const ink = colors.ink;
   const router = useRouter();
   const { width } = useWindowDimensions();
   const cardWidth = width - 32;
@@ -232,36 +236,38 @@ function FeedCard({ item, signedIn, onChange }: { item: FeedItem; signedIn: bool
   );
 }
 
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: paper },
-  header: { backgroundColor: paper },
+function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
+  return StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.paper },
+  header: { backgroundColor: colors.paper },
   bar: { flexDirection: "row", alignItems: "center", paddingHorizontal: 8, minHeight: 48 },
   side: { width: 52, alignItems: "flex-start", justifyContent: "center" },
   sideEnd: { alignItems: "flex-end" },
   brand: { flex: 1, alignItems: "center" },
   iconButton: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
-  dot: { position: "absolute", top: 7, right: 7, width: 8, height: 8, borderRadius: 4, backgroundColor: accent, borderWidth: 1.5, borderColor: paper },
-  tabs: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: tabLine },
+  dot: { position: "absolute", top: 7, right: 7, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent, borderWidth: 1.5, borderColor: colors.paper },
+  tabs: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colors.line },
   tab: { flex: 1, alignItems: "center", paddingTop: 10, paddingBottom: 10 },
-  tabText: { color: inactive, fontWeight: "600", fontSize: 15 },
-  tabOn: { color: ink },
-  underline: { position: "absolute", left: "24%", right: "24%", bottom: 0, height: 2.5, borderTopLeftRadius: 99, borderTopRightRadius: 99, backgroundColor: accent },
-  error: { color: accent, paddingHorizontal: 16, paddingTop: 8 },
+  tabText: { color: colors.muted, fontWeight: "600", fontSize: 15 },
+  tabOn: { color: colors.ink },
+  underline: { position: "absolute", left: "24%", right: "24%", bottom: 0, height: 2.5, borderTopLeftRadius: 99, borderTopRightRadius: 99, backgroundColor: colors.accent },
+  error: { color: colors.accent, paddingHorizontal: 16, paddingTop: 8 },
   list: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 28 },
-  card: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: line, borderRadius: 16, overflow: "hidden" },
+  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 16, overflow: "hidden" },
   byline: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
-  name: { fontSize: 14, fontWeight: "600", color: ink },
-  time: { marginTop: 1, fontSize: 12, color: muted },
-  kicker: { maxWidth: 148, textAlign: "right", fontSize: 11, fontWeight: "600", letterSpacing: 0.6, color: muted },
+  name: { fontSize: 14, fontWeight: "600", color: colors.ink },
+  time: { marginTop: 1, fontSize: 12, color: colors.muted },
+  kicker: { maxWidth: 148, textAlign: "right", fontSize: 11, fontWeight: "600", letterSpacing: 0.6, color: colors.muted },
   body: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 16 },
-  title: { fontFamily: fonts.display, fontSize: 24, color: ink, marginBottom: 6 },
-  copy: { fontFamily: fonts.displayItalic, fontSize: 15, color: body, lineHeight: 21, marginBottom: 12 },
+  title: { fontFamily: fonts.display, fontSize: 24, color: colors.ink, marginBottom: 6 },
+  copy: { fontFamily: fonts.displayItalic, fontSize: 15, color: colors.body, lineHeight: 21, marginBottom: 12 },
   bottom: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  meta: { flex: 1, fontSize: 12.5, color: muted },
-  cook: { backgroundColor: ink, paddingVertical: 7, paddingHorizontal: 14, borderRadius: 8 },
-  cookText: { color: paper, fontSize: 12.5, fontWeight: "600" },
-  actions: { flexDirection: "row", alignItems: "center", gap: 4, borderTopWidth: 1, borderTopColor: hairline, paddingHorizontal: 8, paddingVertical: 4 },
+  meta: { flex: 1, fontSize: 12.5, color: colors.muted },
+  cook: { backgroundColor: colors.button, paddingVertical: 7, paddingHorizontal: 14, borderRadius: 8 },
+  cookText: { color: colors.buttonText, fontSize: 12.5, fontWeight: "600" },
+  actions: { flexDirection: "row", alignItems: "center", gap: 4, borderTopWidth: 1, borderTopColor: colors.line, paddingHorizontal: 8, paddingVertical: 4 },
   action: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   countAction: { minHeight: 36, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 6 },
-  count: { color: ink, fontSize: 13, fontWeight: "600" },
-});
+  count: { color: colors.ink, fontSize: 13, fontWeight: "600" },
+  });
+}

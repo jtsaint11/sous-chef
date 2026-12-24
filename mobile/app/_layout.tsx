@@ -5,21 +5,16 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SessionProvider } from "../src/session";
-import { colors } from "../src/theme";
+import { ThemeProvider, useTheme } from "../src/theme";
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
-export default function RootLayout() {
-  const [loaded] = useFonts({ Newsreader_500Medium, Newsreader_400Regular_Italic });
-  useEffect(() => {
-    if (loaded) SplashScreen.hideAsync().catch(() => undefined);
-  }, [loaded]);
-  if (!loaded) return null;
+function ThemedStack() {
+  const { colors, scheme } = useTheme();
   return (
-    <SafeAreaProvider>
-      <SessionProvider>
-        <StatusBar style="dark" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}>
+    <>
+      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="sign-in" />
           <Stack.Screen name="sign-up" />
@@ -35,8 +30,24 @@ export default function RootLayout() {
           <Stack.Screen name="notifications" />
           <Stack.Screen name="bites/new" options={{ presentation: "fullScreenModal" }} />
           <Stack.Screen name="bites/[username]" options={{ presentation: "fullScreenModal" }} />
-        </Stack>
+      </Stack>
+    </>
+  );
+}
+
+export default function RootLayout() {
+  const [loaded] = useFonts({ Newsreader_500Medium, Newsreader_400Regular_Italic });
+  useEffect(() => {
+    if (loaded) SplashScreen.hideAsync().catch(() => undefined);
+  }, [loaded]);
+  if (!loaded) return null;
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider>
+      <SessionProvider>
+        <ThemedStack />
       </SessionProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../src/api";
 import { BackButton, useScreenTop } from "../../../src/back-button";
-import { fonts } from "../../../src/theme";
+import { useTheme, fonts } from "../../../src/theme";
 import { StepClipReel } from "../../../src/step-clip";
 import { clipsOf, type Recipe } from "../../../src/types";
 import { prefetchClip, prefetchRecipeClips } from "../../../src/video-cache";
 
 export default function CookScreen() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   useKeepAwake();
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
@@ -74,7 +76,8 @@ export default function CookScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
+  return StyleSheet.create({
   page: { flex: 1, backgroundColor: "#121110", paddingHorizontal: 20 },
   top: { flexDirection: "row", alignItems: "center" },
   side: { width: 88, alignItems: "flex-start" },
@@ -87,4 +90,5 @@ const styles = StyleSheet.create({
   item: { color: "#f6efe6", fontSize: 20, marginTop: 10 },
   nav: { flexDirection: "row", justifyContent: "space-between", paddingBottom: 36 },
   next: { color: "#f6efe6", fontWeight: "700", fontSize: 18 },
-});
+  });
+}

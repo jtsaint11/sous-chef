@@ -4,11 +4,13 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput } from "react-native
 import { Image } from "expo-image";
 import { api, mediaUrl } from "../../src/api";
 import { BackButton, useScreenTop } from "../../src/back-button";
-import { colors, fonts } from "../../src/theme";
+import { useTheme, fonts } from "../../src/theme";
 
 type Saved = { kind: "recipe" | "post"; id: string; title: string; image: string; href: string; note: string };
 
 export default function CollectionScreen() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const [saved, setSaved] = useState<Saved[]>([]);
@@ -51,7 +53,8 @@ export default function CollectionScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
+  return StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
   content: { padding: 16, gap: 14 },
   title: { fontFamily: fonts.display, fontSize: 36, color: colors.ink },
@@ -59,4 +62,5 @@ const styles = StyleSheet.create({
   image: { width: "100%", aspectRatio: 4 / 5, backgroundColor: colors.chip },
   name: { fontFamily: fonts.display, fontSize: 22, marginTop: 8, color: colors.ink },
   note: { marginTop: 8, borderWidth: 1, borderColor: colors.line, padding: 10, color: colors.ink },
-});
+  });
+}

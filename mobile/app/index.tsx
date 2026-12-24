@@ -1,9 +1,10 @@
 import { Redirect } from "expo-router";
 import { ActivityIndicator, View } from "react-native";
 import { useSession } from "../src/session";
-import { colors } from "../src/theme";
+import { useTheme } from "../src/theme";
 
 export default function Index() {
+  const { colors } = useTheme();
   const { ready, user } = useSession();
   if (!ready) {
     return (

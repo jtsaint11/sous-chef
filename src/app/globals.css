@@ -11,7 +11,26 @@
   --olive: #141413;
   --gold: #e85d04;
   --chip: #f6f4f0;
+  --button: #1c1917;
+  --button-text: #faf9f6;
   color-scheme: light;
+}
+
+html[data-theme="dark"],
+html.dark {
+  --bg: #121110;
+  --paper: #1c1a18;
+  --ink: #f6f3ee;
+  --muted: #a8a097;
+  --line: #2e2a26;
+  --terra: #e65f29;
+  --terra-deep: #d9531e;
+  --olive: #f6f3ee;
+  --gold: #e65f29;
+  --chip: #252220;
+  --button: #f6f3ee;
+  --button-text: #121110;
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -66,7 +85,7 @@ h3,
   width: 100%;
   border-radius: 0.5rem;
   border: 1px solid var(--line);
-  background: white;
+  background: var(--paper);
   padding: 0.65rem 0.8rem;
   color: var(--ink);
 }
@@ -104,12 +123,13 @@ h3,
 }
 
 .btn-olive {
-  background: var(--ink);
-  color: #faf9f6;
+  background: var(--button);
+  color: var(--button-text);
 }
 
 .btn-olive:hover {
-  background: #2a2926;
+  background: var(--button);
+  filter: brightness(0.96);
 }
 
 .btn-ghost {
@@ -153,9 +173,74 @@ summary::-webkit-details-marker {
 
 .skeleton {
   border-radius: 0;
-  background: linear-gradient(90deg, #f3f0ea 0%, #faf9f6 45%, #f3f0ea 100%);
+  background: linear-gradient(90deg, var(--chip) 0%, var(--bg) 45%, var(--chip) 100%);
   background-size: 200% 100%;
   animation: shimmer 1.2s ease-in-out infinite;
+}
+
+html[data-theme="dark"] .bg-white,
+html.dark .bg-white {
+  background-color: var(--paper);
+}
+
+html[data-theme="dark"] .bg-white\/80,
+html[data-theme="dark"] .bg-white\/90,
+html[data-theme="dark"] .bg-white\/95,
+html.dark .bg-white\/80,
+html.dark .bg-white\/90,
+html.dark .bg-white\/95 {
+  background-color: color-mix(in srgb, var(--paper) 92%, transparent);
+}
+
+html[data-theme="dark"] .hover\:bg-white:hover,
+html.dark .hover\:bg-white:hover {
+  background-color: var(--chip);
+}
+
+html[data-theme="dark"] .bg-ink,
+html.dark .bg-ink {
+  background-color: var(--button);
+  color: var(--button-text);
+}
+
+html[data-theme="dark"] .text-\[\#1C1917\],
+html.dark .text-\[\#1C1917\] {
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .bg-\[\#1C1917\],
+html.dark .bg-\[\#1C1917\] {
+  background-color: var(--button);
+  color: var(--button-text);
+}
+
+html[data-theme="dark"] .text-\[\#FAF9F6\],
+html.dark .text-\[\#FAF9F6\] {
+  color: var(--button-text);
+}
+
+html[data-theme="dark"] .border-\[\#EAE6DE\],
+html.dark .border-\[\#EAE6DE\] {
+  border-color: var(--line);
+}
+
+html[data-theme="dark"] .border-\[\#F0ECE4\],
+html.dark .border-\[\#F0ECE4\] {
+  border-color: var(--line);
+}
+
+html[data-theme="dark"] .text-\[\#78716C\],
+html[data-theme="dark"] .text-\[\#44403C\],
+html[data-theme="dark"] .text-\[\#878075\],
+html.dark .text-\[\#78716C\],
+html.dark .text-\[\#44403C\],
+html.dark .text-\[\#878075\] {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] ::selection,
+html.dark ::selection {
+  background: #5a3424;
 }
 
 @keyframes shimmer {
