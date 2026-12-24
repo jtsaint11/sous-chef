@@ -8,6 +8,9 @@ import { CitrusIcon, PlayIcon, PlusIcon } from "@/components/icons";
 import { posterPath } from "@/lib/media-url";
 import { isVideoFile } from "@/lib/media-type";
 import { compressPhoto, uploadPhoto, uploadVideo } from "@/lib/photos";
+import { MediaEditor } from "@/components/media-editor";
+import type { MediaEdits } from "@/lib/media-edits";
+import { createPortal } from "react-dom";
 import { MediaPicker, type DraftSlide } from "@/components/media-picker";
 import { catalogByTab, CATALOG_TABS, searchCatalog, type CatalogItem } from "@/lib/catalog";
 import { act } from "@/lib/client";
@@ -881,18 +884,25 @@ function StepClipField({ clips, onChange }: { clips: StepMedia[]; onChange: (cli
   const [progress, setProgress] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [editing, setEditing] = useState<File | null>(null);
 
   async function attach(file: File | undefined) {
     if (!file) return;
+    setEditing(file);
+    if (input.current) input.current.value = "";
+  }
+
+  async function uploadEdited(file: File, edits: MediaEdits) {
+    setEditing(null);
     setBusy(true);
     setError("");
     try {
       if (isVideoFile(file)) {
-        const url = await uploadVideo(file, setProgress);
+        const url = await uploadVideo(file, setProgress, edits);
         onChange([...clips, { url, kind: "video" }]);
       } else if (file.type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)) {
         const prepared = await compressPhoto(file);
-        const url = await uploadPhoto(prepared, setProgress);
+        const url = await uploadPhoto(prepared, setProgress, edits);
         onChange([...clips, { url, kind: "image" }]);
       } else {
         throw new Error("Use a photo or a video.");
@@ -901,7 +911,6 @@ function StepClipField({ clips, onChange }: { clips: StepMedia[]; onChange: (cli
       setError(err instanceof Error ? err.message : "Could not upload that photo or clip.");
     } finally {
       setBusy(false);
-      if (input.current) input.current.value = "";
     }
   }
 
@@ -934,6 +943,12 @@ function StepClipField({ clips, onChange }: { clips: StepMedia[]; onChange: (cli
       </button>
       {error ? <p className="mt-1 text-sm text-terra">{error}</p> : null}
       <input ref={input} className="sr-only" type="file" accept="image/*,video/*" onChange={(event) => void attach(event.target.files?.[0])} />
+      {editing
+        ? createPortal(
+            <MediaEditor file={editing} kind={isVideoFile(editing) ? "video" : "image"} onCancel={() => setEditing(null)} onDone={(edits) => void uploadEdited(editing, edits)} />,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

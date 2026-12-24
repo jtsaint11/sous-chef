@@ -6,6 +6,8 @@ import { ChevronIcon, CloseIcon, GripIcon, PlayIcon } from "@/components/icons";
 import { tap } from "@/lib/haptics";
 import { isVideoFile } from "@/lib/media-type";
 import { compressPhoto, uploadPhoto, uploadVideo } from "@/lib/photos";
+import { MediaEditor } from "@/components/media-editor";
+import type { MediaEdits } from "@/lib/media-edits";
 
 export type DraftSlide = { url: string; kind: "image" | "video" };
 
@@ -36,34 +38,44 @@ export function MediaPicker({ slides, onChange }: { slides: DraftSlide[]; onChan
   const [error, setError] = useState("");
   const [drag, setDrag] = useState<Drag | null>(null);
   const [notice, setNotice] = useState("");
+  const [pending, setPending] = useState<File[]>([]);
+  const [editing, setEditing] = useState<File | null>(null);
 
   async function add(files: FileList | null) {
     if (!files?.length) return;
+    setPending([...files].slice(0, 8 - slidesRef.current.length));
+    setEditing(files[0] ?? null);
+    if (input.current) input.current.value = "";
+  }
+
+  async function uploadEdited(file: File, edits: MediaEdits) {
+    setEditing(null);
     setBusy(true);
     setError("");
     const next = [...slidesRef.current];
     try {
-      for (const file of [...files].slice(0, 8 - next.length)) {
-        setProgress(1);
-        if (isVideoFile(file)) {
-          const url = await uploadVideo(file, (percent) => setProgress(percent));
-          next.push({ url, kind: "video" });
-        } else if (file.type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)) {
-          const prepared = await compressPhoto(file);
-          const url = await uploadPhoto(prepared, (percent) => setProgress(30 + Math.round(percent * 0.7)));
-          next.push({ url, kind: "image" });
-        } else {
-          throw new Error("Use a JPEG, PNG, WebP, MOV, MP4, M4V, WebM, or 3GP file.");
-        }
-        tap(8);
+      setProgress(1);
+      if (isVideoFile(file)) {
+        const url = await uploadVideo(file, (percent) => setProgress(percent), edits);
+        next.push({ url, kind: "video" });
+      } else if (file.type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)) {
+        const prepared = await compressPhoto(file);
+        const url = await uploadPhoto(prepared, (percent) => setProgress(30 + Math.round(percent * 0.7)), edits);
+        next.push({ url, kind: "image" });
+      } else {
+        throw new Error("Use a JPEG, PNG, WebP, MOV, MP4, M4V, WebM, or 3GP file.");
       }
+      tap(8);
+      slidesRef.current = next;
       onChange(next);
+      const rest = pending.filter((item) => item !== file);
+      setPending(rest);
+      if (rest[0]) setEditing(rest[0]);
       setProgress(100);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not upload that file.");
     } finally {
       setBusy(false);
-      if (input.current) input.current.value = "";
     }
   }
 
@@ -230,6 +242,20 @@ export function MediaPicker({ slides, onChange }: { slides: DraftSlide[]; onChan
         {slides.length ? "Add more" : "Choose files"}
       </button>
       <input ref={input} className="sr-only" type="file" accept="image/*,video/*,.mov,.mp4,.m4v,.webm,.3gp" multiple onChange={(event) => void add(event.target.files)} />
+      {editing
+        ? createPortal(
+            <MediaEditor
+              file={editing}
+              kind={isVideoFile(editing) ? "video" : "image"}
+              onCancel={() => {
+                setEditing(null);
+                setPending([]);
+              }}
+              onDone={(edits) => void uploadEdited(editing, edits)}
+            />,
+            document.body,
+          )
+        : null}
       {ghost && drag && typeof document !== "undefined"
         ? createPortal(
             <div

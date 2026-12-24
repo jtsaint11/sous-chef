@@ -8,6 +8,7 @@ import { mediaUrl, uploadPhoto, uploadVideo } from "./api";
 import { useTheme } from "./theme";
 import { RecipeThumb } from "./thumb";
 import type { StepClip } from "./types";
+import { MediaEditor, type MobileEdits } from "./media-editor";
 import { cachedClipUri, prefetchClip } from "./video-cache";
 
 function clipPoster(videoUrl: string, posterUrl?: string | null) {
@@ -28,6 +29,7 @@ export function StepClipField({
   const [progress, setProgress] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [editing, setEditing] = useState<{ uri: string; kind: "image" | "video" } | null>(null);
 
   async function attach() {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -37,15 +39,22 @@ export function StepClipField({
     }
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images", "videos"], quality: 0.8 });
     if (result.canceled || !result.assets[0]) return;
+    const asset = result.assets[0];
+    setEditing({ uri: asset.uri, kind: asset.type === "video" ? "video" : "image" });
+  }
+
+  async function uploadEdited(edits: MobileEdits) {
+    if (!editing) return;
+    const current = editing;
+    setEditing(null);
     setBusy(true);
     setError("");
     try {
-      const asset = result.assets[0];
-      if (asset.type === "video") {
-        const url = await uploadVideo(asset.uri, setProgress);
+      if (current.kind === "video") {
+        const url = await uploadVideo(current.uri, setProgress, edits);
         onChange([...clips, { url, kind: "video" }]);
       } else {
-        const url = await uploadPhoto(asset.uri);
+        const url = await uploadPhoto(current.uri, edits);
         onChange([...clips, { url, kind: "image" }]);
       }
     } catch (err) {
@@ -81,6 +90,7 @@ export function StepClipField({
         <Text style={styles.action}>{busy ? `Uploading ${progress}%` : "Add photo or clip"}</Text>
       </Pressable>
       {error ? <Text style={styles.error}>{error}</Text> : null}
+      {editing ? <MediaEditor uri={editing.uri} kind={editing.kind} onCancel={() => setEditing(null)} onDone={(edits) => void uploadEdited(edits)} /> : null}
     </View>
   );
 }

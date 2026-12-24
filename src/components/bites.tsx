@@ -7,6 +7,8 @@ import { CloseIcon, PlusIcon } from "@/components/icons";
 import { Avatar } from "@/components/ui";
 import { ago } from "@/lib/format";
 import { compressPhoto, uploadPhoto, uploadVideo } from "@/lib/photos";
+import { MediaEditor } from "@/components/media-editor";
+import { emptyEdits, type MediaEdits } from "@/lib/media-edits";
 
 type BiteItem = {
   id: string;
@@ -312,12 +314,15 @@ function BiteComposer({
   const [recipeSlug, setRecipeSlug] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [edits, setEdits] = useState<MediaEdits>(emptyEdits);
 
   function pick(next: File | undefined) {
     if (!next) return;
     setFile(next);
     setKind(next.type.startsWith("video/") ? "video" : "image");
     setPreview(URL.createObjectURL(next));
+    setEditing(true);
   }
 
   async function share() {
@@ -325,7 +330,7 @@ function BiteComposer({
     setBusy(true);
     setError("");
     try {
-      const mediaUrl = kind === "video" ? await uploadVideo(file) : await uploadPhoto(await compressPhoto(file));
+      const mediaUrl = kind === "video" ? await uploadVideo(file, undefined, edits) : await uploadPhoto(await compressPhoto(file), undefined, edits);
       const res = await fetch("/api/bites", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -352,12 +357,17 @@ function BiteComposer({
       </div>
       <div className="relative min-h-0 flex-1 bg-black">
         {preview ? (
-          kind === "video" ? (
-            <video src={preview} className="h-full w-full object-cover" controls playsInline />
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={preview} alt="" className="h-full w-full object-cover" />
-          )
+          <>
+            {kind === "video" ? (
+              <video src={preview} className="h-full w-full object-cover" controls playsInline />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={preview} alt="" className="h-full w-full object-cover" />
+            )}
+            <button type="button" className="absolute right-3 top-3 rounded-full bg-[#f6f3ee] px-3 py-1.5 text-sm font-semibold text-[#121110]" onClick={() => setEditing(true)}>
+              Edit
+            </button>
+          </>
         ) : (
           <label className="grid h-full cursor-pointer place-items-center text-sm text-white/80">
             Choose a photo or video
@@ -386,6 +396,17 @@ function BiteComposer({
           {busy ? "Sharing" : "Share Bite"}
         </button>
       </div>
+      {editing && file ? (
+        <MediaEditor
+          file={file}
+          kind={kind}
+          onCancel={() => setEditing(false)}
+          onDone={(next) => {
+            setEdits(next);
+            setEditing(false);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

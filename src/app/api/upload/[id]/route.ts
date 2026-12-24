@@ -8,6 +8,8 @@ import { asNum } from "@/lib/format";
 import { assertSameOrigin, HttpError, jsonError } from "@/lib/http";
 import { CHUNK_MAX, sniffMedia } from "@/lib/media-type";
 import { ensurePoster } from "@/lib/poster";
+import { bakeVideo, posterAt } from "@/lib/media-edit";
+import { parseEdits } from "@/lib/media-edits";
 
 export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
@@ -54,6 +56,7 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }
 export async function POST(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
     assertSameOrigin(_req);
+    const edits = parseEdits(await readEdits(_req));
     const user = await getCurrentUser();
     if (!user) throw new HttpError(401, "Sign in first.");
     const { id } = await ctx.params;
@@ -81,13 +84,27 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
     const total = await one<{ n: number }>("select count(*)::int as n from media");
     if (asNum(total?.n) >= 2000) throw new HttpError(400, "The kitchen is full of uploads for now.");
     const mediaId = `med_${randomBytes(16).toString("hex")}`;
-    await sql(`insert into media (id, owner_id, mime, bytes) values ($1,$2,$3,$4)`, [mediaId, user.id, mime, bytes]);
+    const edited = await bakeVideo(bytes, mime, edits);
+    const stored = edited ?? bytes;
+    const storedMime = edited ? "video/mp4" : mime;
+    await sql(`insert into media (id, owner_id, mime, bytes) values ($1,$2,$3,$4)`, [mediaId, user.id, storedMime, stored]);
     await sql(`delete from uploads where id = $1 and owner_id = $2`, [id, user.id]);
+    if (edits && edits.coverSec > 0) {
+      const poster = await posterAt(stored, storedMime, edits.coverSec);
+      if (poster) await sql(`update media set poster = $2 where id = $1`, [mediaId, poster]);
+    }
     await ensurePoster(mediaId);
-    return NextResponse.json({ id: mediaId, url: `/api/media/${mediaId}`, mime });
+    return NextResponse.json({ id: mediaId, url: `/api/media/${mediaId}`, mime: storedMime });
   } catch (error) {
     return jsonError(error);
   }
+}
+
+async function readEdits(req: Request) {
+  const type = req.headers.get("content-type") ?? "";
+  if (!type.includes("application/json")) return null;
+  const body = (await req.json().catch(() => null)) as { edits?: unknown } | null;
+  return body?.edits ?? null;
 }
 
 function joinChunks(parts: { start_offset: number; bytes: unknown }[], size: number) {
