@@ -19,5 +19,6 @@ export async function act(body: unknown) {
 
 export function safeNextPath(raw: string | null) {
   if (!raw || !/^\/(?!\/)[A-Za-z0-9/?=&_.~%-]*$/.test(raw)) return "/";
+  if (raw === "/sign-in" || raw === "/sign-up" || raw === "/login" || raw === "/signup") return "/";
   return raw;
 }

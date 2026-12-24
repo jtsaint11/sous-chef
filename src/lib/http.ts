@@ -36,7 +36,14 @@ export const sessionCookie = {
   maxAge: 60 * 60 * 24 * 30,
 };
 
+export function sessionCookieFor(req: Request) {
+  const forwarded = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const https = forwarded === "https" || new URL(req.url).protocol === "https:";
+  return { ...sessionCookie, secure: https || sessionCookie.secure };
+}
+
 export function safeNext(raw: string | null | undefined) {
   if (!raw || !/^\/(?!\/)[A-Za-z0-9/?=&_.~%-]*$/.test(raw)) return "/";
+  if (raw === "/sign-in" || raw === "/sign-up" || raw === "/login" || raw === "/signup" || raw.startsWith("/sign-in?") || raw.startsWith("/sign-up?")) return "/";
   return raw;
 }

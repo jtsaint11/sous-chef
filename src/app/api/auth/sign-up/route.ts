@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { COOKIE, signUpUser } from "@/lib/auth";
 import { readJson } from "@/lib/body";
-import { assertSameOrigin, HttpError, jsonError, sessionCookie } from "@/lib/http";
+import { assertSameOrigin, HttpError, jsonError, sessionCookieFor } from "@/lib/http";
 
 export async function POST(req: Request) {
   try {
@@ -19,7 +19,7 @@ export async function POST(req: Request) {
       bio: body.bio ?? "",
     });
     const jar = await cookies();
-    jar.set(COOKIE, token, sessionCookie);
+    jar.set(COOKIE, token, sessionCookieFor(req));
     return NextResponse.json({ ok: true });
   } catch (error) {
     return jsonError(error);
