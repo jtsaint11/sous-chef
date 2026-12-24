@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Carousel } from "@/components/carousel";
 import { BlockButton, LikeButton, ReportButton, SubmitButton } from "@/components/engage";
-import { SendButton } from "@/components/share";
+import { SaveButton, SendButton } from "@/components/share";
 import { Thread } from "@/components/thread";
 import { AuthorLine } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
@@ -55,6 +55,7 @@ async function Dish({ params }: { params: Promise<{ id: string }> }) {
         />
         <div className="flex items-center gap-2">
           <LikeButton targetType="post" targetId={post.id} liked={post.liked} count={post.likeCount} signedIn={signedIn} />
+          <SaveButton saved={post.bookmarked} signedIn={signedIn} targetType="post" targetId={post.id} />
           <SendButton signedIn={signedIn} targetType="post" targetId={post.id} />
         </div>
       </div>

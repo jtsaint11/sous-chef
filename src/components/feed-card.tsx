@@ -31,6 +31,7 @@ export function FeedCard({ item, signedIn }: { item: FeedItem; signedIn: boolean
   const href = item.kind === "recipe" && item.recipeSlug ? `/recipes/${item.recipeSlug}` : item.recipeSlug ? `/recipes/${item.recipeSlug}` : `/p/${item.id}`;
   const [liked, setLiked] = useState(item.liked);
   const [likes, setLikes] = useState(item.likeCount);
+  const [pop, setPop] = useState(false);
   const [saved, setSaved] = useState(item.bookmarked);
   const lastTap = useRef(0);
   const navTimer = useRef(0);
@@ -49,7 +50,10 @@ export function FeedCard({ item, signedIn }: { item: FeedItem; signedIn: boolean
     if (next === liked && forceOn) return;
     setLiked(next);
     setLikes((count) => Math.max(0, count + (next ? 1 : -1)));
-    if (next) tap(8);
+    if (next) {
+      tap(18);
+      setPop(true);
+    }
     try {
       await act({ type: next ? "like" : "unlike", targetType: item.kind, targetId: item.id });
     } catch {
@@ -121,7 +125,9 @@ export function FeedCard({ item, signedIn }: { item: FeedItem; signedIn: boolean
       </div>
       <div className="flex items-center gap-1 border-t border-line px-2 py-1 text-ink">
         <button type="button" aria-label={liked ? "Unlike" : "Like"} onClick={() => void like(false)} className={`inline-flex h-9 items-center gap-1.5 px-1.5 text-[13px] font-semibold ${liked ? "text-[#E85D04]" : ""}`}>
-          <HeartIcon filled={liked} size={18} />
+          <span className={`like-hat ${pop ? "like-hat-pop" : ""}`} onAnimationEnd={() => setPop(false)}>
+            <HeartIcon filled={liked} size={18} />
+          </span>
           <span className="nums">{likes}</span>
         </button>
         <Link href={href} aria-label="Comments" className="inline-flex h-9 items-center gap-1.5 px-1.5 text-[13px] font-semibold">

@@ -335,6 +335,7 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
     `select r.*, u.username, u.display_name, u.role, u.neighborhood, u.hue, u.bio, u.avatar_url,
         (select count(*)::int from likes l where l.target_type = 'recipe' and l.target_id = r.id) as like_count,
         exists(select 1 from likes l where l.user_id = $2 and l.target_type = 'recipe' and l.target_id = r.id) as liked,
+        exists(select 1 from bookmarks b where b.user_id = $2 and b.target_type = 'recipe' and b.target_id = r.id) as bookmarked,
         exists(select 1 from follows f where f.follower_id = $2 and f.following_id = r.author_id) as following,
         exists(select 1 from blocks b where b.blocker_id = $2 and b.blocked_id = r.author_id) as blocked_by_me,
         exists(select 1 from blocks b where b.blocker_id = r.author_id and b.blocked_id = $2) as blocked_me,
@@ -466,6 +467,7 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
     comments,
     likeCount: asNum(row.like_count),
     liked: asFlag(row.liked),
+    bookmarked: asFlag(row.bookmarked),
     following: asFlag(row.following),
     blockedByMe: asFlag(row.blocked_by_me),
     isAuthor: viewer?.id === String(row.author_id),
@@ -495,6 +497,7 @@ export async function getPost(id: string, viewer: SessionUser | null) {
         r.slug as recipe_slug, r.title as recipe_title, r.forked_from_id,
         (select count(*)::int from likes l where l.target_type = 'post' and l.target_id = p.id) as like_count,
         exists(select 1 from likes l where l.user_id = $2 and l.target_type = 'post' and l.target_id = p.id) as liked,
+        exists(select 1 from bookmarks b where b.user_id = $2 and b.target_type = 'post' and b.target_id = p.id) as bookmarked,
         exists(select 1 from blocks b where b.blocker_id = $2 and b.blocked_id = p.author_id) as blocked_by_me,
         exists(select 1 from blocks b where b.blocker_id = p.author_id and b.blocked_id = $2) as blocked_me
      from posts p
@@ -527,6 +530,7 @@ export async function getPost(id: string, viewer: SessionUser | null) {
     },
     likeCount: asNum(row.like_count),
     liked: asFlag(row.liked),
+    bookmarked: asFlag(row.bookmarked),
     blockedByMe: asFlag(row.blocked_by_me),
     isAuthor: viewer?.id === String(row.author_id),
     comments,

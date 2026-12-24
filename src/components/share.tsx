@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { BookmarkIcon, CloseIcon, SendIcon } from "@/components/icons";
+import { CloseIcon, CookbookIcon, SendIcon } from "@/components/icons";
 import { act } from "@/lib/client";
 import { tap } from "@/lib/haptics";
 
@@ -21,9 +21,11 @@ export function SaveButton({
   signedIn: boolean;
   targetType: "post" | "recipe";
   targetId: string;
-  onChange: (saved: boolean) => void;
+  onChange?: (saved: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [on, setOn] = useState(saved);
+  const [pop, setPop] = useState(false);
   const router = useRouter();
 
   async function toggle() {
@@ -31,21 +33,28 @@ export function SaveButton({
       router.push(`/sign-in?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
       return;
     }
-    const next = !saved;
-    onChange(next);
-    tap(8);
+    const next = !on;
+    setOn(next);
+    onChange?.(next);
+    if (next) {
+      tap(18);
+      setPop(true);
+    }
     try {
       await act({ type: next ? "bookmark" : "unbookmark", targetType, targetId });
       if (next) setOpen(true);
     } catch {
-      onChange(!next);
+      setOn(!next);
+      onChange?.(!next);
     }
   }
 
   return (
     <>
-      <button type="button" aria-label="Save" onClick={() => void toggle()} className={`press grid h-9 w-9 place-items-center ${saved ? "text-ink" : "text-ink"}`}>
-        <BookmarkIcon filled={saved} size={23} />
+      <button type="button" aria-label={on ? "Unsave" : "Save"} onClick={() => void toggle()} className={`press grid h-9 w-9 place-items-center ${on ? "text-[#E85D04]" : "text-ink"}`}>
+        <span className={`save-book ${pop ? "save-book-pop" : ""}`} onAnimationEnd={() => setPop(false)}>
+          <CookbookIcon filled={on} size={20} />
+        </span>
       </button>
       {open ? <OrganizeSheet targetType={targetType} targetId={targetId} onClose={() => setOpen(false)} /> : null}
     </>

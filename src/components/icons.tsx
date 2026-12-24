@@ -130,6 +130,17 @@ export function HeartIcon({ filled, size = 20, ...props }: IconProps & { filled?
   );
 }
 
+export function CookbookIcon({ filled, size = 20, ...props }: IconProps & { filled?: boolean }) {
+  const paint = filled ? "#E85D04" : "currentColor";
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" aria-hidden {...props}>
+      <rect x="5" y="3.25" width="14" height="17.5" rx="1.7" fill={filled ? paint : "none"} stroke={paint} strokeWidth="1.75" />
+      <path d="M8.15 3.4v17.2" stroke={filled ? "#FAF9F6" : paint} strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M14.1 3.35v4.7l1.55-1.15 1.55 1.15V3.35" fill={filled ? "#FAF9F6" : "none"} stroke={filled ? "#FAF9F6" : paint} strokeWidth="1.4" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function BookmarkIcon({ filled, ...props }: IconProps & { filled?: boolean }) {
   return (
     <Svg {...props} fill={filled ? "currentColor" : "none"}>

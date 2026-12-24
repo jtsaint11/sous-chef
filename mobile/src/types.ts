@@ -53,6 +53,7 @@ export type Recipe = {
   comments: { id: string; body: string; displayName: string; username: string }[];
   likeCount: number;
   liked: boolean;
+  bookmarked: boolean;
   isAuthor: boolean;
   author: { username: string; displayName: string; avatarUrl: string };
   blockedByMe: boolean;
