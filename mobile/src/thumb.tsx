@@ -1,0 +1,48 @@
+import * as VideoThumbnails from "expo-video-thumbnails";
+import { useEffect, useState } from "react";
+import { Image, type ImageStyle } from "expo-image";
+import type { StyleProp } from "react-native";
+import { mediaUrl } from "./api";
+import { colors } from "./theme";
+
+export function RecipeThumb({
+  uri,
+  video = false,
+  style,
+}: {
+  uri: string;
+  video?: boolean;
+  style?: StyleProp<ImageStyle>;
+}) {
+  const remote = mediaUrl(uri);
+  const poster = video && uri.startsWith("/api/media/") ? mediaUrl(`${uri}/poster`) : remote;
+  const [src, setSrc] = useState(poster);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setSrc(poster);
+    setFailed(false);
+  }, [poster]);
+
+  useEffect(() => {
+    if (!failed || !video) return;
+    let cancel = false;
+    VideoThumbnails.getThumbnailAsync(remote, { time: 100 })
+      .then((result) => {
+        if (!cancel) setSrc(result.uri);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancel = true;
+    };
+  }, [failed, remote, video]);
+
+  return (
+    <Image
+      source={{ uri: failed && src === poster ? remote : src }}
+      style={[{ backgroundColor: colors.chip }, style]}
+      contentFit="cover"
+      onError={() => setFailed(true)}
+    />
+  );
+}

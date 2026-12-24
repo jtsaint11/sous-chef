@@ -1,8 +1,8 @@
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Image } from "expo-image";
-import { api, mediaUrl } from "../../src/api";
+import { api } from "../../src/api";
+import { RecipeThumb } from "../../src/thumb";
 import { useSession } from "../../src/session";
 import { colors, fonts } from "../../src/theme";
 import { SendButton } from "../../src/send";
@@ -53,7 +53,7 @@ export default function ProfileScreen() {
         {profile?.recipes.map((recipe) => (
           <View key={recipe.slug} style={styles.tile}>
             <Pressable onPress={() => router.push(`/recipe/${recipe.slug}`)}>
-              <Image source={{ uri: mediaUrl(recipe.video && recipe.image.startsWith("/api/media/") ? `${recipe.image}/poster` : recipe.image) }} style={styles.image} contentFit="cover" />
+              <RecipeThumb uri={recipe.image} video={recipe.video} style={styles.image} />
             </Pressable>
             <View style={styles.send}><SendButton targetType="recipe" targetId={recipe.id} /></View>
           </View>

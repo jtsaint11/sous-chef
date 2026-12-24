@@ -1,8 +1,8 @@
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Image } from "expo-image";
-import { api, mediaUrl } from "../../src/api";
+import { api } from "../../src/api";
+import { RecipeThumb } from "../../src/thumb";
 import { colors, fonts } from "../../src/theme";
 import { Button } from "../../src/ui";
 
@@ -35,11 +35,7 @@ export default function MyRecipesScreen() {
         <View style={styles.grid}>
           {(recipes ?? []).map((recipe) => (
             <Pressable key={recipe.id} style={styles.tile} onPress={() => router.push(`/recipe/${recipe.slug}`)}>
-              <Image
-                source={{ uri: mediaUrl(recipe.video && recipe.image.startsWith("/api/media/") ? `${recipe.image}/poster` : recipe.image) }}
-                style={styles.image}
-                contentFit="cover"
-              />
+              <RecipeThumb uri={recipe.image} video={recipe.video} style={styles.image} />
             </Pressable>
           ))}
         </View>
