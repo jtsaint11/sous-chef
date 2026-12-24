@@ -1,40 +1,31 @@
 # Sous Chef for iPhone
 
-Native Expo app for Sous Chef at `souschefsocial.com`. Until DNS points there, it talks to `https://sous-chef.apps.grok.bot`.
+Native Xcode project for Sous Chef. The app talks to `https://sous-chef.apps.grok.bot` until DNS for `souschefsocial.com` is pointed. No Expo or EAS account is required.
 
-## Run locally
+## Open it in Xcode
+
+On a Mac with Xcode and CocoaPods:
 
 ```bash
-cd mobile
+git clone https://github.com/jtsaint11/sous-chef.git
+cd sous-chef/mobile
 npm install
-npx expo start
+cd ios
+pod install
+open SousChef.xcworkspace
 ```
 
-Open the project in Expo Go, or press `i` for the iOS Simulator. The API address defaults to the live kitchen. To point at a machine on your network:
+`pod install` creates `SousChef.xcworkspace`. Open that workspace, not the `.xcodeproj`.
 
-```bash
-EXPO_PUBLIC_API_URL=http://127.0.0.1:3000 npx expo start
-```
+## Sign and upload to TestFlight
 
-Sign in with an email account. The demo cooks on the website do not use email sign-in.
+1. In Xcode, select the **SousChef** target, then **Signing & Capabilities**.
+2. Choose your Apple Developer Team.
+3. Confirm the Bundle Identifier is `com.souschefsocial.app`.
+4. At the top of Xcode, set the run destination to **Any iOS Device (arm64)**.
+5. Choose **Product → Archive**.
+6. In the Organizer, choose **Distribute App → App Store Connect → Upload**.
 
-## TestFlight and the App Store
-
-An Apple Developer account and an App Store Connect app for `com.souschefsocial.app` are required. The app is set up for links on `souschefsocial.com` and `www.souschefsocial.com`. From `mobile/`:
-
-```bash
-eas login
-eas build --platform ios --profile production --auto-submit
-```
-
-`preview` builds an internal TestFlight or ad-hoc install:
-
-```bash
-eas build --platform ios --profile preview
-```
-
-Privacy Policy: `https://sous-chef.apps.grok.bot/privacy` (the `souschefsocial.com` address once DNS is pointed)
-
-Terms: `https://sous-chef.apps.grok.bot/terms`
+The archive uses the App Store icon and the privacy strings already in the project. `ITSAppUsesNonExemptEncryption` is set to false, so App Store Connect should not stop the build on the export-compliance question.
 
 Support: `support@souschefsocial.com`

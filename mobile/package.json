@@ -5,8 +5,9 @@
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
-    "ios": "expo start --ios",
-    "typecheck": "tsc --noEmit"
+    "ios": "expo run:ios",
+    "typecheck": "tsc --noEmit",
+    "ios:setup": "cd ios && pod install"
   },
   "dependencies": {
     "@expo-google-fonts/newsreader": "^0.4.1",

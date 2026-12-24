@@ -5,3 +5,11 @@ dist/
 *.p8
 *.p12
 *.mobileprovision
+
+# Native iOS project is tracked so it can be opened in Xcode.
+# CocoaPods, build products, and local Xcode state stay out of git.
+ios/Pods/
+ios/build/
+ios/*.xcworkspace/xcuserdata/
+ios/**/xcuserdata/
+ios/.xcode.env.local
