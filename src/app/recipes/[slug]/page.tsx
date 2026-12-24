@@ -7,7 +7,8 @@ import { IngredientList } from "@/components/ingredients";
 import { SendButton } from "@/components/share";
 import { Thread } from "@/components/thread";
 import { PencilIcon } from "@/components/icons";
-import { StepClip } from "@/components/step-clip";
+import { StepClipStrip } from "@/components/step-clip";
+import { stepClips } from "@/lib/step-clips";
 import { AuthorLine, Photo } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { getChallenge, getRecipe } from "@/lib/data";
@@ -120,7 +121,7 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
                 <div>
                   <p className="text-lg leading-relaxed">{step.body}</p>
                   {step.timerSeconds ? <p className="nums mt-1 text-sm text-muted">Timer {clock(step.timerSeconds)}</p> : null}
-                  {step.videoUrl ? <StepClip src={step.videoUrl} poster={step.posterUrl} /> : null}
+                  <StepClipStrip clips={stepClips(step)} />
                 </div>
               </li>
             ))}

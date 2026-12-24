@@ -2,14 +2,26 @@ import { Image } from "expo-image";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import { mediaUrl } from "./api";
 import { colors, fonts } from "./theme";
 import type { Slide } from "./types";
 
+const chefHatPath =
+  "M50 1.2C57.2 1.2 62.6 5.4 64.6 12.2C70.4 10.2 77.6 13.4 80.6 20.2C88.2 18.2 97.4 24.6 98.6 34.6C99.6 43.2 94.2 51.2 86.4 55.4C83.2 63.6 81.2 74.2 80.6 85.6C71.2 83.8 61 82.8 50 82.6C39 82.8 28.8 83.8 19.4 85.6C18.8 74.2 16.8 63.6 13.6 55.4C5.8 51.2 0.4 43.2 1.4 34.6C2.6 24.6 11.8 18.2 19.4 20.2C22.4 13.4 29.6 10.2 35.4 12.2C37.4 5.4 42.8 1.2 50 1.2ZM18.8 90.4C28.6 88.4 39 87.4 50 87.2C61 87.4 71.4 88.4 81.2 90.4L81.6 101.6C81.6 102.6 80.6 103.2 79.4 103.2H20.6C19.4 103.2 18.4 102.6 18.4 101.6Z";
+
+export function ChefHatMark({ size = 28 }: { size?: number }) {
+  return (
+    <Svg width={size} height={size * 1.04} viewBox="0 0 100 104">
+      <Path fill={colors.accent} d={chefHatPath} />
+    </Svg>
+  );
+}
+
 export function Wordmark() {
   return (
     <View style={styles.wordmark}>
-      <Image source={require("../assets/icon.png")} style={styles.mark} />
+      <ChefHatMark size={28} />
       <Text style={styles.word}>Sous Chef</Text>
     </View>
   );
@@ -67,9 +79,8 @@ export function Button({ label, onPress, tone = "ink" }: { label: string; onPres
 }
 
 const styles = StyleSheet.create({
-  wordmark: { flexDirection: "row", alignItems: "center", gap: 8 },
-  mark: { width: 28, height: 28 },
-  word: { fontFamily: fonts.display, fontSize: 22, color: colors.ink },
+  wordmark: { flexDirection: "row", alignItems: "center", gap: 6 },
+  word: { fontFamily: fonts.display, fontSize: 20, color: colors.ink, letterSpacing: -0.6 },
   fallback: { backgroundColor: "#3d342c", alignItems: "center", justifyContent: "center" },
   letter: { color: colors.white, fontFamily: fonts.display, fontSize: 16 },
   slide: { width: "100%", aspectRatio: 4 / 5, backgroundColor: colors.chip },

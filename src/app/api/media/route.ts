@@ -22,7 +22,7 @@ export async function POST(req: Request) {
     }).formData();
     const file = form.get("file");
     if (!(file instanceof File)) throw new HttpError(400, "Choose a photo or video.");
-    if (file.size <= 0 || file.size > 28_000_000) throw new HttpError(400, "Use a photo under 4.5 MB. Videos upload in smaller pieces and can be up to 50 MB.");
+    if (file.size <= 0 || file.size > 28_000_000) throw new HttpError(400, "Use a photo under 4.5 MB. Videos upload in smaller pieces and can be up to 250 MB.");
     const bytes = new Uint8Array(await file.arrayBuffer());
     const mime = sniffMedia(bytes);
     if (!mime) throw new HttpError(400, "Use a JPEG, PNG, WebP, MOV, MP4, M4V, WebM, or 3GP file.");

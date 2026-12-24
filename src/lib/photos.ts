@@ -45,20 +45,30 @@ async function loadImage(file: File): Promise<{ source: CanvasImageSource; width
 
 export async function uploadVideo(file: File, onProgress?: (percent: number) => void) {
   if (file.size <= 0) throw new Error("That video file is empty.");
-  if (file.size > 50_000_000) throw new Error("That video is over 50 MB. Trim it and try again.");
+  if (file.size > 250_000_000) throw new Error("That video is over 250 MB. Trim it and try again.");
   const started = (await postJson("/api/upload", { name: file.name, size: file.size, type: file.type })) as { id?: string };
   if (!started.id) throw new Error("Couldn't start the video upload.");
   const chunkSize = 1_048_576;
   let offset = 0;
   while (offset < file.size) {
     const end = Math.min(file.size, offset + chunkSize);
-    const res = await fetch(`/api/upload/${started.id}`, {
-      method: "PUT",
-      headers: { "content-type": "application/octet-stream", "x-upload-offset": String(offset) },
-      body: file.slice(offset, end),
-    });
-    const data = (await res.json().catch(() => ({}))) as { error?: string };
-    if (!res.ok) throw new Error(data.error || "The video upload stopped. Try again.");
+    let lastError = "The video upload stopped. Try again.";
+    let sent = false;
+    for (let attempt = 0; attempt < 3 && !sent; attempt++) {
+      try {
+        const res = await fetch(`/api/upload/${started.id}`, {
+          method: "PUT",
+          headers: { "content-type": "application/octet-stream", "x-upload-offset": String(offset) },
+          body: file.slice(offset, end),
+        });
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!res.ok) throw new Error(data.error || lastError);
+        sent = true;
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : lastError;
+        if (attempt === 2) throw new Error(lastError);
+      }
+    }
     offset = end;
     onProgress?.(Math.max(1, Math.round((offset / file.size) * 96)));
   }

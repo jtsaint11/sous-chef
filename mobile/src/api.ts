@@ -5,7 +5,7 @@ const TOKEN_KEY = "souschef.session";
 
 export function mediaUrl(path: string) {
   if (!path) return "";
-  if (/^https?:\/\//.test(path)) return path;
+  if (/^(https?|file|content|ph):\/\//.test(path)) return path;
   return `${API}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
@@ -47,30 +47,47 @@ export async function uploadPhoto(uri: string) {
 
 export async function uploadVideo(uri: string, onProgress?: (percent: number) => void) {
   const token = await readToken();
-  const file = await fetch(uri);
-  const blob = await file.blob();
+  const blob = await videoBlob(uri);
+  const size = blob.size;
+  if (size <= 0) throw new Error("That video file is empty.");
+  if (size > 250_000_000) throw new Error("That video is over 250 MB. Trim it and try again.");
   const started = await api<{ id: string }>("/api/upload", {
     method: "POST",
-    body: JSON.stringify({ name: "clip.mp4", size: blob.size }),
+    body: JSON.stringify({ name: "clip.mp4", size }),
   });
   const chunk = 1024 * 1024;
-  for (let offset = 0; offset < blob.size; offset += chunk) {
-    const piece = blob.slice(offset, Math.min(blob.size, offset + chunk));
-    const res = await fetch(`${API}/api/upload/${started.id}`, {
-      method: "PUT",
-      headers: {
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        "Content-Type": "application/octet-stream",
-        "x-upload-offset": String(offset),
-      },
-      body: piece,
-    });
-    const data = (await res.json()) as { error?: string };
-    if (!res.ok) throw new Error(data.error || "The video upload stopped.");
-    onProgress?.(Math.round((Math.min(blob.size, offset + chunk) / blob.size) * 100));
+  for (let offset = 0; offset < size; offset += chunk) {
+    const piece = blob.slice(offset, Math.min(size, offset + chunk));
+    let lastError = "The video upload stopped.";
+    let sent = false;
+    for (let attempt = 0; attempt < 3 && !sent; attempt++) {
+      try {
+        const res = await fetch(`${API}/api/upload/${started.id}`, {
+          method: "PUT",
+          headers: {
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            "Content-Type": "application/octet-stream",
+            "x-upload-offset": String(offset),
+          },
+          body: piece,
+        });
+        const data = (await res.json()) as { error?: string };
+        if (!res.ok) throw new Error(data.error || lastError);
+        sent = true;
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : lastError;
+        if (attempt === 2) throw new Error(lastError);
+      }
+    }
+    onProgress?.(Math.round((Math.min(size, offset + chunk) / size) * 100));
   }
   const finished = await api<{ url: string }>(`/api/upload/${started.id}`, { method: "POST" });
   return finished.url;
+}
+
+async function videoBlob(uri: string) {
+  const file = await fetch(uri);
+  return file.blob();
 }
 
 export async function uploadAvatar(uri: string) {

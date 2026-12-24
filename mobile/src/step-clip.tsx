@@ -1,18 +1,19 @@
 import * as ImagePicker from "expo-image-picker";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { Play, Volume2, VolumeX } from "lucide-react-native";
-import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { mediaUrl, uploadVideo } from "./api";
 import { colors } from "./theme";
 import { RecipeThumb } from "./thumb";
+import type { StepClip } from "./types";
 
 export function StepClipField({
-  videoUrl,
+  clips,
   onChange,
 }: {
-  videoUrl: string;
-  onChange: (videoUrl: string) => void;
+  clips: string[];
+  onChange: (clips: string[]) => void;
 }) {
   const [progress, setProgress] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -30,7 +31,7 @@ export function StepClipField({
     setError("");
     try {
       const url = await uploadVideo(result.assets[0].uri, setProgress);
-      onChange(url);
+      onChange([...clips, url]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not upload that clip.");
     } finally {
@@ -38,20 +39,31 @@ export function StepClipField({
     }
   }
 
+  function move(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (target < 0 || target >= clips.length) return;
+    const next = clips.slice();
+    const [item] = next.splice(index, 1);
+    next.splice(target, 0, item);
+    onChange(next);
+  }
+
   return (
     <View style={styles.wrap}>
-      {videoUrl ? <RecipeThumb uri={videoUrl} video style={styles.preview} /> : null}
-      <View style={styles.row}>
-        <Pressable onPress={() => void attach()} disabled={busy} style={styles.row}>
-          <Play size={16} color={colors.accent} />
-          <Text style={styles.action}>{busy ? `Uploading ${progress}%` : videoUrl ? "Replace clip" : "Add clip"}</Text>
-        </Pressable>
-        {videoUrl ? (
-          <Pressable onPress={() => onChange("")}>
-            <Text style={styles.action}>Remove clip</Text>
-          </Pressable>
-        ) : null}
-      </View>
+      {clips.map((videoUrl, index) => (
+        <View key={`${videoUrl}-${index}`} style={styles.clip}>
+          <RecipeThumb uri={videoUrl} video style={styles.preview} />
+          <View style={styles.row}>
+            <Pressable onPress={() => move(index, -1)}><Text style={styles.action}>Earlier</Text></Pressable>
+            <Pressable onPress={() => move(index, 1)}><Text style={styles.action}>Later</Text></Pressable>
+            <Pressable onPress={() => onChange(clips.filter((_, item) => item !== index))}><Text style={styles.action}>Remove clip</Text></Pressable>
+          </View>
+        </View>
+      ))}
+      <Pressable onPress={() => void attach()} disabled={busy || clips.length >= 8} style={styles.row}>
+        <Play size={16} color={colors.accent} />
+        <Text style={styles.action}>{busy ? `Uploading ${progress}%` : "Add clip"}</Text>
+      </Pressable>
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </View>
   );
@@ -62,23 +74,81 @@ export function StepClipPreload({ videoUrl }: { videoUrl: string }) {
   return null;
 }
 
-export function StepClipPlayer({ videoUrl, cook = false }: { videoUrl: string; cook?: boolean }) {
+export function StepClipStrip({ clips }: { clips: StepClip[] }) {
+  if (!clips.length) return null;
+  if (clips.length === 1) return <StepClipPlayer videoUrl={clips[0].videoUrl} />;
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+      {clips.map((clip, index) => (
+        <View key={`${clip.videoUrl}-${index}`} style={styles.stripItem}>
+          <StepClipPlayer videoUrl={clip.videoUrl} />
+        </View>
+      ))}
+    </ScrollView>
+  );
+}
+
+export function StepClipReel({ clips, nextUrl }: { clips: StepClip[]; nextUrl?: string }) {
+  const [index, setIndex] = useState(0);
+  const clip = clips[index] ?? clips[0];
+  const upcoming = clips[index + 1]?.videoUrl ?? nextUrl;
+  if (!clip) return null;
+  return (
+    <View>
+      <StepClipPlayer
+        videoUrl={clip.videoUrl}
+        cook
+        loop={clips.length === 1}
+        onEnded={() => setIndex((value) => (value + 1) % clips.length)}
+      />
+      {upcoming ? <StepClipPreload videoUrl={upcoming} /> : null}
+      {clips.length > 1 ? (
+        <View style={styles.dots}>
+          {clips.map((item, itemIndex) => (
+            <Pressable key={`${item.videoUrl}-${itemIndex}`} onPress={() => setIndex(itemIndex)} style={[styles.dot, itemIndex === index && styles.dotOn]} />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+export function StepClipPlayer({
+  videoUrl,
+  cook = false,
+  loop = cook,
+  onEnded,
+}: {
+  videoUrl: string;
+  cook?: boolean;
+  loop?: boolean;
+  onEnded?: () => void;
+}) {
   const player = useVideoPlayer(mediaUrl(videoUrl), (instance) => {
-    instance.loop = cook;
+    instance.loop = loop;
     instance.muted = true;
   });
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(!cook);
+  const ended = useRef(onEnded);
+  ended.current = onEnded;
 
   useEffect(() => {
+    player.loop = loop;
     player.muted = muted;
-  }, [muted, player]);
+  }, [loop, muted, player]);
 
   useEffect(() => {
     if (!cook) return;
     player.play();
     setPaused(false);
   }, [cook, player, videoUrl]);
+
+  useEffect(() => {
+    if (!cook || loop) return;
+    const sub = player.addListener("playToEnd", () => ended.current?.());
+    return () => sub.remove();
+  }, [cook, loop, player]);
 
   return (
     <View style={styles.player}>
@@ -102,14 +172,19 @@ export function StepClipPlayer({ videoUrl, cook = false }: { videoUrl: string; c
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 6 },
+  wrap: { gap: 8 },
+  clip: { gap: 6 },
   preview: { width: "100%", aspectRatio: 16 / 9, backgroundColor: colors.chip },
-  row: { flexDirection: "row", gap: 14 },
+  row: { flexDirection: "row", gap: 14, alignItems: "center" },
   action: { color: colors.accent, fontWeight: "600" },
   error: { color: colors.accent },
   player: { marginTop: 10 },
   inline: { width: "100%", aspectRatio: 16 / 9, backgroundColor: "#000" },
   cook: { width: "100%", height: 240, backgroundColor: "#000" },
   mute: { position: "absolute", right: 10, bottom: 10, backgroundColor: "rgba(0,0,0,0.55)", paddingHorizontal: 10, paddingVertical: 6 },
-  muteText: { color: "#fff", fontWeight: "600" },
+  strip: { gap: 10, paddingVertical: 8 },
+  stripItem: { width: 280 },
+  dots: { flexDirection: "row", gap: 6, marginTop: 8 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.35)" },
+  dotOn: { width: 18, backgroundColor: "#fff" },
 });

@@ -1,4 +1,5 @@
 export type Slide = { url: string; kind: "image" | "video"; alt?: string };
+export type StepClip = { videoUrl: string; posterUrl?: string | null };
 
 export type User = {
   id: string;
@@ -42,7 +43,7 @@ export type Recipe = {
   tags: string[];
   media: Slide[];
   ingredients: { amount: string; unit: string; name: string; note: string }[];
-  steps: { body: string; timerSeconds: number | null; videoUrl?: string | null; posterUrl?: string | null }[];
+  steps: { body: string; timerSeconds: number | null; videoUrl?: string | null; posterUrl?: string | null; clips?: StepClip[] }[];
   comments: { id: string; body: string; displayName: string; username: string }[];
   likeCount: number;
   liked: boolean;
@@ -52,3 +53,9 @@ export type Recipe = {
 };
 
 export type DraftSlide = { url: string; kind: "image" | "video"; local?: string };
+
+export function clipsOf(step: { clips?: StepClip[]; videoUrl?: string | null; posterUrl?: string | null }) {
+  if (step.clips?.length) return step.clips;
+  if (step.videoUrl) return [{ videoUrl: step.videoUrl, posterUrl: step.posterUrl ?? null }];
+  return [];
+}

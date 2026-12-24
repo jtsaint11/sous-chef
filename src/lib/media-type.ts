@@ -1,4 +1,4 @@
-export const VIDEO_MAX = 50_000_000;
+export const VIDEO_MAX = 250_000_000;
 export const CHUNK_MAX = 1_048_576;
 
 const VIDEO_EXT = /\.(mov|mp4|m4v|webm|3gp|3gpp)$/i;

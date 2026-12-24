@@ -50,7 +50,7 @@ async function loadMeta(ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   if (!/^med_[a-f0-9]{32}$/.test(id)) return null;
   await prepareDb();
-  await ensurePlayable(id);
+  void ensurePlayable(id);
   const meta = await one<{ mime: string; size: number }>(
     `select mime, octet_length(bytes)::int as size from media where id = $1`,
     [id],

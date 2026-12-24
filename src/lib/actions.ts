@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { one, sql, transaction } from "./db";
+import { one, sql, transaction, type Querier } from "./db";
 import { awardXp } from "./progress";
 import { prepareDb } from "./auth";
 import { HttpError } from "./http";
@@ -47,10 +47,23 @@ async function prepareSteps(steps: Body[]) {
         step.timerSeconds == null || step.timerSeconds === ""
           ? null
           : numberIn(step.timerSeconds, 0, 86_400, "That timer is too long."),
-      videoUrl: await stepClip(step.videoUrl),
+      clips: await stepClips(step),
+      videoUrl: null as string | null,
     });
+    const last = prepared[prepared.length - 1];
+    last.videoUrl = last.clips[0] ?? null;
   }
   return prepared;
+}
+
+async function stepClips(step: Body) {
+  const raw = Array.isArray(step.clips) ? step.clips : step.videoUrl ? [step.videoUrl] : [];
+  const clips: string[] = [];
+  for (const item of raw.slice(0, 8)) {
+    const url = await stepClip(typeof item === "string" ? item : (item as Body)?.videoUrl);
+    if (url && !clips.includes(url)) clips.push(url);
+  }
+  return clips;
 }
 
 async function stepClip(value: unknown) {
@@ -68,6 +81,21 @@ async function stepClip(value: unknown) {
     throw new HttpError(400, "A step clip needs to be a video.");
   }
   return known.url;
+}
+
+async function insertClips(
+  q: Querier,
+  stepId: string,
+  clips: string[],
+) {
+  for (let i = 0; i < clips.length; i++) {
+    await q(`insert into step_clips (id, step_id, position, video_url) values ($1,$2,$3,$4)`, [
+      crypto.randomUUID(),
+      stepId,
+      i + 1,
+      clips[i],
+    ]);
+  }
 }
 
 function mediaUrl(value: string) {
@@ -368,10 +396,12 @@ async function createRecipe(user: SessionUser, body: Body) {
     }
     for (let i = 0; i < preparedSteps.length; i++) {
       const step = preparedSteps[i];
+      const stepId = crypto.randomUUID();
       await q(
         `insert into steps (id, recipe_id, position, body, timer_seconds, video_url) values ($1,$2,$3,$4,$5,$6)`,
-        [crypto.randomUUID(), id, i + 1, step.body, step.timer, step.videoUrl],
+        [stepId, id, i + 1, step.body, step.timer, step.videoUrl],
       );
+      await insertClips(q, stepId, step.clips);
     }
     for (const tag of tags) {
       await q(`insert into recipe_tags (recipe_id, tag) values ($1,$2) on conflict do nothing`, [id, tag]);
@@ -461,10 +491,12 @@ async function updateRecipe(user: SessionUser, body: Body) {
     }
     for (let i = 0; i < preparedSteps.length; i++) {
       const step = preparedSteps[i];
+      const stepId = crypto.randomUUID();
       await q(
         `insert into steps (id, recipe_id, position, body, timer_seconds, video_url) values ($1,$2,$3,$4,$5,$6)`,
-        [crypto.randomUUID(), id, i + 1, step.body, step.timer, step.videoUrl],
+        [stepId, id, i + 1, step.body, step.timer, step.videoUrl],
       );
+      await insertClips(q, stepId, step.clips);
     }
     for (const tag of tags) {
       await q(`insert into recipe_tags (recipe_id, tag) values ($1,$2)`, [id, tag]);
