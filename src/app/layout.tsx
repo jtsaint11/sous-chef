@@ -15,14 +15,15 @@ export const metadata: Metadata = {
   title: { default: "Sous Chef", template: "%s · Sous Chef" },
   description: "A kitchen for what you cooked and how you cooked it.",
   applicationName: "Sous Chef",
-  manifest: "/manifest.webmanifest",
+  manifest: "/manifest.webmanifest?v=hat41",
   icons: {
     icon: [
-      { url: "/favicon.ico" },
-      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/favicon.ico?v=hat41" },
+      { url: "/icon.svg?v=hat41", type: "image/svg+xml" },
+      { url: "/icon-192.png?v=hat41", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png?v=hat41", sizes: "512x512", type: "image/png" },
     ],
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    apple: [{ url: "/apple-touch-icon.png?v=hat41", sizes: "180x180", type: "image/png" }],
   },
 };
 
