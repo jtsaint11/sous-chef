@@ -72,11 +72,17 @@ export type Ingredient = {
   note: string;
 };
 
+export type StepClip = {
+  videoUrl: string;
+  posterUrl: string | null;
+};
+
 export type Step = {
   body: string;
   timerSeconds: number | null;
   videoUrl: string | null;
   posterUrl: string | null;
+  clips: StepClip[];
 };
 
 export type Comment = {

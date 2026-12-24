@@ -17,6 +17,7 @@ import type {
   Rail,
   SessionUser,
   Step,
+  StepClip,
   StoryCook,
   Submittable,
 } from "./types";
@@ -294,13 +295,21 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
   if (!row) return null;
   if (viewerId && asFlag(row.blocked_me)) return { hidden: true as const };
   const id = String(row.id);
-  const [ingredients, steps, tags, lineage, cooked, comments, entered] = await Promise.all([
+  const [ingredients, steps, clipRows, tags, lineage, cooked, comments, entered] = await Promise.all([
     sql<Record<string, unknown>>(
       `select amount, unit, name, note from ingredients where recipe_id = $1 order by position`,
       [id],
     ),
     sql<Record<string, unknown>>(
-      `select body, timer_seconds, video_url from steps where recipe_id = $1 order by position`,
+      `select id, body, timer_seconds, video_url from steps where recipe_id = $1 order by position`,
+      [id],
+    ),
+    sql<Record<string, unknown>>(
+      `select c.step_id, c.video_url
+       from step_clips c
+       join steps s on s.id = c.step_id
+       where s.recipe_id = $1
+       order by s.position, c.position`,
       [id],
     ),
     sql<{ tag: string }>(`select tag from recipe_tags where recipe_id = $1 order by tag`, [id]),
@@ -372,14 +381,19 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
         note: String(item.note ?? ""),
       }),
     ),
-    steps: steps.map(
-      (step): Step => ({
+    steps: steps.map((step): Step => {
+      const listed = clipRows
+        .filter((clip) => String(clip.step_id) === String(step.id))
+        .map((clip) => clipOf(String(clip.video_url)));
+      const clips = listed.length ? listed : step.video_url ? [clipOf(String(step.video_url))] : [];
+      return {
         body: String(step.body),
         timerSeconds: step.timer_seconds == null ? null : asNum(step.timer_seconds),
-        videoUrl: step.video_url ? String(step.video_url) : null,
-        posterUrl: step.video_url ? posterPath(String(step.video_url)) || null : null,
-      }),
-    ),
+        videoUrl: clips[0]?.videoUrl ?? null,
+        posterUrl: clips[0]?.posterUrl ?? null,
+        clips,
+      };
+    }),
     lineage: lineage.map(
       (node): LineageNode => ({
         id: String(node.id),
@@ -816,4 +830,8 @@ export async function getRail(viewerId: string): Promise<Rail> {
     })),
     endsAt: challenge?.ends_at ? asIso(challenge.ends_at) : null,
   };
+}
+
+function clipOf(videoUrl: string): StepClip {
+  return { videoUrl, posterUrl: posterPath(videoUrl) || null };
 }

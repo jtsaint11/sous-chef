@@ -49,12 +49,14 @@ async function Editor({ params }: { params: Promise<{ slug: string }> }) {
     tags: recipe.tags.join(", "),
     ingredients: recipe.ingredients,
     steps: recipe.steps.map((step) => {
-      if (!step.timerSeconds) return { body: step.body, minutes: "", seconds: "", videoUrl: step.videoUrl ?? "" };
+      const clips = step.clips?.map((clip) => clip.videoUrl) ?? (step.videoUrl ? [step.videoUrl] : []);
+      if (!step.timerSeconds) return { body: step.body, minutes: "", seconds: "", clips, videoUrl: clips[0] ?? "" };
       return {
         body: step.body,
         minutes: String(Math.floor(step.timerSeconds / 60)),
         seconds: String(step.timerSeconds % 60),
-        videoUrl: step.videoUrl ?? "",
+        clips,
+        videoUrl: clips[0] ?? "",
       };
     }),
     forkedFromId: null,

@@ -14,7 +14,7 @@ import type { OrganizedRecipe } from "@/lib/dictate";
 
 type Difficulty = "easy" | "medium" | "chef";
 type IngredientRow = { id: string; amount: string; unit: string; name: string; note: string };
-type StepRow = { id: string; body: string; minutes: string; seconds: string; videoUrl: string };
+type StepRow = { id: string; body: string; minutes: string; seconds: string; clips: string[] };
 
 export type RecipeDraft = {
   title: string;
@@ -26,7 +26,7 @@ export type RecipeDraft = {
   difficulty?: Difficulty | null;
   tags: string;
   ingredients: { amount: string; unit: string; name: string; note: string }[];
-  steps: { body: string; minutes: string; seconds: string; videoUrl?: string }[];
+  steps: { body: string; minutes: string; seconds: string; videoUrl?: string; clips?: string[] }[];
   forkedFromId: string | null;
   attribution: { username: string; title: string; slug: string } | null;
   media?: { url: string; kind: "image" | "video" }[];
@@ -222,8 +222,8 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
     );
     setSteps(
       template.steps.length
-        ? template.steps.map((step) => ({ id: nextId("step"), body: step.body, minutes: step.minutes, seconds: "", videoUrl: "" }))
-        : [{ id: nextId("step"), body: "", minutes: "", seconds: "", videoUrl: "" }],
+        ? template.steps.map((step) => ({ id: nextId("step"), body: step.body, minutes: step.minutes, seconds: "", clips: [] }))
+        : [{ id: nextId("step"), body: "", minutes: "", seconds: "", clips: [] }],
     );
   }
 
@@ -264,7 +264,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
   }
 
   function addStep(partial: { body: string; minutes: string }, replaceBlank = true) {
-    const row = { id: nextId("step"), body: partial.body, minutes: partial.minutes, seconds: "", videoUrl: "" };
+    const row = { id: nextId("step"), body: partial.body, minutes: partial.minutes, seconds: "", clips: [] };
     setSteps((list) => {
       const onlyBlank = replaceBlank && list.length === 1 && !list[0].body;
       return onlyBlank ? [row] : [...list, row];
@@ -312,7 +312,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
       setIngredients(parsed.ingredients.map((item) => ({ ...item, id: nextId("ing") })));
     }
     if (parsed.steps.length) {
-      setSteps(parsed.steps.map((step) => ({ ...step, videoUrl: "", id: nextId("step") })));
+      setSteps(parsed.steps.map((step) => ({ ...step, clips: [], id: nextId("step") })));
     }
     setPasteOpen(false);
   }
@@ -327,7 +327,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
     if (recipe.tags.length) setTags(recipe.tags);
     if (recipe.ingredients.length) setIngredients(recipe.ingredients.map((item) => ({ ...item, id: nextId("ing") })));
     if (recipe.steps.length) {
-      const rows = recipe.steps.map((step) => ({ id: nextId("step"), body: step.body, minutes: step.minutes, seconds: "", videoUrl: "" }));
+      const rows = recipe.steps.map((step) => ({ id: nextId("step"), body: step.body, minutes: step.minutes, seconds: "", clips: [] }));
       setSteps(rows);
       setActiveStep(rows[0]?.id ?? null);
     }
@@ -363,7 +363,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
         tweaks: tweaks.join(", "),
         enterChallenge: challenge,
         ingredients: namedIngredients.map(({ amount, unit, name, note }) => ({ amount, unit, name, note })),
-        steps: readySteps.map((step) => ({ body: step.body, timerSeconds: timerSeconds(step), videoUrl: step.videoUrl })),
+        steps: readySteps.map((step) => ({ body: step.body, timerSeconds: timerSeconds(step), clips: step.clips, videoUrl: step.clips[0] ?? "" })),
         forkedFromId: draft.forkedFromId,
       })) as { slug?: string };
       router.push(result.slug ? `/recipes/${result.slug}` : "/");
@@ -710,8 +710,8 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
                   onChange={(event) => patchStep(step.id, { body: event.target.value })}
                 />
                 <StepClipField
-                  videoUrl={step.videoUrl}
-                  onChange={(videoUrl) => patchStep(step.id, { videoUrl })}
+                  clips={step.clips}
+                  onChange={(clips) => patchStep(step.id, { clips })}
                 />
                 {activeStep === step.id && namedIngredients.length ? (
                   <div className="mt-2 flex flex-wrap gap-1">
@@ -865,10 +865,16 @@ function rowsFrom(items: RecipeDraft["ingredients"], prefix: string): Ingredient
 
 function stepRowsFrom(items: RecipeDraft["steps"], prefix: string): StepRow[] {
   const source = items.length ? items : [{ body: "", minutes: "", seconds: "" }];
-  return source.map((item, index) => ({ ...item, videoUrl: item.videoUrl ?? "", id: `${prefix}-${index + 1}` }));
+  return source.map((item, index) => ({
+    body: item.body,
+    minutes: item.minutes,
+    seconds: item.seconds,
+    clips: item.clips?.length ? item.clips : item.videoUrl ? [item.videoUrl] : [],
+    id: `${prefix}-${index + 1}`,
+  }));
 }
 
-function StepClipField({ videoUrl, onChange }: { videoUrl: string; onChange: (videoUrl: string) => void }) {
+function StepClipField({ clips, onChange }: { clips: string[]; onChange: (clips: string[]) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -880,7 +886,7 @@ function StepClipField({ videoUrl, onChange }: { videoUrl: string; onChange: (vi
     setError("");
     try {
       const url = await uploadVideo(file, setProgress);
-      onChange(url);
+      onChange([...clips, url]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not upload that clip.");
     } finally {
@@ -889,25 +895,33 @@ function StepClipField({ videoUrl, onChange }: { videoUrl: string; onChange: (vi
     }
   }
 
+  function moveClip(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (target < 0 || target >= clips.length) return;
+    const next = clips.slice();
+    const [item] = next.splice(index, 1);
+    next.splice(target, 0, item);
+    onChange(next);
+  }
+
   return (
-    <div className="mt-2">
-      {videoUrl ? (
-        <div>
+    <div className="mt-2 space-y-2">
+      {clips.map((videoUrl, index) => (
+        <div key={`${videoUrl}-${index}`}>
           <div className="relative overflow-hidden bg-black">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={posterPath(videoUrl) || videoUrl} alt="" className="aspect-video w-full object-cover" />
           </div>
           <div className="mt-2 flex gap-3 text-xs font-semibold text-ink">
-            <button type="button" onClick={() => input.current?.click()}>Replace clip</button>
-            <button type="button" onClick={() => onChange("")}>Remove clip</button>
+            <button type="button" disabled={index === 0} onClick={() => moveClip(index, -1)}>Earlier</button>
+            <button type="button" disabled={index === clips.length - 1} onClick={() => moveClip(index, 1)}>Later</button>
+            <button type="button" onClick={() => onChange(clips.filter((_, item) => item !== index))}>Remove clip</button>
           </div>
         </div>
-      ) : (
-        <button type="button" className="inline-flex items-center gap-1.5 text-sm font-semibold text-terra" onClick={() => input.current?.click()} disabled={busy}>
-          <PlayIcon size={14} /> {busy ? `Uploading ${progress}%` : "Add clip"}
-        </button>
-      )}
-      {busy && videoUrl ? <p className="nums mt-1 text-xs text-muted">Uploading {progress}%</p> : null}
+      ))}
+      <button type="button" className="inline-flex items-center gap-1.5 text-sm font-semibold text-terra" onClick={() => input.current?.click()} disabled={busy || clips.length >= 8}>
+        <PlayIcon size={14} /> {busy ? `Uploading ${progress}%` : "Add clip"}
+      </button>
       {error ? <p className="mt-1 text-sm text-terra">{error}</p> : null}
       <input ref={input} className="sr-only" type="file" accept="video/*,.mov,.mp4,.m4v,.webm,.3gp" onChange={(event) => void attach(event.target.files?.[0])} />
     </div>
@@ -1001,7 +1015,7 @@ function parseNotes(raw: string) {
     const body = numbered?.[1] ?? text;
     const looksLikeStep = mode === "steps" || Boolean(numbered) || VERB.test(body);
     if (looksLikeStep) {
-      steps.push({ body, minutes: timerOf(body), seconds: "", videoUrl: "" });
+      steps.push({ body, minutes: timerOf(body), seconds: "", clips: [] });
       mode = "steps";
       continue;
     }
@@ -1011,7 +1025,7 @@ function parseNotes(raw: string) {
       if (mode === "auto") mode = "ingredients";
       continue;
     }
-    steps.push({ body: text, minutes: timerOf(text), seconds: "", videoUrl: "" });
+    steps.push({ body: text, minutes: timerOf(text), seconds: "", clips: [] });
     mode = "steps";
   }
   return { ingredients, steps };
