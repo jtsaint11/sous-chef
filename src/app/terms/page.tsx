@@ -5,7 +5,7 @@ export default function TermsPage() {
     <article className="mx-auto max-w-[640px]">
       <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Sous Chef</p>
       <h1 className="mt-2 font-display text-4xl tracking-[-0.03em]">Terms</h1>
-      <p className="mt-4 font-display text-xl italic leading-relaxed">A kitchen for what you cooked and how you cooked it.</p>
+      <p className="mt-4 font-display text-xl italic leading-relaxed">The kitchen at souschefsocial.com, for what you cooked and how you cooked it.</p>
       <div className="mt-8 space-y-6 text-[15px] leading-relaxed">
         <section>
           <h2 className="font-display text-2xl">Your cooking</h2>
@@ -22,6 +22,10 @@ export default function TermsPage() {
         <section>
           <h2 className="font-display text-2xl">The beta table</h2>
           <p className="mt-2 text-muted">Sous Chef is a small beta. Uploads, recipes, and new accounts have limits, and the service may refuse a post that would go past them.</p>
+        </section>
+        <section>
+          <h2 className="font-display text-2xl">Contact</h2>
+          <p className="mt-2 text-muted">These terms cover Sous Chef at souschefsocial.com. Write to <a className="font-semibold text-terra" href="mailto:support@souschefsocial.com">support@souschefsocial.com</a> with a question about them.</p>
         </section>
       </div>
     </article>

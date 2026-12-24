@@ -5,7 +5,7 @@ export default function PrivacyPage() {
     <article className="mx-auto max-w-[640px]">
       <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Sous Chef</p>
       <h1 className="mt-2 font-display text-4xl tracking-[-0.03em]">Privacy</h1>
-      <p className="mt-4 font-display text-xl italic leading-relaxed">What the kitchen keeps, and what you can take back.</p>
+      <p className="mt-4 font-display text-xl italic leading-relaxed">What the kitchen at souschefsocial.com keeps, and what you can take back.</p>
       <div className="mt-8 space-y-6 text-[15px] leading-relaxed">
         <section>
           <h2 className="font-display text-2xl">What we store</h2>
@@ -26,6 +26,10 @@ export default function PrivacyPage() {
         <section>
           <h2 className="font-display text-2xl">Sessions</h2>
           <p className="mt-2 text-muted">The website keeps a signed-in session in a cookie. The iPhone app keeps the same kind of session token on the device. Signing out ends that session.</p>
+        </section>
+        <section>
+          <h2 className="font-display text-2xl">Contact</h2>
+          <p className="mt-2 text-muted">Sous Chef is published at souschefsocial.com. Questions about this policy can go to <a className="font-semibold text-terra" href="mailto:support@souschefsocial.com">support@souschefsocial.com</a>.</p>
         </section>
       </div>
     </article>

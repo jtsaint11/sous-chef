@@ -1,6 +1,6 @@
 # Sous Chef for iPhone
 
-Native Expo app for the Sous Chef kitchen. It talks to `https://sous-chef.apps.grok.bot`.
+Native Expo app for Sous Chef at `souschefsocial.com`. Until DNS points there, it talks to `https://sous-chef.apps.grok.bot`.
 
 ## Run locally
 
@@ -20,7 +20,7 @@ Sign in with an email account. The demo cooks on the website do not use email si
 
 ## TestFlight and the App Store
 
-An Apple Developer account and an App Store Connect app for `com.souschef.app` are required. From `mobile/`:
+An Apple Developer account and an App Store Connect app for `com.souschefsocial.app` are required. The app is set up for links on `souschefsocial.com` and `www.souschefsocial.com`. From `mobile/`:
 
 ```bash
 eas login
@@ -33,6 +33,8 @@ eas build --platform ios --profile production --auto-submit
 eas build --platform ios --profile preview
 ```
 
-Privacy Policy: `https://sous-chef.apps.grok.bot/privacy`
+Privacy Policy: `https://sous-chef.apps.grok.bot/privacy` (the `souschefsocial.com` address once DNS is pointed)
 
 Terms: `https://sous-chef.apps.grok.bot/terms`
+
+Support: `support@souschefsocial.com`

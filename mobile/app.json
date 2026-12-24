@@ -10,7 +10,8 @@
     "backgroundColor": "#FAF9F6",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.souschef.app",
+      "bundleIdentifier": "com.souschefsocial.app",
+      "associatedDomains": ["applinks:souschefsocial.com", "applinks:www.souschefsocial.com"],
       "buildNumber": "1",
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "Sous Chef uses your photo library so you can add pictures and videos of what you cooked.",
