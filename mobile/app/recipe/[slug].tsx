@@ -9,6 +9,7 @@ import { StepClipStrip } from "../../src/step-clip";
 import { clipsOf } from "../../src/types";
 import { BackButton, useScreenTop } from "../../src/back-button";
 import { Avatar, Button, SlideView } from "../../src/ui";
+import { prefetchRecipeClips } from "../../src/video-cache";
 
 export default function RecipeScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -24,6 +25,7 @@ export default function RecipeScreen() {
   async function load() {
     const data = await api<{ recipe: Recipe }>(`/api/mobile/recipes/${slug}`);
     setRecipe(data.recipe);
+    void prefetchRecipeClips(data.recipe);
   }
 
   useEffect(() => {

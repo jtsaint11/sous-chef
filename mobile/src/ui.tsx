@@ -19,10 +19,13 @@ export function ChefHatMark({ size = 28 }: { size?: number }) {
 }
 
 export function Wordmark({ mark = 28, textSize = 20 }: { mark?: number; textSize?: number }) {
+  // Newsreader leaves descender space under the baseline. "Sous Chef" has no
+  // descenders, so nudge the letters down until their baseline meets the hat rim.
+  const baselineDrop = Math.round(textSize * 0.28);
   return (
     <View style={styles.wordmark}>
       <ChefHatMark size={mark} />
-      <Text style={[styles.word, { fontSize: textSize }]}>Sous Chef</Text>
+      <Text style={[styles.word, { fontSize: textSize, lineHeight: textSize, transform: [{ translateY: baselineDrop }] }]}>Sous Chef</Text>
     </View>
   );
 }
@@ -79,8 +82,8 @@ export function Button({ label, onPress, tone = "ink" }: { label: string; onPres
 }
 
 const styles = StyleSheet.create({
-  wordmark: { flexDirection: "row", alignItems: "center", gap: 6 },
-  word: { fontFamily: fonts.display, fontSize: 20, color: colors.ink, letterSpacing: -0.6 },
+  wordmark: { flexDirection: "row", alignItems: "flex-end", gap: 6 },
+  word: { fontFamily: fonts.display, fontSize: 20, color: colors.ink, letterSpacing: -0.6, includeFontPadding: false },
   fallback: { backgroundColor: "#3d342c", alignItems: "center", justifyContent: "center" },
   letter: { color: colors.white, fontFamily: fonts.display, fontSize: 16 },
   slide: { width: "100%", aspectRatio: 4 / 5, backgroundColor: colors.chip },

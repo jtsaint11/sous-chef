@@ -122,6 +122,27 @@ export function CookAlong({
     act({ type: "finishCook", recipeId }).catch(() => undefined);
   }, [index, recipeId, signedIn, steps.length]);
 
+  useEffect(() => {
+    const urls = steps.flatMap((item) => stepClips(item).filter((clip) => clip.kind !== "image").map((clip) => clip.videoUrl));
+    const links = urls.map((href) => {
+      const link = document.createElement("link");
+      link.rel = "preload";
+      link.as = "video";
+      link.href = href;
+      document.head.appendChild(link);
+      const video = document.createElement("video");
+      video.preload = "auto";
+      video.muted = true;
+      video.playsInline = true;
+      video.src = href;
+      video.load();
+      return link;
+    });
+    return () => {
+      for (const link of links) link.remove();
+    };
+  }, [steps]);
+
   async function armWake() {
     if (!("wakeLock" in navigator)) {
       setWake("unsupported");
@@ -147,12 +168,12 @@ export function CookAlong({
 
   return (
     <div className="fixed inset-0 z-[80] flex flex-col bg-[#121110] text-[#f6efe6]" onPointerDown={wake === "denied" ? armWake : undefined}>
-      <header className="flex items-center justify-between gap-3 px-4 pb-2 pt-4 sm:px-8">
-        <Link href={`/recipes/${slug}`} className="inline-flex min-h-[38px] items-center rounded-full border border-white/25 px-3.5 text-sm font-semibold text-[#f6efe6]">
+      <header className="grid grid-cols-[5.5rem_minmax(0,1fr)_5.5rem] items-center px-4 pb-2 pt-4 sm:px-8">
+        <Link href={`/recipes/${slug}`} className="inline-flex min-h-[38px] w-fit items-center justify-self-start rounded-full border border-white/25 px-3.5 text-sm font-semibold text-[#f6efe6]">
           Exit
         </Link>
-        <p className="truncate font-display text-lg">{title}</p>
-        <p className="shrink-0 text-sm text-[#cbbbaa]">
+        <p className="truncate text-center font-display text-lg">{title}</p>
+        <p className="justify-self-end text-sm text-[#cbbbaa]">
           {index === 0 ? "Ingredients" : index > steps.length ? "Done" : `${index} / ${steps.length}`}
         </p>
       </header>

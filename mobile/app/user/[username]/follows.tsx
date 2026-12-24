@@ -25,8 +25,8 @@ export default function FollowsScreen() {
 
   const load = useCallback(async () => {
     try {
-      const data = await api<{ people: Person[] }>(`/api/mobile/users/${username}/follows?list=${list}`);
-      setPeople(data.people);
+      const data = await api<{ people?: Person[] }>(`/api/mobile/users/${username}/follows?list=${list}`);
+      setPeople(Array.isArray(data.people) ? data.people : []);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load that list.");
