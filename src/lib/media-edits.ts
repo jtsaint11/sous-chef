@@ -116,6 +116,15 @@ export function previewFilter(edits: MediaEdits) {
   return `brightness(${brightness}) contrast(${contrast}) saturate(${saturation}) sepia(${sepia}) hue-rotate(${hue}deg)`;
 }
 
+export function aspectValue(aspect: MediaAspect) {
+  if (aspect === "3:4") return 3 / 4;
+  if (aspect === "4:5") return 4 / 5;
+  if (aspect === "1:1") return 1;
+  if (aspect === "16:9") return 16 / 9;
+  if (aspect === "9:16") return 9 / 16;
+  return 0;
+}
+
 function filterLook(filter: MediaFilter) {
   if (filter === "warm") return { brightness: 4, contrast: 6, saturation: 8, warmth: 28 };
   if (filter === "crisp") return { brightness: 2, contrast: 16, saturation: 4, warmth: -6 };

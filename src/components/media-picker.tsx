@@ -6,8 +6,8 @@ import { ChevronIcon, CloseIcon, GripIcon, PlayIcon } from "@/components/icons";
 import { tap } from "@/lib/haptics";
 import { isVideoFile } from "@/lib/media-type";
 import { compressPhoto, uploadPhoto, uploadVideo } from "@/lib/photos";
-import { MediaEditor } from "@/components/media-editor";
-import type { MediaEdits } from "@/lib/media-edits";
+import { MediaEditor, MediaReview } from "@/components/media-editor";
+import { emptyEdits, type MediaEdits } from "@/lib/media-edits";
 
 export type DraftSlide = { url: string; kind: "image" | "video" };
 
@@ -39,17 +39,20 @@ export function MediaPicker({ slides, onChange }: { slides: DraftSlide[]; onChan
   const [drag, setDrag] = useState<Drag | null>(null);
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState<File[]>([]);
+  const [review, setReview] = useState<File | null>(null);
   const [editing, setEditing] = useState<File | null>(null);
 
   async function add(files: FileList | null) {
     if (!files?.length) return;
-    setPending([...files].slice(0, 8 - slidesRef.current.length));
-    setEditing(files[0] ?? null);
+    const next = [...files].slice(0, 8 - slidesRef.current.length);
+    setPending(next);
+    setReview(next[0] ?? null);
     if (input.current) input.current.value = "";
   }
 
   async function uploadEdited(file: File, edits: MediaEdits) {
     setEditing(null);
+    setReview(null);
     setBusy(true);
     setError("");
     const next = [...slidesRef.current];
@@ -70,7 +73,7 @@ export function MediaPicker({ slides, onChange }: { slides: DraftSlide[]; onChan
       onChange(next);
       const rest = pending.filter((item) => item !== file);
       setPending(rest);
-      if (rest[0]) setEditing(rest[0]);
+      if (rest[0]) setReview(rest[0]);
       setProgress(100);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not upload that file.");
@@ -242,15 +245,27 @@ export function MediaPicker({ slides, onChange }: { slides: DraftSlide[]; onChan
         {slides.length ? "Add more" : "Choose files"}
       </button>
       <input ref={input} className="sr-only" type="file" accept="image/*,video/*,.mov,.mp4,.m4v,.webm,.3gp" multiple onChange={(event) => void add(event.target.files)} />
+      {review && !editing
+        ? createPortal(
+            <MediaReview
+              file={review}
+              kind={isVideoFile(review) ? "video" : "image"}
+              onCancel={() => {
+                setReview(null);
+                setPending([]);
+              }}
+              onEdit={() => setEditing(review)}
+              onUse={() => void uploadEdited(review, emptyEdits())}
+            />,
+            document.body,
+          )
+        : null}
       {editing
         ? createPortal(
             <MediaEditor
               file={editing}
               kind={isVideoFile(editing) ? "video" : "image"}
-              onCancel={() => {
-                setEditing(null);
-                setPending([]);
-              }}
+              onCancel={() => setEditing(null)}
               onDone={(edits) => void uploadEdited(editing, edits)}
             />,
             document.body,

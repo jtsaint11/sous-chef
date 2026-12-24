@@ -337,3 +337,51 @@ export function CloseIcon(props: IconProps) {
     </Svg>
   );
 }
+
+export function CropIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M6 3v15h15" />
+      <path d="M3 6h15v15" />
+    </Svg>
+  );
+}
+
+export function RotateIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M21 12a9 9 0 1 1-3-6.7" />
+      <path d="M21 4v5h-5" />
+    </Svg>
+  );
+}
+
+export function FlipIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 3v18" />
+      <path d="M8 7 4 12l4 5" />
+      <path d="m16 7 4 5-4 5" />
+    </Svg>
+  );
+}
+
+export function ScissorsIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="6" cy="7" r="2.2" />
+      <circle cx="6" cy="17" r="2.2" />
+      <path d="M8 8.5 20 18M8 15.5 20 6" />
+    </Svg>
+  );
+}
+
+export function SlidersIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M4 8h16M4 16h16" />
+      <circle cx="9" cy="8" r="2" />
+      <circle cx="15" cy="16" r="2" />
+    </Svg>
+  );
+}

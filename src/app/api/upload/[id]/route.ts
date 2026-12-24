@@ -89,8 +89,9 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
     const storedMime = edited ? "video/mp4" : mime;
     await sql(`insert into media (id, owner_id, mime, bytes) values ($1,$2,$3,$4)`, [mediaId, user.id, storedMime, stored]);
     await sql(`delete from uploads where id = $1 and owner_id = $2`, [id, user.id]);
-    if (edits && edits.coverSec > 0) {
-      const poster = await posterAt(stored, storedMime, edits.coverSec);
+    if (edits && (edits.coverSec > 0 || edited)) {
+      const coverAt = edited ? Math.max(0, edits.coverSec - edits.trimStart) : edits.coverSec;
+      const poster = await posterAt(stored, storedMime, coverAt || 0.1);
       if (poster) await sql(`update media set poster = $2 where id = $1`, [mediaId, poster]);
     }
     await ensurePoster(mediaId);

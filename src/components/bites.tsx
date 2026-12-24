@@ -322,7 +322,7 @@ function BiteComposer({
     setFile(next);
     setKind(next.type.startsWith("video/") ? "video" : "image");
     setPreview(URL.createObjectURL(next));
-    setEditing(true);
+    setEdits(emptyEdits());
   }
 
   async function share() {
@@ -364,7 +364,7 @@ function BiteComposer({
               // eslint-disable-next-line @next/next/no-img-element
               <img src={preview} alt="" className="h-full w-full object-cover" />
             )}
-            <button type="button" className="absolute right-3 top-3 rounded-full bg-[#f6f3ee] px-3 py-1.5 text-sm font-semibold text-[#121110]" onClick={() => setEditing(true)}>
+            <button type="button" className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-[#f6f3ee] px-5 py-2 text-sm font-semibold text-[#121110]" onClick={() => setEditing(true)}>
               Edit
             </button>
           </>

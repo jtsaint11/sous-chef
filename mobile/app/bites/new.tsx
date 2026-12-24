@@ -50,7 +50,7 @@ export default function NewBiteScreen() {
     setUri(asset.uri);
     setKind(asset.type === "video" ? "video" : "image");
     setError("");
-    setEditing(true);
+    setEdits(emptyMobileEdits());
   }
 
   async function share() {

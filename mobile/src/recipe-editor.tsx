@@ -9,7 +9,7 @@ import { RecipeThumb } from "./thumb";
 import type { DraftSlide, Recipe } from "./types";
 import { clipsOf } from "./types";
 import { Button } from "./ui";
-import { MediaEditor, type MobileEdits } from "./media-editor";
+import { MediaEditor, MediaReview, emptyMobileEdits, type MobileEdits } from "./media-editor";
 
 type Ingredient = { amount: string; unit: string; name: string; note: string };
 type StepDraft = { body: string; timerSeconds: number | null; clips: { url: string; kind: "image" | "video" }[] };
@@ -103,6 +103,7 @@ export function RecipeEditor({
   const [catalog, setCatalog] = useState<{ name: string; amount: string; unit: string; note: string }[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [review, setReview] = useState<{ uri: string; kind: "image" | "video" } | null>(null);
   const [editing, setEditing] = useState<{ uri: string; kind: "image" | "video" } | null>(null);
   const [queue, setQueue] = useState<{ uri: string; kind: "image" | "video" }[]>([]);
   const [progress, setProgress] = useState(0);
@@ -124,13 +125,14 @@ export function RecipeEditor({
       kind: asset.type === "video" ? ("video" as const) : ("image" as const),
     }));
     setQueue(next.slice(1));
-    setEditing(next[0] ?? null);
+    setReview(next[0] ?? null);
   }
 
   async function uploadEdited(edits: MobileEdits) {
-    if (!editing) return;
-    const current = editing;
+    const current = editing ?? review;
+    if (!current) return;
     setEditing(null);
+    setReview(null);
     setBusy(true);
     setError("");
     try {
@@ -138,7 +140,7 @@ export function RecipeEditor({
       patch({ slides: [...value.slides, { url, kind: current.kind, local: current.uri }] });
       const [head, ...rest] = queue;
       setQueue(rest);
-      if (head) setEditing(head);
+      if (head) setReview(head);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not upload that file.");
     } finally {
@@ -278,7 +280,8 @@ export function RecipeEditor({
       <Button label="Add step" tone="ghost" onPress={() => patch({ steps: [...value.steps, { body: "", timerSeconds: null, clips: [] }] })} />
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <Button label={busy ? "Saving…" : submitLabel} onPress={() => void submit()} />
-      {editing ? <MediaEditor uri={editing.uri} kind={editing.kind} onCancel={() => { setEditing(null); setQueue([]); }} onDone={(edits) => void uploadEdited(edits)} /> : null}
+      {review && !editing ? <MediaReview uri={review.uri} kind={review.kind} onCancel={() => { setReview(null); setQueue([]); }} onEdit={() => setEditing(review)} onUse={() => void uploadEdited(emptyMobileEdits())} /> : null}
+      {editing ? <MediaEditor uri={editing.uri} kind={editing.kind} onCancel={() => setEditing(null)} onDone={(edits) => void uploadEdited(edits)} /> : null}
     </ScrollView>
   );
 }

@@ -67,17 +67,26 @@ async function runVideo(bytes: Uint8Array, mime: string, edits: MediaEdits) {
   const output = join(dir, "edited.mp4");
   try {
     await writeFile(input, bytes);
-    const args = ["-y"];
-    if (edits.trimStart > 0) args.push("-ss", String(edits.trimStart));
-    args.push("-i", input);
-    if (edits.trimEnd > edits.trimStart) args.push("-to", String(edits.trimEnd - edits.trimStart));
-    args.push("-vf", videoFilters(edits), "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-movflags", "+faststart");
-    if (edits.muted) args.push("-an");
-    else args.push("-c:a", "aac");
-    args.push(output);
-    await exec(bin, args, { timeout: 600_000 });
-    const next = await readFile(output);
-    return next.byteLength > 0 ? new Uint8Array(next) : null;
+    const base = ["-y"];
+    if (edits.trimStart > 0) base.push("-ss", String(edits.trimStart));
+    base.push("-i", input);
+    if (edits.trimEnd > edits.trimStart) base.push("-t", String(Math.max(0.1, edits.trimEnd - edits.trimStart)));
+    base.push("-vf", videoFilters(edits), "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-movflags", "+faststart");
+    const attempts = edits.muted ? [["-an"]] : [["-c:a", "aac"], ["-an"]];
+    let next: Buffer | null = null;
+    for (const audio of attempts) {
+      try {
+        await exec(bin, [...base, ...audio, output], { timeout: 600_000 });
+        const written = await readFile(output);
+        if (written.byteLength > 0) {
+          next = written;
+          break;
+        }
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : "video edit failed");
+      }
+    }
+    return next ? new Uint8Array(next) : null;
   } catch (error) {
     console.error(error instanceof Error ? error.message : "video edit failed");
     return null;
@@ -91,7 +100,7 @@ function photoFilters(edits: MediaEdits) {
 }
 
 function videoFilters(edits: MediaEdits) {
-  return [...geometry(edits, true), ...look(edits), "scale='min(1280,iw)':-2"].join(",");
+  return [...geometry(edits, true), ...look(edits), "scale='min(1280,iw)':-2", "scale=trunc(iw/2)*2:trunc(ih/2)*2"].join(",");
 }
 
 function geometry(edits: MediaEdits, video: boolean) {
