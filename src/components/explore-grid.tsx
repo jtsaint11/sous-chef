@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useState, type ComponentType } from "react";
 import { CitrusIcon, PepperIcon, RemixIcon, SparkIcon, TimerIcon } from "@/components/icons";
+import { MediaThumb } from "@/components/media-thumb";
+import { looksLikeVideo } from "@/lib/media-url";
 import type { FeedItem } from "@/lib/types";
 
 const FILTERS: { id: string; label: string; icon?: ComponentType<{ size?: number }> }[] = [
@@ -57,8 +59,7 @@ export function ExploreGrid({ items, initialQuery = "" }: { items: FeedItem[]; i
           <div className="no-scrollbar mt-3 flex gap-3 overflow-x-auto">
             {remixes.map((item) => (
               <Link key={item.id} href={item.kind === "recipe" ? `/recipes/${item.recipeSlug}` : `/p/${item.id}`} className="relative w-36 shrink-0 overflow-hidden">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={item.image} alt={item.imageAlt} className="aspect-[4/5] w-full object-cover" />
+                <MediaThumb src={item.image} alt={item.imageAlt} video={item.media[0]?.kind === "video" || looksLikeVideo(item.image)} className="aspect-[4/5] w-full" />
                 <p className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-2 pb-2 pt-8 text-sm font-semibold text-white">{item.title}</p>
               </Link>
             ))}
@@ -68,8 +69,7 @@ export function ExploreGrid({ items, initialQuery = "" }: { items: FeedItem[]; i
       <div className="mt-5 grid grid-cols-3 gap-px bg-line">
         {visible.map((item) => (
           <Link key={`${item.kind}-${item.id}`} href={item.kind === "recipe" ? `/recipes/${item.recipeSlug}` : `/p/${item.id}`} className="bg-white" title={item.title}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={item.image} alt={item.imageAlt || item.title} className="aspect-square w-full object-cover" />
+            <MediaThumb src={item.image} alt={item.imageAlt || item.title} video={item.media[0]?.kind === "video" || looksLikeVideo(item.image)} className="aspect-square w-full" />
           </Link>
         ))}
       </div>

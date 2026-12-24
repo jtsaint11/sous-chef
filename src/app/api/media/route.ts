@@ -6,6 +6,7 @@ import { one, sql } from "@/lib/db";
 import { asNum } from "@/lib/format";
 import { assertSameOrigin, HttpError, jsonError } from "@/lib/http";
 import { sniffMedia } from "@/lib/media-type";
+import { ensurePoster } from "@/lib/poster";
 
 export async function POST(req: Request) {
   try {
@@ -36,6 +37,7 @@ export async function POST(req: Request) {
     if (asNum(total?.n) >= 400) throw new HttpError(400, "The kitchen is full of photos for now.");
     const id = `med_${randomBytes(16).toString("hex")}`;
     await sql(`insert into media (id, owner_id, mime, bytes) values ($1,$2,$3,$4)`, [id, user.id, mime, bytes]);
+    if (mime.startsWith("video/")) await ensurePoster(id);
     return NextResponse.json({ id, url: `/api/media/${id}` });
   } catch (error) {
     return jsonError(error);

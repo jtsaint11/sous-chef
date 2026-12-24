@@ -485,7 +485,14 @@ export async function getProfile(username: string, viewer: SessionUser | null) {
     : await Promise.all([
         sql<Record<string, unknown>>(
           `select id, slug, title, cover_url, image_alt, description, created_at,
-              (forked_from_id is not null) as remixed
+              (forked_from_id is not null) as remixed,
+              (
+                exists (
+                  select 1 from gallery g
+                  where g.target_type = 'recipe' and g.target_id = recipes.id and g.position = 1 and g.kind = 'video'
+                )
+                or cover_url ~* '\\.(mp4|mov|m4v|webm|3gp)$'
+              ) as cover_video
            from recipes where author_id = $1 order by created_at desc limit 40`,
           [id],
         ),
@@ -535,6 +542,7 @@ export async function getProfile(username: string, viewer: SessionUser | null) {
       imageAlt: String(recipe.image_alt),
       description: String(recipe.description),
       remixed: asFlag(recipe.remixed),
+      video: asFlag(recipe.cover_video),
     })),
     posts: posts.map(mapCooked),
     followerList: peopleFollowers.map(mapPerson),

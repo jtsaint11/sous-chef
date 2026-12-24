@@ -7,6 +7,7 @@ import { toBytes } from "@/lib/bytes";
 import { asNum } from "@/lib/format";
 import { assertSameOrigin, HttpError, jsonError } from "@/lib/http";
 import { CHUNK_MAX, sniffMedia } from "@/lib/media-type";
+import { ensurePoster } from "@/lib/poster";
 
 export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
@@ -74,6 +75,7 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
     );
     await sql(`delete from uploads where id = $1 and owner_id = $2`, [id, user.id]);
     if (!saved.length) throw new HttpError(400, "The video upload was incomplete. Try again.");
+    await ensurePoster(mediaId);
     return NextResponse.json({ id: mediaId, url: `/api/media/${mediaId}`, mime });
   } catch (error) {
     return jsonError(error);

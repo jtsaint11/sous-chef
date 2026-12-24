@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { mediaUrl } from "./api";
 import { colors, fonts } from "./theme";
@@ -27,20 +27,35 @@ export function Avatar({ name, uri, size = 36 }: { name: string; uri?: string; s
 }
 
 export function SlideView({ slide, active }: { slide: Slide; active: boolean }) {
-  if (slide.kind === "video") return <VideoSlide uri={mediaUrl(slide.url)} active={active} />;
+  if (slide.kind === "video") {
+    const poster = slide.url.startsWith("/api/media/") ? mediaUrl(`${slide.url}/poster`) : "";
+    return <VideoSlide uri={mediaUrl(slide.url)} poster={poster} active={active} />;
+  }
   return <Image source={{ uri: mediaUrl(slide.url) }} style={styles.slide} contentFit="cover" />;
 }
 
-function VideoSlide({ uri, active }: { uri: string; active: boolean }) {
+function VideoSlide({ uri, poster, active }: { uri: string; poster: string; active: boolean }) {
   const player = useVideoPlayer(uri, (instance) => {
     instance.loop = true;
     instance.muted = true;
   });
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     if (active) player.play();
     else player.pause();
   }, [active, player]);
-  return <VideoView player={player} style={styles.slide} contentFit="cover" nativeControls={false} />;
+  useEffect(() => {
+    const sub = player.addListener("statusChange", ({ status }) => {
+      if (status === "readyToPlay") setReady(true);
+    });
+    return () => sub.remove();
+  }, [player]);
+  return (
+    <View style={styles.slide}>
+      <VideoView player={player} style={styles.slide} contentFit="cover" nativeControls={false} />
+      {ready || !poster ? null : <Image source={{ uri: poster }} style={[styles.slide, styles.poster]} contentFit="cover" />}
+    </View>
+  );
 }
 
 export function Button({ label, onPress, tone = "ink" }: { label: string; onPress: () => void; tone?: "ink" | "ghost" | "accent" }) {
@@ -58,6 +73,7 @@ const styles = StyleSheet.create({
   fallback: { backgroundColor: "#3d342c", alignItems: "center", justifyContent: "center" },
   letter: { color: colors.white, fontFamily: fonts.display, fontSize: 16 },
   slide: { width: "100%", aspectRatio: 4 / 5, backgroundColor: colors.chip },
+  poster: { position: "absolute", left: 0, right: 0, top: 0 },
   button: { backgroundColor: colors.ink, paddingHorizontal: 16, paddingVertical: 12, alignItems: "center" },
   ghost: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line },
   accent: { backgroundColor: colors.accent },

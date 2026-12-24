@@ -12,7 +12,7 @@ type Profile = {
   username: string;
   bio: string;
   avatarUrl: string;
-  recipes: { slug: string; title: string; image: string }[];
+  recipes: { slug: string; title: string; image: string; video?: boolean }[];
 };
 
 export default function ProfileScreen() {
@@ -51,7 +51,7 @@ export default function ProfileScreen() {
       <View style={styles.grid}>
         {profile?.recipes.map((recipe) => (
           <Pressable key={recipe.slug} style={styles.tile} onPress={() => router.push(`/recipe/${recipe.slug}`)}>
-            <Image source={{ uri: mediaUrl(recipe.image) }} style={styles.image} contentFit="cover" />
+            <Image source={{ uri: mediaUrl(recipe.video && recipe.image.startsWith("/api/media/") ? `${recipe.image}/poster` : recipe.image) }} style={styles.image} contentFit="cover" />
           </Pressable>
         ))}
       </View>

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronIcon, VolumeIcon, VolumeOffIcon } from "@/components/icons";
 import { tap } from "@/lib/haptics";
+import { posterPath } from "@/lib/media-url";
 import type { Slide } from "@/lib/types";
 
 export function Carousel({ slides, label }: { slides: Slide[]; label: string }) {
@@ -108,10 +109,11 @@ function FeedVideo({ src, active, label }: { src: string; active: boolean; label
       <video
         ref={ref}
         src={src}
+        poster={posterPath(src) || undefined}
         muted={muted}
         loop
         playsInline
-        preload="metadata"
+        preload={active ? "auto" : "metadata"}
         aria-label={label}
         className="aspect-[4/5] w-full object-cover md:aspect-square"
         onTimeUpdate={(event) => {

@@ -91,8 +91,8 @@ async function Profile({
           </nav>
           <div className="mt-px">
             {tab === "dishes" ? <Grid items={dishes.map((post) => ({ href: `/p/${post.id}`, image: post.image, alt: post.imageAlt, title: post.notes || ago(post.createdAt) }))} empty="No plates yet." /> : null}
-            {tab === "recipes" ? <Grid items={recipes.map((recipe) => ({ href: `/recipes/${recipe.slug}`, image: recipe.image, alt: recipe.imageAlt, title: recipe.title, editHref: profile.isSelf ? `/recipes/${recipe.slug}/edit` : undefined }))} empty="No recipes yet." /> : null}
-            {tab === "remixes" ? <Grid items={remixes.map((recipe) => ({ href: `/recipes/${recipe.slug}`, image: recipe.image, alt: recipe.imageAlt, title: recipe.title, editHref: profile.isSelf ? `/recipes/${recipe.slug}/edit` : undefined }))} empty="No remixes yet." /> : null}
+            {tab === "recipes" ? <Grid items={recipes.map((recipe) => ({ href: `/recipes/${recipe.slug}`, image: recipe.image, alt: recipe.imageAlt, title: recipe.title, video: recipe.video, editHref: profile.isSelf ? `/recipes/${recipe.slug}/edit` : undefined }))} empty="No recipes yet." /> : null}
+            {tab === "remixes" ? <Grid items={remixes.map((recipe) => ({ href: `/recipes/${recipe.slug}`, image: recipe.image, alt: recipe.imageAlt, title: recipe.title, video: recipe.video, editHref: profile.isSelf ? `/recipes/${recipe.slug}/edit` : undefined }))} empty="No remixes yet." /> : null}
             {tab === "followers" ? <People people={profile.followerList} empty="No followers yet." /> : null}
             {tab === "following" ? <People people={profile.followingList} empty="Not following anyone yet." /> : null}
           </div>
@@ -139,7 +139,7 @@ function Tab({ href, active, label }: { href: string; active: boolean; label: st
   );
 }
 
-function Grid({ items, empty }: { items: { href: string; image: string; alt: string; title: string; editHref?: string }[]; empty: string }) {
+function Grid({ items, empty }: { items: { href: string; image: string; alt: string; title: string; video?: boolean; editHref?: string }[]; empty: string }) {
   if (items.length === 0) return <p className="py-8 text-sm text-muted">{empty}</p>;
   return (
     <ul className="grid grid-cols-3 gap-px bg-line">
@@ -151,7 +151,7 @@ function Grid({ items, empty }: { items: { href: string; image: string; alt: str
             </Link>
           ) : null}
           <Link href={item.href} className="block">
-            <Photo src={item.image} alt={item.alt} className="aspect-square" />
+            <Photo src={item.image} alt={item.alt} video={item.video} className="aspect-square" />
           </Link>
         </li>
       ))}

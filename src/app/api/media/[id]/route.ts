@@ -3,17 +3,16 @@ import { prepareDb } from "@/lib/auth";
 import { toBytes } from "@/lib/bytes";
 
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { id } = await ctx.params;
-  if (!/^med_[a-f0-9]{32}$/.test(id)) return new Response("Not found", { status: 404 });
-  await prepareDb();
-  const meta = await one<{ mime: string; size: number }>(
-    `select mime, octet_length(bytes)::int as size from media where id = $1`,
-    [id],
-  );
-  if (!meta || meta.size <= 0) return new Response("Not found", { status: 404 });
-  const size = Number(meta.size);
-  const range = parseRange(req.headers.get("range"), size);
-  if (req.headers.has("range") && !range) {
+  const loaded = await loadMeta(ctx);
+  if (!loaded) return new Response("Not found", { status: 404 });
+  const { id, mime, size } = loaded;
+  const etag = `"${id}-${size}"`;
+  const rangeHeader = req.headers.get("range");
+  if (!rangeHeader && req.headers.get("if-none-match") === etag) {
+    return new Response(null, { status: 304, headers: cacheHeaders(mime, size, etag) });
+  }
+  const range = parseRange(rangeHeader, size);
+  if (rangeHeader && !range) {
     return new Response(null, {
       status: 416,
       headers: { "content-range": `bytes */${size}`, "accept-ranges": "bytes" },
@@ -28,20 +27,45 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   );
   const bytes = toBytes(row?.bytes);
   if (bytes.byteLength === 0) return new Response("Not found", { status: 404 });
-  const headers = new Headers({
-    "content-type": meta.mime,
-    "content-length": String(bytes.byteLength),
-    "accept-ranges": "bytes",
-    "cache-control": "public, max-age=3600",
-    "x-content-type-options": "nosniff",
-  });
+  const headers = cacheHeaders(mime, bytes.byteLength, etag);
   if (range) headers.set("content-range", `bytes ${start}-${start + bytes.byteLength - 1}/${size}`);
   return new Response(new Uint8Array(bytes), { status: range ? 206 : 200, headers });
 }
 
 export async function HEAD(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const res = await GET(req, ctx);
-  return new Response(null, { status: res.status, headers: res.headers });
+  const loaded = await loadMeta(ctx);
+  if (!loaded) return new Response(null, { status: 404 });
+  const etag = `"${loaded.id}-${loaded.size}"`;
+  const range = parseRange(req.headers.get("range"), loaded.size);
+  if (req.headers.has("range") && !range) {
+    return new Response(null, { status: 416, headers: { "content-range": `bytes */${loaded.size}`, "accept-ranges": "bytes" } });
+  }
+  const headers = cacheHeaders(loaded.mime, range ? range.end - range.start + 1 : loaded.size, etag);
+  if (range) headers.set("content-range", `bytes ${range.start}-${range.end}/${loaded.size}`);
+  return new Response(null, { status: range ? 206 : 200, headers });
+}
+
+async function loadMeta(ctx: { params: Promise<{ id: string }> }) {
+  const { id } = await ctx.params;
+  if (!/^med_[a-f0-9]{32}$/.test(id)) return null;
+  await prepareDb();
+  const meta = await one<{ mime: string; size: number }>(
+    `select mime, octet_length(bytes)::int as size from media where id = $1`,
+    [id],
+  );
+  if (!meta || meta.size <= 0) return null;
+  return { id, mime: meta.mime, size: Number(meta.size) };
+}
+
+function cacheHeaders(mime: string, length: number, etag: string) {
+  return new Headers({
+    "content-type": mime,
+    "content-length": String(length),
+    "accept-ranges": "bytes",
+    "cache-control": "public, max-age=31536000, immutable",
+    etag,
+    "x-content-type-options": "nosniff",
+  });
 }
 
 function parseRange(header: string | null, size: number): { start: number; end: number } | null {
