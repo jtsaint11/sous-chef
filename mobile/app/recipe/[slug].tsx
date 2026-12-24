@@ -10,7 +10,8 @@ import { clipsOf } from "../../src/types";
 import { BackButton, useScreenTop } from "../../src/back-button";
 import { Avatar, Button, SlideView } from "../../src/ui";
 import { List, MessageCircle, ListOrdered } from "lucide-react-native";
-import { LikeHat } from "../../src/like-hat";
+import { LikeHat, likeHaptic } from "../../src/like-hat";
+import { SaveBook, saveHaptic } from "../../src/save-book";
 import { prefetchRecipeClips } from "../../src/video-cache";
 
 export default function RecipeScreen() {
@@ -38,13 +39,27 @@ export default function RecipeScreen() {
 
   async function like() {
     if (!recipe) return;
-    await api("/api/mobile/like", { method: "POST", body: JSON.stringify({ targetType: "recipe", targetId: recipe.id, on: !recipe.liked }) });
-    await load();
+    const on = !recipe.liked;
+    setRecipe({ ...recipe, liked: on, likeCount: Math.max(0, recipe.likeCount + (on ? 1 : -1)) });
+    likeHaptic(on);
+    try {
+      await api("/api/mobile/like", { method: "POST", body: JSON.stringify({ targetType: "recipe", targetId: recipe.id, on }) });
+      await load();
+    } catch {
+      await load();
+    }
   }
 
   async function save() {
     if (!recipe) return;
-    await api("/api/mobile/save", { method: "POST", body: JSON.stringify({ targetType: "recipe", targetId: recipe.id, on: true }) });
+    const on = !recipe.bookmarked;
+    setRecipe({ ...recipe, bookmarked: on });
+    saveHaptic(on);
+    try {
+      await api("/api/mobile/save", { method: "POST", body: JSON.stringify({ targetType: "recipe", targetId: recipe.id, on }) });
+    } catch {
+      await load();
+    }
   }
 
   async function sendComment() {
@@ -99,7 +114,9 @@ export default function RecipeScreen() {
           <LikeHat liked={recipe.liked} color={colors.ink} size={22} />
           <Text style={[styles.likeCount, recipe.liked ? { color: "#E85D04" } : null]}>{recipe.likeCount}</Text>
         </Pressable>
-        <Button label="Save" tone="ghost" onPress={() => void save()} />
+        <Pressable accessibilityLabel={recipe.bookmarked ? "Unsave" : "Save"} onPress={() => void save()} style={styles.like}>
+          <SaveBook saved={Boolean(recipe.bookmarked)} color={colors.ink} size={22} />
+        </Pressable>
         <Button label="Cook" onPress={() => router.push(`/recipe/${recipe.slug}/cook`)} />
         <SendButton targetType="recipe" targetId={recipe.id} />
       </View>

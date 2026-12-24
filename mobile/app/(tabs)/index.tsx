@@ -1,6 +1,5 @@
-import * as Haptics from "expo-haptics";
 import { useFocusEffect, useRouter } from "expo-router";
-import { Bell, Bookmark, MessageCircle, Search } from "lucide-react-native";
+import { Bell, MessageCircle, Search } from "lucide-react-native";
 import { SendButton } from "../../src/send";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
@@ -12,9 +11,8 @@ import type { FeedItem, Slide } from "../../src/types";
 import { useScreenTop } from "../../src/back-button";
 import { Avatar, SlideView, Wordmark } from "../../src/ui";
 import { BitesTray, type BiteTrayData } from "../../src/bites";
-import { LikeHat } from "../../src/like-hat";
-
-const accent = "#D9531E";
+import { LikeHat, likeHaptic } from "../../src/like-hat";
+import { SaveBook, saveHaptic } from "../../src/save-book";
 
 function ago(iso?: string) {
   const { colors } = useTheme();
@@ -156,8 +154,8 @@ function FeedCard({ item, signedIn, onChange }: { item: FeedItem; signedIn: bool
     const on = force ?? !liked;
     setLiked(on);
     setLikes((count) => Math.max(0, count + (on === liked ? 0 : on ? 1 : -1)));
+    likeHaptic(on);
     await api("/api/mobile/like", { method: "POST", body: JSON.stringify({ targetType: item.kind, targetId: item.id, on }) });
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     await onChange();
   }
 
@@ -165,6 +163,7 @@ function FeedCard({ item, signedIn, onChange }: { item: FeedItem; signedIn: bool
     if (!signedIn) return;
     const on = !saved;
     setSaved(on);
+    saveHaptic(on);
     await api("/api/mobile/save", { method: "POST", body: JSON.stringify({ targetType: item.kind, targetId: item.id, on }) });
   }
 
@@ -229,7 +228,7 @@ function FeedCard({ item, signedIn, onChange }: { item: FeedItem; signedIn: bool
           <Text style={styles.count}>{item.commentCount}</Text>
         </Pressable>
         <Pressable accessibilityLabel={saved ? "Unsave" : "Save"} onPress={() => void save()} style={styles.action}>
-          <Bookmark size={18} color={saved ? accent : ink} fill={saved ? accent : "transparent"} strokeWidth={1.6} />
+          <SaveBook saved={saved} color={ink} size={20} />
         </Pressable>
         <SendButton targetType={item.kind} targetId={item.id} />
       </View>

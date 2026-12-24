@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { HeartIcon } from "@/components/icons";
 import { act } from "@/lib/client";
+import { tap } from "@/lib/haptics";
 
 function signIn(router: ReturnType<typeof useRouter>) {
   const next = window.location.pathname + window.location.search;
@@ -29,6 +30,7 @@ export function LikeButton({
   const on = optimistic ? optimistic.liked : liked;
   const n = optimistic ? optimistic.count : count;
   const [error, setError] = useState("");
+  const [pop, setPop] = useState(false);
 
   async function toggle() {
     if (!signedIn) {
@@ -37,6 +39,10 @@ export function LikeButton({
     }
     const next = !on;
     setPending({ id: targetId, liked: next, count: Math.max(0, n + (next ? 1 : -1)) });
+    if (next) {
+      tap(18);
+      setPop(true);
+    }
     setError("");
     try {
       await act({ type: next ? "like" : "unlike", targetType, targetId });
@@ -50,7 +56,9 @@ export function LikeButton({
   return (
     <span className="inline-flex flex-col">
       <button type="button" className={`inline-flex items-center gap-1 text-sm font-semibold ${on ? "text-[#E85D04]" : "text-ink"}`} aria-pressed={on} onClick={toggle}>
-        <HeartIcon filled={on} size={18} />
+        <span className={`like-hat ${pop ? "like-hat-pop" : ""}`} onAnimationEnd={() => setPop(false)}>
+          <HeartIcon filled={on} size={18} />
+        </span>
         <span className="nums">{n}</span>
       </button>
       {error ? <span className="mt-1 text-xs text-terra">{error}</span> : null}

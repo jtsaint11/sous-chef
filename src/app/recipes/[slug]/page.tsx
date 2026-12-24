@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Carousel } from "@/components/carousel";
 import { BlockButton, FollowButton, LikeButton, ReportButton, SubmitButton } from "@/components/engage";
 import { IngredientList } from "@/components/ingredients";
-import { SendButton } from "@/components/share";
+import { SaveButton, SendButton } from "@/components/share";
 import { Thread } from "@/components/thread";
 import { ListIcon, MessageIcon, PencilIcon, StepsIcon } from "@/components/icons";
 import { RecipeSection } from "@/components/recipe-section";
@@ -77,6 +77,7 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
         <div className="flex items-center gap-3">
           {recipe.isAuthor ? null : <FollowButton username={recipe.author.username} following={recipe.following} signedIn={signedIn} variant="text" />}
           <LikeButton targetType="recipe" targetId={recipe.id} liked={recipe.liked} count={recipe.likeCount} signedIn={signedIn} />
+          <SaveButton saved={recipe.bookmarked} signedIn={signedIn} targetType="recipe" targetId={recipe.id} />
           <SendButton signedIn={signedIn} targetType="recipe" targetId={recipe.id} />
         </div>
       </div>

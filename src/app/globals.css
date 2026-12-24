@@ -267,9 +267,63 @@ html.dark ::selection {
   100% { transform: translateY(120px) rotate(180deg); opacity: 0; }
 }
 
+.like-hat {
+  position: relative;
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+}
+
+.like-hat-pop svg {
+  animation: like-hat-pop 320ms cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+
+.like-hat-pop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid #e85d04;
+  border-radius: 999px;
+  pointer-events: none;
+  animation: like-hat-halo 320ms ease-out forwards;
+}
+
+@keyframes like-hat-pop {
+  0% { transform: scale(1) rotate(0deg); }
+  35% { transform: scale(1.38) rotate(-10deg); }
+  70% { transform: scale(0.92) rotate(4deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes like-hat-halo {
+  0% { transform: scale(0.6); opacity: 0.55; }
+  100% { transform: scale(1.8); opacity: 0; }
+}
+
+.save-book {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+}
+
+.save-book-pop svg {
+  animation: save-book-pop 280ms cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+
+@keyframes save-book-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.28); }
+  75% { transform: scale(0.94); }
+  100% { transform: scale(1); }
+}
+
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .tap, .tap:active, .press, .press:active, .skeleton, .drawer-in { transition: none; transform: none; animation: none; }
+  .tap, .tap:active, .press, .press:active, .skeleton, .drawer-in, .like-hat-pop svg, .like-hat-pop::after, .save-book-pop svg { transition: none; transform: none; animation: none; }
 }
