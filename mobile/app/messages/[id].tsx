@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { api, mediaUrl } from "../../src/api";
 import { colors, fonts } from "../../src/theme";
+import { BackButton, useScreenTop } from "../../src/back-button";
 import { Button } from "../../src/ui";
 
 type Share = { type: "recipe" | "post"; id: string; title: string; image: string; href: string; minutes: number; author: string };
@@ -14,6 +15,7 @@ export default function ThreadScreen() {
   const router = useRouter();
   const [thread, setThread] = useState<Thread | null>(null);
   const [body, setBody] = useState("");
+  const top = useScreenTop();
 
   async function load() {
     const data = await api<{ thread: Thread }>(`/api/mobile/messages/${id}`);
@@ -36,8 +38,8 @@ export default function ThreadScreen() {
   }
 
   return (
-    <View style={styles.page}>
-      <Pressable onPress={() => router.back()}><Text style={styles.back}>Messages</Text></Pressable>
+    <View style={[styles.page, { paddingTop: top }]}>
+      <BackButton label="Messages" />
       <Text style={styles.title}>{thread?.displayName ?? "Conversation"}</Text>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 8, paddingBottom: 16 }}>
         {thread?.messages.map((message) => (
@@ -62,8 +64,7 @@ export default function ThreadScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.paper, padding: 16, paddingTop: 64, gap: 10 },
-  back: { color: colors.accent, fontWeight: "600" },
+  page: { flex: 1, backgroundColor: colors.paper, padding: 16, gap: 10 },
   title: { fontFamily: fonts.display, fontSize: 32, color: colors.ink },
   bubble: { maxWidth: "82%", padding: 12 },
   mine: { alignSelf: "flex-end", backgroundColor: colors.ink },

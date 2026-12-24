@@ -5,6 +5,7 @@ import { api } from "../../src/api";
 import { RecipeThumb } from "../../src/thumb";
 import { useSession } from "../../src/session";
 import { colors, fonts } from "../../src/theme";
+import { useScreenTop } from "../../src/back-button";
 import { Avatar, Button } from "../../src/ui";
 
 type Profile = {
@@ -19,6 +20,7 @@ export default function ProfileScreen() {
   const { user } = useSession();
   const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
+  const top = useScreenTop();
 
   useEffect(() => {
     if (!user) return;
@@ -27,7 +29,7 @@ export default function ProfileScreen() {
 
   if (!user) {
     return (
-      <View style={styles.page}>
+      <View style={[styles.page, { paddingTop: top }]}>
         <Text style={styles.title}>Profile</Text>
         <Button label="Sign in" onPress={() => router.push("/sign-in")} />
       </View>
@@ -35,7 +37,7 @@ export default function ProfileScreen() {
   }
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+    <ScrollView style={[styles.page, { paddingTop: top }]} contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <Avatar name={user.displayName} uri={profile?.avatarUrl || user.avatarUrl} size={72} />
         <View style={{ flex: 1 }}>
@@ -60,7 +62,7 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.paper, padding: 16, paddingTop: 64 },
+  page: { flex: 1, backgroundColor: colors.paper, padding: 16 },
   content: { paddingBottom: 40 },
   header: { flexDirection: "row", gap: 14, alignItems: "center" },
   title: { fontFamily: fonts.display, fontSize: 32, color: colors.ink },

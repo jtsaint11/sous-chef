@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput } from "react-native";
 import { Image } from "expo-image";
 import { api, mediaUrl } from "../../src/api";
+import { BackButton, useScreenTop } from "../../src/back-button";
 import { colors, fonts } from "../../src/theme";
 
 type Saved = { kind: "recipe" | "post"; id: string; title: string; image: string; href: string; note: string };
@@ -12,6 +13,7 @@ export default function CollectionScreen() {
   const router = useRouter();
   const [saved, setSaved] = useState<Saved[]>([]);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const top = useScreenTop();
 
   useEffect(() => {
     api<{ saved: Saved[] }>(`/api/mobile/cookbook?collection=${id}`).then((data) => {
@@ -28,8 +30,8 @@ export default function CollectionScreen() {
   }
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <Pressable onPress={() => router.back()}><Text style={styles.back}>Cookbook</Text></Pressable>
+    <ScrollView style={styles.page} contentContainerStyle={[styles.content, { paddingTop: top }]}>
+      <BackButton label="Cookbook" />
       <Text style={styles.title}>Collection</Text>
       {saved.map((item) => (
         <Pressable key={`${item.kind}-${item.id}`} style={styles.card} onPress={() => item.href.startsWith("/recipes/") && router.push(`/recipe/${item.href.slice(9)}`)}>
@@ -51,8 +53,7 @@ export default function CollectionScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
-  content: { padding: 16, paddingTop: 64, gap: 14 },
-  back: { color: colors.accent, fontWeight: "600" },
+  content: { padding: 16, gap: 14 },
   title: { fontFamily: fonts.display, fontSize: 36, color: colors.ink },
   card: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, padding: 10 },
   image: { width: "100%", aspectRatio: 4 / 5, backgroundColor: colors.chip },

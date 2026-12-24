@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
+import { BackLink } from "@/components/back-link";
 import { RecipeForm, type RecipeDraft } from "@/components/recipe-composer";
 import { getCurrentUser } from "@/lib/auth";
 import { getRecipe } from "@/lib/data";
@@ -27,9 +27,9 @@ async function Editor({ params }: { params: Promise<{ slug: string }> }) {
       <div className="mx-auto max-w-lg">
         <h1 className="font-display text-4xl">You can&apos;t edit this</h1>
         <p className="mt-2 text-muted">Only the author can change this recipe.</p>
-        <Link href={`/recipes/${recipe.slug}`} className="mt-4 inline-block text-sm font-semibold text-terra">
-          Back to the recipe
-        </Link>
+        <div className="mt-4">
+          <BackLink href={`/recipes/${recipe.slug}`} label="Back to the recipe" />
+        </div>
       </div>
     );
   }
@@ -66,7 +66,8 @@ async function Editor({ params }: { params: Promise<{ slug: string }> }) {
   };
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="font-display text-3xl">Edit recipe</h1>
+      <BackLink href={`/recipes/${recipe.slug}`} label="Back to the recipe" />
+      <h1 className="mt-4 font-display text-3xl">Edit recipe</h1>
       <p className="mt-1 mb-3 text-sm text-muted">Change the words, the method, or the pictures. The link and the comments stay.</p>
       <RecipeForm draft={draft} challengeOpen={false} editing />
     </div>

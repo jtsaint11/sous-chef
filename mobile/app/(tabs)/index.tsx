@@ -8,10 +8,12 @@ import { api } from "../../src/api";
 import { useSession } from "../../src/session";
 import { colors, fonts } from "../../src/theme";
 import type { FeedItem, Slide } from "../../src/types";
+import { useScreenTop } from "../../src/back-button";
 import { Avatar, SlideView, Wordmark } from "../../src/ui";
 
 export default function HomeScreen() {
   const { user } = useSession();
+  const top = useScreenTop();
   const [tab, setTab] = useState<"for-you" | "following">("for-you");
   const [items, setItems] = useState<FeedItem[]>([]);
   const [error, setError] = useState("");
@@ -31,7 +33,7 @@ export default function HomeScreen() {
   }, [load]);
 
   return (
-    <View style={styles.page}>
+    <View style={[styles.page, { paddingTop: top }]}>
       <View style={styles.header}>
         <Wordmark />
         <View style={styles.tabs}>
@@ -119,7 +121,7 @@ function FeedCard({ item, signedIn, onChange }: { item: FeedItem; signedIn: bool
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.paper, paddingTop: 58 },
+  page: { flex: 1, backgroundColor: colors.paper },
   header: { paddingHorizontal: 16, paddingBottom: 8, gap: 10 },
   tabs: { flexDirection: "row", gap: 18 },
   tab: { color: colors.muted, fontWeight: "600" },

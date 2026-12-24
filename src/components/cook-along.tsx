@@ -148,7 +148,7 @@ export function CookAlong({
   return (
     <div className="fixed inset-0 z-[80] flex flex-col bg-[#121110] text-[#f6efe6]" onPointerDown={wake === "denied" ? armWake : undefined}>
       <header className="flex items-center justify-between gap-3 px-4 pb-2 pt-4 sm:px-8">
-        <Link href={`/recipes/${slug}`} className="text-sm font-semibold text-[#e7d9c9]">
+        <Link href={`/recipes/${slug}`} className="inline-flex min-h-[38px] items-center rounded-full border border-white/25 px-3.5 text-sm font-semibold text-[#f6efe6]">
           Exit
         </Link>
         <p className="truncate font-display text-lg">{title}</p>

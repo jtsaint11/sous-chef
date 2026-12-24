@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../src/api";
+import { BackButton, useScreenTop } from "../../../src/back-button";
 import { fonts } from "../../../src/theme";
 import { StepClipReel } from "../../../src/step-clip";
 import { clipsOf, type Recipe } from "../../../src/types";
@@ -13,6 +14,7 @@ export default function CookScreen() {
   const router = useRouter();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [index, setIndex] = useState(0);
+  const top = useScreenTop();
 
   useEffect(() => {
     api<{ recipe: Recipe }>(`/api/mobile/recipes/${slug}`).then((data) => setRecipe(data.recipe)).catch(() => undefined);
@@ -23,9 +25,9 @@ export default function CookScreen() {
   const body = index === 0 ? "Ingredients" : index > last ? "Done" : steps[index - 1]?.body;
 
   return (
-    <View style={styles.page}>
+    <View style={[styles.page, { paddingTop: top }]}>
       <View style={styles.top}>
-        <Pressable onPress={() => router.back()}><Text style={styles.exit}>Exit</Text></Pressable>
+        <BackButton label="Back" tone="cook" flush />
         <Text style={styles.name} numberOfLines={1}>{recipe?.title ?? ""}</Text>
         <Text style={styles.exit}>{index === 0 ? "Start" : index > last ? "Done" : `${index} / ${last}`}</Text>
       </View>
@@ -57,7 +59,7 @@ export default function CookScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: "#121110", paddingTop: 64, paddingHorizontal: 20 },
+  page: { flex: 1, backgroundColor: "#121110", paddingHorizontal: 20 },
   top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 },
   exit: { color: "#e7d9c9", fontWeight: "600" },
   name: { flex: 1, textAlign: "center", color: "#f6efe6", fontFamily: fonts.display, fontSize: 18 },

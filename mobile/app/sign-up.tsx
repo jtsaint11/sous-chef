@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput } from "react-native";
 import { useSession } from "../src/session";
 import { colors, fonts } from "../src/theme";
+import { useScreenTop } from "../src/back-button";
 import { Button, Wordmark } from "../src/ui";
 
 const NEIGHBORHOODS = ["Seminole Heights", "Hyde Park", "Ybor City", "West Tampa", "St. Pete", "Tampa Heights", "Davis Islands", "Channelside", "South Tampa", "Gulfport"];
@@ -12,6 +13,7 @@ export default function SignUp() {
   const router = useRouter();
   const [form, setForm] = useState({ email: "", password: "", username: "", displayName: "", neighborhood: "Hyde Park", role: "home_cook", bio: "" });
   const [error, setError] = useState("");
+  const top = useScreenTop(20);
 
   function set(key: keyof typeof form, value: string) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -28,7 +30,7 @@ export default function SignUp() {
   }
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.page} contentContainerStyle={[styles.content, { paddingTop: top }]}>
       <Wordmark />
       <Text style={styles.title}>Pull up a chair</Text>
       <TextInput style={styles.input} placeholder="Name" placeholderTextColor={colors.muted} value={form.displayName} onChangeText={(value) => set("displayName", value)} />
@@ -60,7 +62,7 @@ function ViewRow({ role, onRole }: { role: string; onRole: (role: string) => voi
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
-  content: { padding: 24, paddingTop: 84, gap: 12, paddingBottom: 48 },
+  content: { padding: 24, gap: 12, paddingBottom: 48 },
   title: { fontFamily: fonts.display, fontSize: 40, color: colors.ink, marginTop: 18 },
   input: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, padding: 14, color: colors.ink },
   label: { color: colors.muted, fontSize: 13 },

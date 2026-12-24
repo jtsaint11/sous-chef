@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, Text, TextInput } from "react-native";
 import { api, uploadAvatar } from "../src/api";
 import { useSession } from "../src/session";
 import { colors, fonts } from "../src/theme";
+import { BackButton, useScreenTop } from "../src/back-button";
 import { Button } from "../src/ui";
 
 export default function SettingsScreen() {
@@ -14,6 +15,7 @@ export default function SettingsScreen() {
   const [bio, setBio] = useState(user?.bio ?? "");
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState(false);
+  const top = useScreenTop();
 
   async function save() {
     setError("");
@@ -50,7 +52,8 @@ export default function SettingsScreen() {
   }
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.page} contentContainerStyle={[styles.content, { paddingTop: top }]}>
+      <BackButton />
       <Text style={styles.title}>Settings</Text>
       <Button label="Change photo" tone="ghost" onPress={() => void photo()} />
       <TextInput style={styles.input} value={displayName} onChangeText={setDisplayName} placeholder="Display name" placeholderTextColor={colors.muted} />
@@ -73,7 +76,7 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
-  content: { padding: 16, paddingTop: 64, gap: 12 },
+  content: { padding: 16, gap: 12 },
   title: { fontFamily: fonts.display, fontSize: 40, color: colors.ink },
   input: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, padding: 12, color: colors.ink },
   area: { minHeight: 90, textAlignVertical: "top" },

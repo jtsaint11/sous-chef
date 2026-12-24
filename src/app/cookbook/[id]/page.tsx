@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
+import { BackLink } from "@/components/back-link";
 import { CollectionEditor, SavedBoard } from "@/components/cookbook";
 import { getCurrentUser } from "@/lib/auth";
 import { collectionName, listCollections, listSaved } from "@/lib/social";
@@ -27,7 +27,7 @@ async function Collection({ params }: { params: Promise<{ id: string }> }) {
   if (!name) notFound();
   return (
     <div className="mx-auto max-w-[640px] pb-2">
-      <Link href="/cookbook" className="text-sm font-semibold text-muted">Cookbook</Link>
+      <BackLink href="/cookbook" label="Cookbook" />
       <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-4xl tracking-[-0.03em]">{name}</h1>

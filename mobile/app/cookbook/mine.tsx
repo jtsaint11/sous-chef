@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "../../src/api";
 import { RecipeThumb } from "../../src/thumb";
 import { colors, fonts } from "../../src/theme";
+import { BackButton, useScreenTop } from "../../src/back-button";
 import { Button } from "../../src/ui";
 
 type OwnRecipe = { id: string; slug: string; title: string; image: string; video: boolean };
@@ -11,6 +12,7 @@ type OwnRecipe = { id: string; slug: string; title: string; image: string; video
 export default function MyRecipesScreen() {
   const router = useRouter();
   const [recipes, setRecipes] = useState<OwnRecipe[] | null>(null);
+  const top = useScreenTop();
 
   useEffect(() => {
     api<{ mine: { recipes: OwnRecipe[] } }>("/api/mobile/cookbook")
@@ -19,8 +21,8 @@ export default function MyRecipesScreen() {
   }, []);
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <Pressable onPress={() => router.back()}><Text style={styles.back}>Cookbook</Text></Pressable>
+    <ScrollView style={styles.page} contentContainerStyle={[styles.content, { paddingTop: top }]}>
+      <BackButton label="Cookbook" />
       <View style={styles.heading}>
         <Text style={styles.title}>My Recipes</Text>
         <Text style={styles.meta}>{recipes?.length ?? 0}</Text>
@@ -46,8 +48,7 @@ export default function MyRecipesScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
-  content: { padding: 16, paddingTop: 64, paddingBottom: 40 },
-  back: { color: colors.accent, fontWeight: "600" },
+  content: { padding: 16, paddingBottom: 40 },
   heading: { marginTop: 12, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
   title: { fontFamily: fonts.display, fontSize: 40, color: colors.ink },
   meta: { color: colors.muted },

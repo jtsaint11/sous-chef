@@ -3,6 +3,7 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SessionProvider } from "../src/session";
 import { colors } from "../src/theme";
 
@@ -15,20 +16,22 @@ export default function RootLayout() {
   }, [loaded]);
   if (!loaded) return null;
   return (
-    <SessionProvider>
-      <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="sign-in" />
-        <Stack.Screen name="sign-up" />
-        <Stack.Screen name="recipe/[slug]" />
-        <Stack.Screen name="recipe/[slug]/cook" />
-        <Stack.Screen name="recipe/[slug]/edit" />
-        <Stack.Screen name="messages/[id]" />
-        <Stack.Screen name="user/[username]" />
-        <Stack.Screen name="cookbook/[id]" />
-        <Stack.Screen name="settings" />
-      </Stack>
-    </SessionProvider>
+    <SafeAreaProvider>
+      <SessionProvider>
+        <StatusBar style="dark" />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="sign-in" />
+          <Stack.Screen name="sign-up" />
+          <Stack.Screen name="recipe/[slug]" />
+          <Stack.Screen name="recipe/[slug]/cook" />
+          <Stack.Screen name="recipe/[slug]/edit" />
+          <Stack.Screen name="messages/[id]" />
+          <Stack.Screen name="user/[username]" />
+          <Stack.Screen name="cookbook/[id]" />
+          <Stack.Screen name="settings" />
+        </Stack>
+      </SessionProvider>
+    </SafeAreaProvider>
   );
 }

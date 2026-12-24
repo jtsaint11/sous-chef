@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { api, mediaUrl } from "../../src/api";
 import { colors, fonts } from "../../src/theme";
+import { useScreenTop } from "../../src/back-button";
 import { Button } from "../../src/ui";
 import { Image } from "expo-image";
 
@@ -17,6 +18,7 @@ export default function CookbookScreen() {
   const [mine, setMine] = useState<OwnRecipe[]>([]);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
+  const top = useScreenTop();
 
   const load = useCallback(async () => {
     try {
@@ -41,7 +43,7 @@ export default function CookbookScreen() {
   }
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.page} contentContainerStyle={[styles.content, { paddingTop: top }]}>
       <Text style={styles.title}>Cookbook</Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <View style={styles.row}>
@@ -73,7 +75,7 @@ export default function CookbookScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
-  content: { padding: 16, paddingTop: 64, paddingBottom: 40 },
+  content: { padding: 16, paddingBottom: 40 },
   title: { fontFamily: fonts.display, fontSize: 40, color: colors.ink },
   error: { color: colors.accent, marginTop: 8 },
   row: { flexDirection: "row", gap: 8, marginTop: 16, alignItems: "center" },

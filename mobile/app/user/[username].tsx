@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "../../src/api";
 import { RecipeThumb } from "../../src/thumb";
 import { colors, fonts } from "../../src/theme";
+import { BackButton, useScreenTop } from "../../src/back-button";
 import { Avatar, Button } from "../../src/ui";
 
 type Profile = {
@@ -21,6 +22,7 @@ export default function UserScreen() {
   const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState("");
+  const top = useScreenTop();
 
   async function load() {
     const data = await api<{ profile: Profile }>(`/api/mobile/users/${username}`);
@@ -49,8 +51,8 @@ export default function UserScreen() {
   }
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <Pressable onPress={() => router.back()}><Text style={styles.back}>Back</Text></Pressable>
+    <ScrollView style={styles.page} contentContainerStyle={[styles.content, { paddingTop: top }]}>
+      <BackButton />
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {profile ? (
         <>
@@ -82,8 +84,7 @@ export default function UserScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
-  content: { padding: 16, paddingTop: 64, paddingBottom: 40 },
-  back: { color: colors.accent, fontWeight: "600" },
+  content: { padding: 16, paddingBottom: 40 },
   header: { flexDirection: "row", gap: 14, alignItems: "center", marginTop: 12 },
   title: { fontFamily: fonts.display, fontSize: 32, color: colors.ink },
   handle: { color: colors.muted },

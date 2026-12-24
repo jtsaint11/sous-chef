@@ -7,12 +7,14 @@ import type { Recipe } from "../../src/types";
 import { SendButton } from "../../src/send";
 import { StepClipStrip } from "../../src/step-clip";
 import { clipsOf } from "../../src/types";
+import { BackButton, useScreenTop } from "../../src/back-button";
 import { Avatar, Button, SlideView } from "../../src/ui";
 
 export default function RecipeScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
   const { width } = useWindowDimensions();
+  const top = useScreenTop();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [index, setIndex] = useState(0);
   const [checked, setChecked] = useState<Record<number, boolean>>({});
@@ -59,7 +61,8 @@ export default function RecipeScreen() {
 
   if (!recipe) {
     return (
-      <View style={styles.page}>
+      <View style={[styles.page, { paddingTop: top, paddingHorizontal: 16 }]}>
+        <BackButton />
         <Text style={styles.error}>{error || "Loading"}</Text>
       </View>
     );
@@ -68,8 +71,8 @@ export default function RecipeScreen() {
   const slides = recipe.media.length ? recipe.media : [{ url: recipe.image, kind: "image" as const }];
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <Pressable onPress={() => router.back()}><Text style={styles.back}>Back</Text></Pressable>
+    <ScrollView style={styles.page} contentContainerStyle={[styles.content, { paddingTop: top }]}>
+      <BackButton />
       <Text style={styles.kicker}>{recipe.tags.slice(0, 3).join(" · ")}</Text>
       <Text style={styles.title}>{recipe.title}</Text>
       <Pressable style={styles.byline} onPress={() => router.push(`/user/${recipe.author.username}`)}>
@@ -122,8 +125,7 @@ export default function RecipeScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
-  content: { padding: 16, paddingTop: 64, paddingBottom: 48, gap: 8 },
-  back: { color: colors.accent, fontWeight: "600" },
+  content: { padding: 16, paddingBottom: 48, gap: 8 },
   kicker: { color: colors.muted, letterSpacing: 1.4, textTransform: "uppercase", fontSize: 11, fontWeight: "700" },
   title: { fontFamily: fonts.display, fontSize: 40, color: colors.ink, lineHeight: 42 },
   byline: { flexDirection: "row", alignItems: "center", gap: 10 },
@@ -136,5 +138,5 @@ const styles = StyleSheet.create({
   checked: { color: colors.muted, textDecorationLine: "line-through" },
   step: { color: colors.ink, lineHeight: 22, marginBottom: 8 },
   input: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, padding: 12, color: colors.ink },
-  error: { color: colors.accent, padding: 24, paddingTop: 80 },
+  error: { color: colors.accent },
 });

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { BackLink } from "@/components/back-link";
 import { Photo } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { listOwnRecipes } from "@/lib/social";
@@ -21,7 +22,7 @@ async function Mine() {
   const recipes = await listOwnRecipes(user.id);
   return (
     <div className="mx-auto max-w-[640px] pb-2">
-      <Link href="/cookbook" className="text-sm font-semibold text-muted">Cookbook</Link>
+      <BackLink href="/cookbook" label="Cookbook" />
       <div className="mt-2 flex items-end justify-between gap-3">
         <h1 className="font-display text-4xl tracking-[-0.03em]">My Recipes</h1>
         <p className="nums text-sm text-muted">{recipes.length}</p>

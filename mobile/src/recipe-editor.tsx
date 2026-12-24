@@ -2,6 +2,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { api, uploadPhoto, uploadVideo } from "./api";
+import { BackButton, useScreenTop } from "./back-button";
 import { StepClipField } from "./step-clip";
 import { colors, fonts } from "./theme";
 import { RecipeThumb } from "./thumb";
@@ -85,13 +86,16 @@ export function RecipeEditor({
   heading,
   submitLabel,
   onSubmit,
+  showBack = false,
 }: {
   value: RecipeEditorValue;
   onChange: (value: RecipeEditorValue) => void;
   heading: string;
   submitLabel: string;
   onSubmit: () => Promise<void>;
+  showBack?: boolean;
 }) {
+  const top = useScreenTop();
   const [query, setQuery] = useState("");
   const [catalog, setCatalog] = useState<{ name: string; amount: string; unit: string; note: string }[]>([]);
   const [error, setError] = useState("");
@@ -178,7 +182,8 @@ export function RecipeEditor({
   }
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.page} contentContainerStyle={[styles.content, { paddingTop: top }]}>
+      {showBack ? <BackButton label="Cancel" /> : null}
       <Text style={styles.title}>{heading}</Text>
       <TextInput style={styles.input} placeholder="Title" placeholderTextColor={colors.muted} value={value.title} onChangeText={(title) => patch({ title })} />
       <TextInput style={[styles.input, styles.area]} multiline placeholder="Story" placeholderTextColor={colors.muted} value={value.description} onChangeText={(description) => patch({ description })} />
@@ -268,7 +273,7 @@ export function RecipeEditor({
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
-  content: { padding: 16, paddingTop: 64, gap: 10, paddingBottom: 48 },
+  content: { padding: 16, gap: 10, paddingBottom: 48 },
   title: { fontFamily: fonts.display, fontSize: 40, color: colors.ink },
   input: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, padding: 12, color: colors.ink },
   area: { minHeight: 80, textAlignVertical: "top" },

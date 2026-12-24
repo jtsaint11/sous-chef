@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "../../src/api";
 import { colors, fonts } from "../../src/theme";
+import { useScreenTop } from "../../src/back-button";
 import { Avatar } from "../../src/ui";
 
 type Thread = { id: string; username: string; displayName: string; avatarUrl: string; snippet: string; unread: boolean };
@@ -11,6 +12,7 @@ export default function MessagesScreen() {
   const router = useRouter();
   const [threads, setThreads] = useState<Thread[]>([]);
   const [error, setError] = useState("");
+  const top = useScreenTop();
 
   const load = useCallback(async () => {
     try {
@@ -27,7 +29,7 @@ export default function MessagesScreen() {
   }, [load]);
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.page} contentContainerStyle={[styles.content, { paddingTop: top }]}>
       <Text style={styles.title}>Messages</Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {threads.map((thread) => (
@@ -46,7 +48,7 @@ export default function MessagesScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
-  content: { padding: 16, paddingTop: 64 },
+  content: { padding: 16 },
   title: { fontFamily: fonts.display, fontSize: 40, color: colors.ink, marginBottom: 12 },
   error: { color: colors.accent },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line },
