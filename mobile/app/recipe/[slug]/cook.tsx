@@ -1,5 +1,5 @@
 import { useKeepAwake } from "expo-keep-awake";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../src/api";
@@ -7,18 +7,30 @@ import { BackButton, useScreenTop } from "../../../src/back-button";
 import { fonts } from "../../../src/theme";
 import { StepClipReel } from "../../../src/step-clip";
 import { clipsOf, type Recipe } from "../../../src/types";
+import { prefetchClip, prefetchRecipeClips } from "../../../src/video-cache";
 
 export default function CookScreen() {
   useKeepAwake();
   const { slug } = useLocalSearchParams<{ slug: string }>();
-  const router = useRouter();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [index, setIndex] = useState(0);
   const top = useScreenTop();
 
   useEffect(() => {
-    api<{ recipe: Recipe }>(`/api/mobile/recipes/${slug}`).then((data) => setRecipe(data.recipe)).catch(() => undefined);
+    api<{ recipe: Recipe }>(`/api/mobile/recipes/${slug}`)
+      .then((data) => {
+        setRecipe(data.recipe);
+        void prefetchRecipeClips(data.recipe);
+      })
+      .catch(() => undefined);
   }, [slug]);
+
+  useEffect(() => {
+    if (!recipe) return;
+    const next = recipe.steps[index];
+    const upcoming = next ? clipsOf(next).find((clip) => clip.kind !== "image") : undefined;
+    if (upcoming?.videoUrl) void prefetchClip(upcoming.videoUrl);
+  }, [index, recipe]);
 
   const steps = recipe?.steps ?? [];
   const last = steps.length;
@@ -27,9 +39,13 @@ export default function CookScreen() {
   return (
     <View style={[styles.page, { paddingTop: top }]}>
       <View style={styles.top}>
-        <BackButton label="Back" tone="cook" flush />
+        <View style={styles.side}>
+          <BackButton label="Back" tone="cook" flush />
+        </View>
         <Text style={styles.name} numberOfLines={1}>{recipe?.title ?? ""}</Text>
-        <Text style={styles.exit}>{index === 0 ? "Start" : index > last ? "Done" : `${index} / ${last}`}</Text>
+        <View style={[styles.side, styles.sideRight]}>
+          <Text style={styles.exit}>{index === 0 ? "Start" : index > last ? "Done" : `${index} / ${last}`}</Text>
+        </View>
       </View>
       <View style={styles.body}>
         {index === 0 ? (
@@ -60,7 +76,9 @@ export default function CookScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: "#121110", paddingHorizontal: 20 },
-  top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 },
+  top: { flexDirection: "row", alignItems: "center" },
+  side: { width: 88, alignItems: "flex-start" },
+  sideRight: { alignItems: "flex-end" },
   exit: { color: "#e7d9c9", fontWeight: "600" },
   name: { flex: 1, textAlign: "center", color: "#f6efe6", fontFamily: fonts.display, fontSize: 18 },
   body: { flex: 1, justifyContent: "center" },

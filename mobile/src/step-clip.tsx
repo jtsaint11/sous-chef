@@ -1,3 +1,4 @@
+import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { Play, Volume2, VolumeX } from "lucide-react-native";
@@ -7,6 +8,13 @@ import { mediaUrl, uploadPhoto, uploadVideo } from "./api";
 import { colors } from "./theme";
 import { RecipeThumb } from "./thumb";
 import type { StepClip } from "./types";
+import { cachedClipUri, prefetchClip } from "./video-cache";
+
+function clipPoster(videoUrl: string, posterUrl?: string | null) {
+  if (posterUrl) return mediaUrl(posterUrl);
+  if (videoUrl.startsWith("/api/media/")) return mediaUrl(`${videoUrl}/poster`);
+  return "";
+}
 
 export function StepClipField({
   clips,
@@ -76,7 +84,9 @@ export function StepClipField({
 }
 
 export function StepClipPreload({ videoUrl }: { videoUrl: string }) {
-  useVideoPlayer(mediaUrl(videoUrl));
+  useEffect(() => {
+    void prefetchClip(videoUrl);
+  }, [videoUrl]);
   return null;
 }
 
@@ -98,7 +108,7 @@ function StepMediaView({ clip, cook = false }: { clip: StepClip; cook?: boolean 
   if (clip.kind === "image") {
     return <RecipeThumb uri={clip.videoUrl} style={cook ? styles.cook : styles.inline} />;
   }
-  return <StepClipPlayer videoUrl={clip.videoUrl} cook={cook} />;
+  return <StepClipPlayer videoUrl={clip.videoUrl} posterUrl={clip.posterUrl} cook={cook} />;
 }
 
 export function StepClipReel({ clips, nextUrl }: { clips: StepClip[]; nextUrl?: string }) {
@@ -113,9 +123,9 @@ export function StepClipReel({ clips, nextUrl }: { clips: StepClip[]; nextUrl?: 
       ) : (
         <StepClipPlayer
           videoUrl={clip.videoUrl}
+          posterUrl={clip.posterUrl}
           cook
-          loop={clips.length === 1}
-          onEnded={() => setIndex((value) => (clips.length === 1 ? 0 : (value + 1) % clips.length))}
+          loop
         />
       )}
       {upcoming?.kind !== "image" && (upcoming?.videoUrl || nextUrl) ? <StepClipPreload videoUrl={upcoming?.videoUrl ?? nextUrl!} /> : null}
@@ -137,21 +147,68 @@ export function StepClipReel({ clips, nextUrl }: { clips: StepClip[]; nextUrl?: 
 
 export function StepClipPlayer({
   videoUrl,
+  posterUrl,
   cook = false,
   loop = cook,
   onEnded,
 }: {
   videoUrl: string;
+  posterUrl?: string | null;
   cook?: boolean;
   loop?: boolean;
   onEnded?: () => void;
 }) {
-  const player = useVideoPlayer(mediaUrl(videoUrl), (instance) => {
+  const remote = mediaUrl(videoUrl);
+  const [source, setSource] = useState<string | null>(null);
+  const poster = clipPoster(videoUrl, posterUrl);
+
+  useEffect(() => {
+    let live = true;
+    setSource(null);
+    void (async () => {
+      const local = await cachedClipUri(videoUrl);
+      if (!live) return;
+      setSource(local ?? remote);
+      if (!local) void prefetchClip(videoUrl);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [remote, videoUrl]);
+
+  if (!source) {
+    return (
+      <View style={styles.player}>
+        <View style={cook ? styles.cook : styles.inline}>
+          {poster ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+        </View>
+      </View>
+    );
+  }
+
+  return <ReadyClipPlayer key={source} source={source} poster={poster} cook={cook} loop={loop} onEnded={onEnded} />;
+}
+
+function ReadyClipPlayer({
+  source,
+  poster,
+  cook,
+  loop,
+  onEnded,
+}: {
+  source: string;
+  poster: string;
+  cook: boolean;
+  loop: boolean;
+  onEnded?: () => void;
+}) {
+  const player = useVideoPlayer(source, (instance) => {
     instance.loop = loop;
     instance.muted = true;
   });
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(!cook);
+  const [ready, setReady] = useState(false);
   const ended = useRef(onEnded);
   ended.current = onEnded;
 
@@ -161,16 +218,29 @@ export function StepClipPlayer({
   }, [loop, muted, player]);
 
   useEffect(() => {
-    if (!cook) return;
+    if (!cook || paused) return;
     player.play();
-    setPaused(false);
-  }, [cook, player, videoUrl]);
+  }, [cook, paused, player, source]);
 
   useEffect(() => {
-    if (!cook || loop) return;
-    const sub = player.addListener("playToEnd", () => ended.current?.());
-    return () => sub.remove();
-  }, [cook, loop, player]);
+    const status = player.addListener("statusChange", ({ status: next }) => {
+      if (next !== "readyToPlay") return;
+      setReady(true);
+      if (cook && !paused) player.play();
+    });
+    const end = player.addListener("playToEnd", () => {
+      if (loop) {
+        player.replay();
+        player.play();
+        return;
+      }
+      ended.current?.();
+    });
+    return () => {
+      status.remove();
+      end.remove();
+    };
+  }, [cook, loop, paused, player]);
 
   return (
     <View style={styles.player}>
@@ -182,7 +252,10 @@ export function StepClipPlayer({
           setPaused((value) => !value);
         }}
       >
-        <VideoView player={player} style={cook ? styles.cook : styles.inline} contentFit="cover" nativeControls={!cook} />
+        <View style={cook ? styles.cook : styles.inline}>
+          {poster && !ready ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+          <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={!cook} />
+        </View>
       </Pressable>
       {cook ? (
         <Pressable style={styles.mute} onPress={() => setMuted((value) => !value)}>
@@ -201,8 +274,8 @@ const styles = StyleSheet.create({
   action: { color: colors.accent, fontWeight: "600" },
   error: { color: colors.accent },
   player: { marginTop: 10 },
-  inline: { width: "100%", aspectRatio: 16 / 9, backgroundColor: "#000" },
-  cook: { width: "100%", height: 240, backgroundColor: "#000" },
+  inline: { width: "100%", aspectRatio: 16 / 9, backgroundColor: colors.chip, overflow: "hidden" },
+  cook: { width: "100%", height: 240, backgroundColor: "#1c1917", overflow: "hidden" },
   mute: { position: "absolute", right: 10, bottom: 10, backgroundColor: "rgba(0,0,0,0.55)", paddingHorizontal: 10, paddingVertical: 6 },
   strip: { gap: 10, paddingVertical: 8 },
   stripItem: { width: 280 },

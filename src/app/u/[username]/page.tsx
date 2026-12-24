@@ -135,16 +135,16 @@ function Tab({ href, active, label }: { href: string; active: boolean; label: st
 function Grid({ items, empty }: { items: { href: string; image: string; alt: string; title: string; video?: boolean; editHref?: string }[]; empty: string }) {
   if (items.length === 0) return <p className="py-8 text-sm text-muted">{empty}</p>;
   return (
-    <ul className="grid grid-cols-2">
+    <ul className="grid grid-cols-3 gap-0">
       {items.map((item) => (
-        <li key={item.href} className="relative bg-white">
+        <li key={item.href} className="relative min-w-0 bg-white">
           {item.editHref ? (
             <Link href={item.editHref} aria-label={`Edit ${item.title || "recipe"}`} className="absolute right-1.5 top-1.5 z-10 grid h-8 w-8 place-items-center border border-line bg-white/95">
               <PencilIcon size={14} />
             </Link>
           ) : null}
           <Link href={item.href} className="block">
-            <Photo src={item.image} alt={item.alt} video={item.video} className="aspect-[4/5]" />
+            <Photo src={item.image} alt={item.alt} video={item.video} className="aspect-[3/4] w-full" />
           </Link>
         </li>
       ))}

@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "../../src/api";
-import { RecipeThumb } from "../../src/thumb";
+import { ProfileGrid } from "../../src/profile-grid";
 import { colors, fonts } from "../../src/theme";
 import { BackButton, useScreenTop } from "../../src/back-button";
 import { Avatar, Button } from "../../src/ui";
@@ -89,13 +89,7 @@ export default function UserScreen() {
             <Button label={profile.blockedByMe ? "Unblock" : "Block"} tone="ghost" onPress={() => void block()} />
             <Button label="Report" tone="ghost" onPress={() => void report()} />
           </View>
-          <View style={styles.grid}>
-            {profile.recipes.map((recipe) => (
-              <Pressable key={recipe.slug} style={styles.tile} onPress={() => router.push(`/recipe/${recipe.slug}`)}>
-                <RecipeThumb uri={recipe.image} video={recipe.video} style={styles.image} />
-              </Pressable>
-            ))}
-          </View>
+          <ProfileGrid recipes={profile.recipes} />
         </>
       ) : null}
     </ScrollView>
@@ -114,8 +108,5 @@ const styles = StyleSheet.create({
   statValue: { fontFamily: fonts.display, fontSize: 22, color: colors.ink },
   statLabel: { marginTop: 2, color: colors.muted, fontSize: 11, fontWeight: "700", letterSpacing: 1.1, textTransform: "uppercase" },
   actions: { gap: 8, marginTop: 16 },
-  grid: { flexDirection: "row", flexWrap: "wrap", marginTop: 16, marginHorizontal: -16 },
-  tile: { width: "50%" },
-  image: { width: "100%", aspectRatio: 4 / 5, backgroundColor: colors.chip },
   error: { color: colors.accent },
 });

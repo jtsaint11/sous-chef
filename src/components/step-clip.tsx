@@ -40,7 +40,11 @@ export function StepClip({
   }, [cook, muted, src]);
 
   return (
-    <div className={`relative overflow-hidden bg-black ${cook ? "mt-6" : "mt-3"}`}>
+    <div className={`relative w-full overflow-hidden bg-[#1c1917] ${cook ? "mt-6" : "mt-3"}`}>
+      {posterSrc ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={posterSrc} alt="" className="absolute inset-0 h-full w-full object-cover" />
+      ) : null}
       <video
         ref={ref}
         src={src}
@@ -51,7 +55,18 @@ export function StepClip({
         autoPlay={cook}
         preload="auto"
         controls={!cook}
-        className={`w-full object-cover ${cook ? "max-h-[46vh]" : "aspect-video"}`}
+        className={`relative w-full object-cover ${cook ? "max-h-[46vh]" : "aspect-video"}`}
+        onCanPlay={() => {
+          const video = ref.current;
+          if (!video || !cook) return;
+          void video.play().catch(() => undefined);
+        }}
+        onEnded={() => {
+          const video = ref.current;
+          if (!video || !loop) return;
+          video.currentTime = 0;
+          void video.play().catch(() => undefined);
+        }}
         onClick={() => {
           const video = ref.current;
           if (!video || !cook) return;
@@ -109,34 +124,52 @@ export function StepClipReel({ clips, nextClips = [] }: { clips: Clip[]; nextCli
   }
 
   return (
-    <div className="relative mt-6 overflow-hidden bg-black">
+    <div className="relative mt-6 w-full overflow-hidden bg-[#1c1917]">
       {clip.kind === "image" ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={clip.videoUrl} alt="" className="max-h-[46vh] w-full object-cover" />
       ) : (
-        <video
-          ref={ref}
-          key={clip.videoUrl}
-          src={clip.videoUrl}
-          poster={clip.posterUrl || posterPath(clip.videoUrl) || undefined}
-          muted={muted}
-          loop={clips.length === 1}
-          playsInline
-          autoPlay
-          preload="auto"
-          className="max-h-[46vh] w-full object-cover"
-          onEnded={() => {
-            if (clips.length > 1) jump(index + 1);
-          }}
-          onClick={() => {
-            const video = ref.current;
-            if (!video) return;
-            if (video.paused) void video.play().catch(() => undefined);
-            else video.pause();
-          }}
-        />
+        <>
+          {clip.posterUrl || posterPath(clip.videoUrl) ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={clip.posterUrl || posterPath(clip.videoUrl)} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          ) : null}
+          <video
+            ref={ref}
+            key={clip.videoUrl}
+            src={clip.videoUrl}
+            poster={clip.posterUrl || posterPath(clip.videoUrl) || undefined}
+            muted={muted}
+            loop
+            playsInline
+            autoPlay
+            preload="auto"
+            className="relative max-h-[46vh] w-full object-cover"
+            onCanPlay={() => {
+              const video = ref.current;
+              if (video) void video.play().catch(() => undefined);
+            }}
+            onEnded={() => {
+              const video = ref.current;
+              if (!video) return;
+              video.currentTime = 0;
+              void video.play().catch(() => undefined);
+            }}
+            onClick={() => {
+              const video = ref.current;
+              if (!video) return;
+              if (video.paused) void video.play().catch(() => undefined);
+              else video.pause();
+            }}
+          />
+        </>
       )}
-      {upcoming?.kind === "video" ? <video className="hidden" src={upcoming.videoUrl} preload="auto" muted playsInline /> : null}
+      {upcoming?.kind === "video" ? (
+        <>
+          <link rel="preload" as="video" href={upcoming.videoUrl} />
+          <video className="hidden" src={upcoming.videoUrl} preload="auto" muted playsInline />
+        </>
+      ) : null}
       {clip.kind === "video" ? (
         <button
           type="button"
