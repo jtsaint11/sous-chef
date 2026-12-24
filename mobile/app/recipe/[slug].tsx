@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDime
 import { api } from "../../src/api";
 import { colors, fonts } from "../../src/theme";
 import type { Recipe } from "../../src/types";
+import { SendButton } from "../../src/send";
 import { Avatar, Button, SlideView } from "../../src/ui";
 
 export default function RecipeScreen() {
@@ -86,6 +87,7 @@ export default function RecipeScreen() {
         <Button label={recipe.liked ? "Liked" : "Like"} tone="ghost" onPress={() => void like()} />
         <Button label="Save" tone="ghost" onPress={() => void save()} />
         <Button label="Cook" onPress={() => router.push(`/recipe/${recipe.slug}/cook`)} />
+        <SendButton targetType="recipe" targetId={recipe.id} />
       </View>
       {recipe.isAuthor ? <Button label="Edit recipe" tone="ghost" onPress={() => router.push(`/recipe/${recipe.slug}/edit`)} /> : (
         <View style={styles.actions}>

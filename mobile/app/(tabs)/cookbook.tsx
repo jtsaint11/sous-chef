@@ -8,19 +8,22 @@ import { Image } from "expo-image";
 
 type Collection = { id: string; name: string; count: number; covers: string[] };
 type Saved = { kind: string; id: string; title: string; image: string; href: string; note: string };
+type OwnRecipe = { id: string; slug: string; title: string; image: string; video: boolean };
 
 export default function CookbookScreen() {
   const router = useRouter();
   const [collections, setCollections] = useState<Collection[]>([]);
   const [saved, setSaved] = useState<Saved[]>([]);
+  const [mine, setMine] = useState<OwnRecipe[]>([]);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     try {
-      const data = await api<{ collections: Collection[]; saved: Saved[] }>("/api/mobile/cookbook");
+      const data = await api<{ collections: Collection[]; saved: Saved[]; mine: { recipes: OwnRecipe[] } }>("/api/mobile/cookbook");
       setCollections(data.collections);
       setSaved(data.saved);
+      setMine(data.mine?.recipes ?? []);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign in to open the cookbook.");
@@ -45,6 +48,10 @@ export default function CookbookScreen() {
         <TextInput style={styles.input} placeholder="New collection" placeholderTextColor={colors.muted} value={name} onChangeText={setName} />
         <Button label="Add" onPress={() => void create()} />
       </View>
+      <Pressable style={styles.collection} onPress={() => router.push("/cookbook/mine")}>
+        <Text style={styles.collectionName}>My Recipes</Text>
+        <Text style={styles.meta}>{mine.length} {mine.length === 1 ? "recipe" : "recipes"}</Text>
+      </Pressable>
       {collections.map((collection) => (
         <Pressable key={collection.id} style={styles.collection} onPress={() => router.push(`/cookbook/${collection.id}`)}>
           <Text style={styles.collectionName}>{collection.name}</Text>

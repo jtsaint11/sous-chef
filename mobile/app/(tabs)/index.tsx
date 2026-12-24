@@ -1,6 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { Heart } from "lucide-react-native";
+import { SendButton } from "../../src/send";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { api } from "../../src/api";
@@ -107,6 +108,7 @@ function FeedCard({ item, signedIn, onChange }: { item: FeedItem; signedIn: bool
           <Text style={styles.count}>{item.likeCount}</Text>
         </Pressable>
         <Text style={styles.count}>{item.commentCount} comments</Text>
+        <SendButton targetType={item.kind} targetId={item.id} />
       </View>
       <Pressable onPress={() => router.push(href)}>
         <Text style={styles.title}>{item.title}</Text>

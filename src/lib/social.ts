@@ -177,6 +177,40 @@ export async function listCollections(userId: string): Promise<CollectionCard[]>
   return cards;
 }
 
+export type OwnRecipe = {
+  id: string;
+  slug: string;
+  title: string;
+  image: string;
+  imageAlt: string;
+  video: boolean;
+};
+
+export async function listOwnRecipes(userId: string): Promise<OwnRecipe[]> {
+  const rows = await sql<Record<string, unknown>>(
+    `select id, slug, title, cover_url, image_alt,
+        (
+          exists (
+            select 1 from gallery g
+            where g.target_type = 'recipe' and g.target_id = recipes.id and g.position = 1 and g.kind = 'video'
+          )
+          or cover_url ~* '\\.(mp4|mov|m4v|webm|3gp)$'
+        ) as cover_video
+     from recipes
+     where author_id = $1
+     order by created_at desc`,
+    [userId],
+  );
+  return rows.map((row) => ({
+    id: String(row.id),
+    slug: String(row.slug),
+    title: String(row.title),
+    image: String(row.cover_url),
+    imageAlt: String(row.image_alt),
+    video: asFlag(row.cover_video),
+  }));
+}
+
 export async function listSaved(userId: string, collectionId?: string): Promise<SavedItem[]> {
   const rows = collectionId
     ? await sql<Record<string, unknown>>(

@@ -5,6 +5,7 @@ import { Image } from "expo-image";
 import { api, mediaUrl } from "../../src/api";
 import { useSession } from "../../src/session";
 import { colors, fonts } from "../../src/theme";
+import { SendButton } from "../../src/send";
 import { Avatar, Button } from "../../src/ui";
 
 type Profile = {
@@ -12,7 +13,7 @@ type Profile = {
   username: string;
   bio: string;
   avatarUrl: string;
-  recipes: { slug: string; title: string; image: string; video?: boolean }[];
+  recipes: { id: string; slug: string; title: string; image: string; video?: boolean }[];
 };
 
 export default function ProfileScreen() {
@@ -50,9 +51,12 @@ export default function ProfileScreen() {
       </View>
       <View style={styles.grid}>
         {profile?.recipes.map((recipe) => (
-          <Pressable key={recipe.slug} style={styles.tile} onPress={() => router.push(`/recipe/${recipe.slug}`)}>
-            <Image source={{ uri: mediaUrl(recipe.video && recipe.image.startsWith("/api/media/") ? `${recipe.image}/poster` : recipe.image) }} style={styles.image} contentFit="cover" />
-          </Pressable>
+          <View key={recipe.slug} style={styles.tile}>
+            <Pressable onPress={() => router.push(`/recipe/${recipe.slug}`)}>
+              <Image source={{ uri: mediaUrl(recipe.video && recipe.image.startsWith("/api/media/") ? `${recipe.image}/poster` : recipe.image) }} style={styles.image} contentFit="cover" />
+            </Pressable>
+            <View style={styles.send}><SendButton targetType="recipe" targetId={recipe.id} /></View>
+          </View>
         ))}
       </View>
     </ScrollView>
@@ -68,6 +72,7 @@ const styles = StyleSheet.create({
   bio: { marginTop: 12, fontFamily: fonts.displayItalic, fontSize: 17, color: colors.ink },
   actions: { flexDirection: "row", gap: 8, marginTop: 16 },
   grid: { flexDirection: "row", flexWrap: "wrap", marginTop: 16 },
-  tile: { width: "33.33%", padding: 1 },
+  tile: { width: "33.33%", padding: 1, position: "relative" },
+  send: { position: "absolute", right: 2, bottom: 2, backgroundColor: "rgba(250,249,246,0.92)" },
   image: { width: "100%", aspectRatio: 1, backgroundColor: colors.chip },
 });

@@ -2,16 +2,38 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
-import { Avatar } from "@/components/ui";
+import { useMemo, useState, type ReactNode } from "react";
+import { Avatar, Photo } from "@/components/ui";
+import type { OwnRecipe } from "@/lib/social";
 import { act } from "@/lib/client";
 import { minutesLabel } from "@/lib/format";
 import { tap } from "@/lib/haptics";
 import type { CollectionCard, SavedItem } from "@/lib/social";
 
-export function CollectionGrid({ cards }: { cards: CollectionCard[] }) {
+export function MyRecipesCard({ recipes }: { recipes: OwnRecipe[] }) {
+  return (
+    <Link href="/cookbook/mine" className="block overflow-hidden border border-line bg-white">
+      <div className="grid aspect-square grid-cols-2 gap-px bg-line">
+        {[0, 1, 2, 3].map((index) =>
+          recipes[index] ? (
+            <Photo key={recipes[index].id} src={recipes[index].image} alt="" video={recipes[index].video} className="h-full w-full" />
+          ) : (
+            <span key={index} className="bg-chip" />
+          ),
+        )}
+      </div>
+      <div className="p-3">
+        <p className="truncate font-display text-xl leading-tight">My Recipes</p>
+        <p className="nums text-xs text-muted">{recipes.length} {recipes.length === 1 ? "recipe" : "recipes"}</p>
+      </div>
+    </Link>
+  );
+}
+
+export function CollectionGrid({ cards, lead }: { cards: CollectionCard[]; lead?: ReactNode }) {
   return (
     <ul className="grid grid-cols-2 gap-4">
+      {lead ? <li>{lead}</li> : null}
       {cards.map((card) => (
         <li key={card.id} className="overflow-hidden border border-line bg-white">
           <Link href={`/cookbook/${card.id}`} className="block">

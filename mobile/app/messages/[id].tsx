@@ -1,11 +1,12 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { api } from "../../src/api";
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { api, mediaUrl } from "../../src/api";
 import { colors, fonts } from "../../src/theme";
 import { Button } from "../../src/ui";
 
-type Message = { id: string; body: string; mine: boolean; share: { title: string; href: string } | null };
+type Share = { type: "recipe" | "post"; id: string; title: string; image: string; href: string; minutes: number; author: string };
+type Message = { id: string; body: string; mine: boolean; share: Share | null };
 type Thread = { displayName: string; username: string; messages: Message[] };
 
 export default function ThreadScreen() {
@@ -30,6 +31,10 @@ export default function ThreadScreen() {
     await load();
   }
 
+  function openShare(share: Share) {
+    if (share.href.startsWith("/recipes/")) router.push(`/recipe/${share.href.slice("/recipes/".length)}`);
+  }
+
   return (
     <View style={styles.page}>
       <Pressable onPress={() => router.back()}><Text style={styles.back}>Messages</Text></Pressable>
@@ -38,7 +43,15 @@ export default function ThreadScreen() {
         {thread?.messages.map((message) => (
           <View key={message.id} style={[styles.bubble, message.mine ? styles.mine : styles.theirs]}>
             {message.body ? <Text style={message.mine ? styles.mineText : styles.text}>{message.body}</Text> : null}
-            {message.share ? <Text style={message.mine ? styles.mineText : styles.text}>{message.share.title}</Text> : null}
+            {message.share ? (
+              <Pressable style={styles.card} onPress={() => openShare(message.share!)}>
+                {message.share.image ? <Image source={{ uri: mediaUrl(message.share.image) }} style={styles.thumb} /> : null}
+                <View style={{ flex: 1, padding: 8 }}>
+                  <Text style={styles.cardTitle} numberOfLines={2}>{message.share.title}</Text>
+                  <Text style={styles.cardMeta}>{message.share.author}</Text>
+                </View>
+              </Pressable>
+            ) : null}
           </View>
         ))}
       </ScrollView>
@@ -57,5 +70,9 @@ const styles = StyleSheet.create({
   theirs: { alignSelf: "flex-start", backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line },
   text: { color: colors.ink },
   mineText: { color: colors.white },
+  card: { marginTop: 8, flexDirection: "row", backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line },
+  thumb: { width: 64, height: 64, backgroundColor: colors.chip },
+  cardTitle: { fontFamily: fonts.display, fontSize: 16, color: colors.ink },
+  cardMeta: { marginTop: 2, color: colors.muted, fontSize: 12 },
   input: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, padding: 12, color: colors.ink },
 });
