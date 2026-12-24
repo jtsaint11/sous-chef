@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Newsreader, Plus_Jakarta_Sans } from "next/font/google";
 import { Suspense } from "react";
 import { SiteChrome } from "@/components/chrome";
+import { appearanceBootScript } from "@/lib/appearance";
 import { getCurrentUser } from "@/lib/auth";
 import { getRail, getSuggested, listDemos, unreadCount } from "@/lib/data";
 import { unreadMessages } from "@/lib/social";
@@ -33,7 +34,10 @@ export const viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${jakarta.variable} ${newsreader.variable} h-full`}>
+    <html lang="en" className={`${jakarta.variable} ${newsreader.variable} h-full`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: appearanceBootScript }} />
+      </head>
       <body className="min-h-full antialiased">
         <Suspense fallback={<div className="h-14 border-b border-line bg-bg" />}>
           <Frame>{children}</Frame>

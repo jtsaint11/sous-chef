@@ -2,13 +2,15 @@ import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "../../src/api";
-import { colors, fonts } from "../../src/theme";
+import { useTheme, fonts } from "../../src/theme";
 import { useScreenTop } from "../../src/back-button";
 import { Avatar } from "../../src/ui";
 
 type Thread = { id: string; username: string; displayName: string; avatarUrl: string; snippet: string; unread: boolean };
 
 export default function MessagesScreen() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const router = useRouter();
   const [threads, setThreads] = useState<Thread[]>([]);
   const [error, setError] = useState("");
@@ -46,7 +48,8 @@ export default function MessagesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
+  return StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
   content: { padding: 16 },
   title: { fontFamily: fonts.display, fontSize: 40, color: colors.ink, marginBottom: 12 },
@@ -55,4 +58,5 @@ const styles = StyleSheet.create({
   name: { fontWeight: "600", color: colors.ink },
   snippet: { color: colors.muted, marginTop: 2 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent },
-});
+  });
+}

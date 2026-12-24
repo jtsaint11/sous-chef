@@ -2,16 +2,19 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { api } from "../../src/api";
-import { colors, fonts } from "../../src/theme";
+import { useTheme, fonts } from "../../src/theme";
 import type { Recipe } from "../../src/types";
 import { SendButton } from "../../src/send";
 import { StepClipStrip } from "../../src/step-clip";
 import { clipsOf } from "../../src/types";
 import { BackButton, useScreenTop } from "../../src/back-button";
 import { Avatar, Button, SlideView } from "../../src/ui";
+import { List, MessageCircle, ListOrdered } from "lucide-react-native";
 import { prefetchRecipeClips } from "../../src/video-cache";
 
 export default function RecipeScreen() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -102,30 +105,49 @@ export default function RecipeScreen() {
           <Button label={recipe.blockedByMe ? "Unblock" : "Block"} tone="ghost" onPress={() => void block()} />
         </View>
       )}
-      <Text style={styles.section}>Ingredients</Text>
-      {recipe.ingredients.map((item, itemIndex) => (
-        <Pressable key={`${item.name}-${itemIndex}`} onPress={() => setChecked((current) => ({ ...current, [itemIndex]: !current[itemIndex] }))}>
-          <Text style={[styles.line, checked[itemIndex] && styles.checked]}>{[item.amount, item.unit, item.name, item.note].filter(Boolean).join(" ")}</Text>
-        </Pressable>
-      ))}
-      <Text style={styles.section}>Steps</Text>
-      {recipe.steps.map((step, stepIndex) => (
-        <View key={stepIndex}>
-          <Text style={styles.step}>{stepIndex + 1}. {step.body}</Text>
-          <StepClipStrip clips={clipsOf(step)} />
+      <View style={styles.card}>
+        <View style={styles.cardHead}>
+          <List size={18} color={colors.accent} strokeWidth={1.8} />
+          <Text style={styles.cardTitle}>Ingredients</Text>
+          <Text style={styles.badge}>{recipe.ingredients.length} {recipe.ingredients.length === 1 ? "item" : "items"}</Text>
         </View>
-      ))}
-      <Text style={styles.section}>Comments</Text>
-      {recipe.comments.map((item) => (
-        <Text key={item.id} style={styles.line}>{item.displayName}: {item.body}</Text>
-      ))}
-      <TextInput style={styles.input} placeholder="Add a comment" placeholderTextColor={colors.muted} value={comment} onChangeText={setComment} />
-      <Button label="Comment" onPress={() => void sendComment()} />
+        {recipe.ingredients.map((item, itemIndex) => (
+          <Pressable key={`${item.name}-${itemIndex}`} onPress={() => setChecked((current) => ({ ...current, [itemIndex]: !current[itemIndex] }))}>
+            <Text style={[styles.line, checked[itemIndex] && styles.checked]}>{[item.amount, item.unit, item.name, item.note].filter(Boolean).join(" ")}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <View style={styles.card}>
+        <View style={styles.cardHead}>
+          <ListOrdered size={18} color={colors.accent} strokeWidth={1.8} />
+          <Text style={styles.cardTitle}>Steps</Text>
+          <Text style={styles.badge}>{recipe.steps.length} {recipe.steps.length === 1 ? "step" : "steps"}</Text>
+        </View>
+        {recipe.steps.map((step, stepIndex) => (
+          <View key={stepIndex}>
+            <Text style={styles.step}>{stepIndex + 1}. {step.body}</Text>
+            <StepClipStrip clips={clipsOf(step)} />
+          </View>
+        ))}
+      </View>
+      <View style={styles.card}>
+        <View style={styles.cardHead}>
+          <MessageCircle size={18} color={colors.accent} strokeWidth={1.8} />
+          <Text style={styles.cardTitle}>Comments</Text>
+          <Text style={styles.badge}>{recipe.comments.length} {recipe.comments.length === 1 ? "comment" : "comments"}</Text>
+        </View>
+        {recipe.comments.map((item) => (
+          <Text key={item.id} style={styles.line}>{item.displayName}: {item.body}</Text>
+        ))}
+        <TextInput style={styles.input} placeholder="Add a comment" placeholderTextColor={colors.muted} value={comment} onChangeText={setComment} />
+        <Button label="Comment" onPress={() => void sendComment()} />
+      </View>
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
+  return StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
   content: { padding: 16, paddingBottom: 48, gap: 8 },
   kicker: { color: colors.muted, letterSpacing: 1.4, textTransform: "uppercase", fontSize: 11, fontWeight: "700" },
@@ -135,10 +157,14 @@ const styles = StyleSheet.create({
   headnote: { fontFamily: fonts.displayItalic, fontSize: 20, color: colors.ink, lineHeight: 28 },
   meta: { color: colors.muted },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  section: { fontFamily: fonts.display, fontSize: 28, color: colors.ink, marginTop: 12 },
+  card: { marginTop: 22, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 16, padding: 16, gap: 8 },
+  cardHead: { flexDirection: "row", alignItems: "center", gap: 8, borderBottomWidth: 1, borderBottomColor: colors.line, paddingBottom: 10, marginBottom: 4 },
+  cardTitle: { flex: 1, fontFamily: fonts.display, fontSize: 24, color: colors.ink },
+  badge: { color: colors.muted, backgroundColor: colors.chip, overflow: "hidden", borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4, fontSize: 11, fontWeight: "700" },
   line: { color: colors.ink, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.line },
   checked: { color: colors.muted, textDecorationLine: "line-through" },
   step: { color: colors.ink, lineHeight: 22, marginBottom: 8 },
   input: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, padding: 12, color: colors.ink },
   error: { color: colors.accent },
-});
+  });
+}

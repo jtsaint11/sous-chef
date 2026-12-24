@@ -87,39 +87,39 @@ export function FeedCard({ item, signedIn }: { item: FeedItem; signedIn: boolean
   }, [item.id, item.kind, signedIn]);
 
   return (
-    <article ref={card} className="mb-4 overflow-hidden rounded-2xl border border-[#EAE6DE] bg-white">
+    <article ref={card} className="mb-4 overflow-hidden rounded-2xl border border-line bg-paper">
       <header className="flex items-center gap-2.5 px-3.5 py-3">
         <Link href={`/u/${item.username}`} className="shrink-0">
           <Avatar name={item.displayName} hue={item.hue} size={34} src={item.avatarUrl} />
         </Link>
         <span className="min-w-0 flex-1">
-          <Link href={`/u/${item.username}`} className="block truncate text-[14px] font-semibold text-[#1C1917]">
+          <Link href={`/u/${item.username}`} className="block truncate text-[14px] font-semibold text-ink">
             {item.displayName}
           </Link>
-          <span className="nums block text-[12px] text-[#78716C]">{ago(item.createdAt)}</span>
+          <span className="nums block text-[12px] text-muted">{ago(item.createdAt)}</span>
         </span>
         {kicker(item.tags) ? (
-          <span className="max-w-[11rem] shrink-0 text-right text-[11px] font-semibold uppercase tracking-[0.6px] text-[#78716C]">{kicker(item.tags)}</span>
+          <span className="max-w-[11rem] shrink-0 text-right text-[11px] font-semibold uppercase tracking-[0.6px] text-muted">{kicker(item.tags)}</span>
         ) : null}
       </header>
       <div className="relative" onClick={onPhotoTap}>
         <Carousel slides={item.media.length ? item.media : [{ url: item.image, kind: "image", alt: item.imageAlt }]} label={item.title} />
       </div>
       <div className="px-4 pb-4 pt-3.5">
-        <h2 className="mb-1.5 font-display text-[24px] leading-tight text-[#1C1917]">
+        <h2 className="mb-1.5 font-display text-[24px] leading-tight text-ink">
           <Link href={href}>{item.title}</Link>
         </h2>
-        {item.body ? <p className="mb-3 line-clamp-3 font-display text-[15px] italic leading-[21px] text-[#44403C]">{item.body}</p> : null}
+        {item.body ? <p className="mb-3 line-clamp-3 font-display text-[15px] italic leading-[21px] text-ink/80">{item.body}</p> : null}
         <div className="flex items-center justify-between gap-3">
-          <p className="nums min-w-0 flex-1 text-[12.5px] text-[#78716C]">{metaLine(item)}</p>
+          <p className="nums min-w-0 flex-1 text-[12.5px] text-muted">{metaLine(item)}</p>
           {item.recipeSlug ? (
-            <Link href={`/recipes/${item.recipeSlug}`} className="rounded-lg bg-[#1C1917] px-3.5 py-[7px] text-[12.5px] font-semibold text-[#FAF9F6]">
+            <Link href={`/recipes/${item.recipeSlug}`} className="rounded-lg bg-[var(--button)] px-3.5 py-[7px] text-[12.5px] font-semibold text-[var(--button-text)]">
               Cook
             </Link>
           ) : null}
         </div>
       </div>
-      <div className="flex items-center gap-1 border-t border-[#F0ECE4] px-2 py-1 text-[#1C1917]">
+      <div className="flex items-center gap-1 border-t border-line px-2 py-1 text-ink">
         <button type="button" aria-label={liked ? "Unlike" : "Like"} onClick={() => void like(false)} className={`inline-flex h-9 items-center gap-1.5 px-1.5 text-[13px] font-semibold ${liked ? "text-[#D9531E]" : ""}`}>
           <HeartIcon filled={liked} size={18} />
           <span className="nums">{likes}</span>

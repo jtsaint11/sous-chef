@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { api, mediaUrl } from "../../src/api";
-import { colors, fonts } from "../../src/theme";
+import { useTheme, fonts } from "../../src/theme";
 import { BackButton, useScreenTop } from "../../src/back-button";
 import { Button } from "../../src/ui";
 
@@ -11,6 +11,8 @@ type Message = { id: string; body: string; mine: boolean; share: Share | null };
 type Thread = { displayName: string; username: string; messages: Message[] };
 
 export default function ThreadScreen() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const [thread, setThread] = useState<Thread | null>(null);
@@ -63,7 +65,8 @@ export default function ThreadScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
+  return StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper, padding: 16, gap: 10 },
   title: { fontFamily: fonts.display, fontSize: 32, color: colors.ink },
   bubble: { maxWidth: "82%", padding: 12 },
@@ -76,4 +79,5 @@ const styles = StyleSheet.create({
   cardTitle: { fontFamily: fonts.display, fontSize: 16, color: colors.ink },
   cardMeta: { marginTop: 2, color: colors.muted, fontSize: 12 },
   input: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, padding: 12, color: colors.ink },
-});
+  });
+}

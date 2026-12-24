@@ -2,13 +2,15 @@ import { Link, useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput } from "react-native";
 import { useSession } from "../src/session";
-import { colors, fonts } from "../src/theme";
+import { useTheme, fonts } from "../src/theme";
 import { useScreenTop } from "../src/back-button";
 import { Button, Wordmark } from "../src/ui";
 
 const NEIGHBORHOODS = ["Seminole Heights", "Hyde Park", "Ybor City", "West Tampa", "St. Pete", "Tampa Heights", "Davis Islands", "Channelside", "South Tampa", "Gulfport"];
 
 export default function SignUp() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const { signUp } = useSession();
   const router = useRouter();
   const [form, setForm] = useState({ email: "", password: "", username: "", firstName: "", lastName: "", neighborhood: "Hyde Park", role: "home_cook", bio: "" });
@@ -53,6 +55,8 @@ export default function SignUp() {
 }
 
 function ViewRow({ role, onRole }: { role: string; onRole: (role: string) => void }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   return (
     <ScrollView horizontal contentContainerStyle={styles.chips}>
       <Text onPress={() => onRole("home_cook")} style={[styles.chip, role === "home_cook" && styles.chipOn]}>Home cook</Text>
@@ -61,7 +65,8 @@ function ViewRow({ role, onRole }: { role: string; onRole: (role: string) => voi
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
+  return StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
   content: { padding: 24, gap: 12, paddingBottom: 48 },
   title: { fontFamily: fonts.display, fontSize: 40, color: colors.ink, marginTop: 18 },
@@ -72,4 +77,5 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: colors.ink, color: colors.white, borderColor: colors.ink },
   error: { color: colors.accent },
   link: { color: colors.accent, fontWeight: "600" },
-});
+  });
+}

@@ -9,16 +9,18 @@ export function Thread({
   targetType,
   targetId,
   signedIn,
+  framed = false,
 }: {
   comments: Comment[];
   targetType: "post" | "recipe";
   targetId: string;
   signedIn: boolean;
+  framed?: boolean;
 }) {
   return (
-    <section className="mt-12">
-      <h2 className="font-display text-3xl">Comments</h2>
-      <ul className="mt-4 space-y-4">
+    <section className={framed ? "" : "mt-12"}>
+      {framed ? null : <h2 className="font-display text-3xl">Comments</h2>}
+      <ul className={`${framed ? "" : "mt-4"} space-y-4`}>
         {comments.length === 0 ? <li className="text-muted">No comments yet. The first one sets the table.</li> : null}
         {comments.map((comment) => (
           <li key={comment.id} className="flex gap-3">

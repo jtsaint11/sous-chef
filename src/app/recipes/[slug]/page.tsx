@@ -6,7 +6,8 @@ import { BlockButton, FollowButton, LikeButton, ReportButton, SubmitButton } fro
 import { IngredientList } from "@/components/ingredients";
 import { SendButton } from "@/components/share";
 import { Thread } from "@/components/thread";
-import { PencilIcon } from "@/components/icons";
+import { ListIcon, MessageIcon, PencilIcon, StepsIcon } from "@/components/icons";
+import { RecipeSection } from "@/components/recipe-section";
 import { StepClipStrip } from "@/components/step-clip";
 import { stepClips } from "@/lib/step-clips";
 import { AuthorLine, Photo } from "@/components/ui";
@@ -105,16 +106,12 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
         </p>
       ) : null}
 
-      <div className="mt-10">
-        <section>
-          <h2 className="font-display text-3xl">Ingredients</h2>
-          <div className="mt-2">
-            <IngredientList items={recipe.ingredients} />
-          </div>
-        </section>
-        <section className="mt-10">
-          <h2 className="font-display text-3xl">Steps</h2>
-          <ol className="mt-4 space-y-8">
+      <div className="mt-10 flex flex-col gap-6">
+        <RecipeSection title="Ingredients" count={`${recipe.ingredients.length} ${recipe.ingredients.length === 1 ? "item" : "items"}`} icon={<ListIcon size={20} />}>
+          <IngredientList items={recipe.ingredients} />
+        </RecipeSection>
+        <RecipeSection title="Steps" count={`${recipe.steps.length} ${recipe.steps.length === 1 ? "step" : "steps"}`} icon={<StepsIcon size={20} />}>
+          <ol className="space-y-8">
             {recipe.steps.map((step, index) => (
               <li key={index} className="flex gap-4">
                 <span className="font-display text-2xl leading-none text-terra">{index + 1}</span>
@@ -126,7 +123,7 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
               </li>
             ))}
           </ol>
-        </section>
+        </RecipeSection>
       </div>
 
       <Lineage nodes={recipe.lineage} currentId={recipe.id} />
@@ -168,7 +165,11 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
         {recipe.isAuthor ? null : <BlockButton username={recipe.author.username} blocked={false} signedIn={signedIn} />}
       </div>
 
-      <Thread comments={recipe.comments} targetType="recipe" targetId={recipe.id} signedIn={signedIn} />
+      <div className="mt-6">
+        <RecipeSection title="Comments" count={`${recipe.comments.length} ${recipe.comments.length === 1 ? "comment" : "comments"}`} icon={<MessageIcon size={20} />}>
+          <Thread comments={recipe.comments} targetType="recipe" targetId={recipe.id} signedIn={signedIn} framed />
+        </RecipeSection>
+      </div>
     </article>
   );
 }

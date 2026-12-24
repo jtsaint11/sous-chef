@@ -5,7 +5,7 @@ import { Play, Volume2, VolumeX } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { mediaUrl, uploadPhoto, uploadVideo } from "./api";
-import { colors } from "./theme";
+import { useTheme } from "./theme";
 import { RecipeThumb } from "./thumb";
 import type { StepClip } from "./types";
 import { cachedClipUri, prefetchClip } from "./video-cache";
@@ -23,6 +23,8 @@ export function StepClipField({
   clips: { url: string; kind: "image" | "video" }[];
   onChange: (clips: { url: string; kind: "image" | "video" }[]) => void;
 }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const [progress, setProgress] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -91,6 +93,8 @@ export function StepClipPreload({ videoUrl }: { videoUrl: string }) {
 }
 
 export function StepClipStrip({ clips }: { clips: StepClip[] }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   if (!clips.length) return null;
   if (clips.length === 1) return <StepMediaView clip={clips[0]} />;
   return (
@@ -105,6 +109,8 @@ export function StepClipStrip({ clips }: { clips: StepClip[] }) {
 }
 
 function StepMediaView({ clip, cook = false }: { clip: StepClip; cook?: boolean }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   if (clip.kind === "image") {
     return <RecipeThumb uri={clip.videoUrl} style={cook ? styles.cook : styles.inline} />;
   }
@@ -112,6 +118,8 @@ function StepMediaView({ clip, cook = false }: { clip: StepClip; cook?: boolean 
 }
 
 export function StepClipReel({ clips, nextUrl }: { clips: StepClip[]; nextUrl?: string }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const [index, setIndex] = useState(0);
   const clip = clips[index] ?? clips[0];
   const upcoming = clips[index + 1];
@@ -158,6 +166,8 @@ export function StepClipPlayer({
   loop?: boolean;
   onEnded?: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const remote = mediaUrl(videoUrl);
   const [source, setSource] = useState<string | null>(null);
   const poster = clipPoster(videoUrl, posterUrl);
@@ -202,6 +212,8 @@ function ReadyClipPlayer({
   loop: boolean;
   onEnded?: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const player = useVideoPlayer(source, (instance) => {
     instance.loop = loop;
     instance.muted = true;
@@ -266,7 +278,8 @@ function ReadyClipPlayer({
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
+  return StyleSheet.create({
   wrap: { gap: 8 },
   clip: { gap: 6 },
   preview: { width: "100%", aspectRatio: 16 / 9, backgroundColor: colors.chip },
@@ -282,4 +295,5 @@ const styles = StyleSheet.create({
   dots: { flexDirection: "row", gap: 6, marginTop: 8 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.35)" },
   dotOn: { width: 18, backgroundColor: "#fff" },
-});
+  });
+}

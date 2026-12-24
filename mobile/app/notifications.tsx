@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "../src/api";
 import { BackButton, useScreenTop } from "../src/back-button";
 import { setUnreadCount } from "../src/notifications";
-import { colors, fonts } from "../src/theme";
+import { useTheme, fonts } from "../src/theme";
 import { RecipeThumb } from "../src/thumb";
 import { Avatar } from "../src/ui";
 
@@ -23,6 +23,8 @@ type Note = {
 };
 
 function ago(iso: string) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const diff = Date.now() - new Date(iso).getTime();
   const minutes = Math.round(diff / 60000);
   if (minutes < 1) return "just now";
@@ -35,6 +37,8 @@ function ago(iso: string) {
 }
 
 export default function NotificationsScreen() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const router = useRouter();
   const top = useScreenTop();
   const [items, setItems] = useState<Note[]>([]);
@@ -88,7 +92,8 @@ export default function NotificationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
+  return StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
   content: { padding: 16, paddingBottom: 48 },
   title: { fontFamily: fonts.display, fontSize: 40, color: colors.ink },
@@ -101,4 +106,5 @@ const styles = StyleSheet.create({
   message: { color: colors.ink, fontSize: 16, lineHeight: 22 },
   time: { marginTop: 4, color: colors.muted, fontSize: 13 },
   thumb: { width: 52, height: 52, backgroundColor: colors.chip },
-});
+  });
+}

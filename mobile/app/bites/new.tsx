@@ -8,9 +8,11 @@ import { api, uploadPhoto, uploadVideo } from "../../src/api";
 import { useScreenTop } from "../../src/back-button";
 import type { BiteTrayData } from "../../src/bites";
 import { useSession } from "../../src/session";
-import { fonts } from "../../src/theme";
+import { useTheme, fonts } from "../../src/theme";
 
 export default function NewBiteScreen() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const router = useRouter();
   const top = useScreenTop();
   const { user } = useSession();
@@ -114,6 +116,8 @@ export default function NewBiteScreen() {
 }
 
 function BitePreview({ uri }: { uri: string }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const player = useVideoPlayer(uri, (instance) => {
     instance.loop = true;
     instance.muted = true;
@@ -122,7 +126,8 @@ function BitePreview({ uri }: { uri: string }) {
   return <VideoView player={player} style={styles.media} contentFit="cover" nativeControls={false} />;
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
+  return StyleSheet.create({
   page: { flex: 1, backgroundColor: "#121110", paddingHorizontal: 16, paddingBottom: 24 },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
   link: { color: "#f6efe6", fontWeight: "600" },
@@ -142,4 +147,5 @@ const styles = StyleSheet.create({
   share: { backgroundColor: "#D9531E", alignItems: "center", paddingVertical: 14 },
   shareOff: { opacity: 0.45 },
   shareText: { color: "#fff", fontWeight: "700" },
-});
+  });
+}

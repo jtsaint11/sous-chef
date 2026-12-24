@@ -4,10 +4,12 @@ import { ScrollView, StyleSheet, Text } from "react-native";
 import { api } from "../../../src/api";
 import { BackButton, useScreenTop } from "../../../src/back-button";
 import { draftFromRecipe, RecipeEditor, recipePayload, type RecipeEditorValue } from "../../../src/recipe-editor";
-import { colors } from "../../../src/theme";
+import { useTheme } from "../../../src/theme";
 import type { Recipe } from "../../../src/types";
 
 export default function EditRecipeScreen() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
   const [draft, setDraft] = useState<RecipeEditorValue | null>(null);
@@ -47,8 +49,10 @@ export default function EditRecipeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
+  return StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
   content: { padding: 16, gap: 10 },
   error: { color: colors.accent },
-});
+  });
+}

@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { Plus } from "lucide-react-native";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useTheme } from "./theme";
 import { Avatar } from "./ui";
 
 export type BiteItem = {
@@ -35,6 +36,7 @@ const seenRing = "#D6D1C7";
 const muted = "#78716C";
 
 export function BitesTray({ tray, signedIn }: { tray: BiteTrayData | null; signedIn: boolean }) {
+  const { colors } = useTheme();
   const router = useRouter();
   const groups = tray?.groups ?? [];
   const mine = groups.find((group) => group.isSelf) ?? null;
@@ -43,31 +45,31 @@ export function BitesTray({ tray, signedIn }: { tray: BiteTrayData | null; signe
 
   return (
     <View style={styles.wrap}>
-      <Text style={styles.label}>Bites</Text>
+      <Text style={[styles.label, { color: colors.muted }]}>Bites</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         {signedIn && tray?.me ? (
           <View style={styles.item}>
             <Pressable
               accessibilityLabel={mine ? "Your Bite" : "Add a Bite"}
               onPress={() => (mine ? router.push(`/bites/${mine.username}`) : router.push(signedIn ? "/bites/new" : "/sign-in"))}
-              style={[styles.ring, { borderColor: mine ? (mine.hasUnseen ? accent : seenRing) : "#EAE6DE" }]}
+              style={[styles.ring, { borderColor: mine ? (mine.hasUnseen ? accent : seenRing) : colors.line, backgroundColor: colors.paper }]}
             >
               <Avatar name={tray.me.displayName} uri={tray.me.avatarUrl} size={56} />
             </Pressable>
-            <Pressable accessibilityLabel="Add a Bite" onPress={() => router.push("/bites/new")} style={styles.plus}>
+            <Pressable accessibilityLabel="Add a Bite" onPress={() => router.push("/bites/new")} style={[styles.plus, { borderColor: colors.paper }]}>
               <Plus size={12} color="#fff" strokeWidth={2.4} />
             </Pressable>
-            <Text style={styles.name} numberOfLines={1}>
+            <Text style={[styles.name, { color: colors.muted }]} numberOfLines={1}>
               Your Bite
             </Text>
           </View>
         ) : null}
         {others.map((group) => (
           <Pressable key={group.username} style={styles.item} onPress={() => router.push(`/bites/${group.username}`)}>
-            <View style={[styles.ring, { borderColor: group.hasUnseen ? accent : seenRing }]}>
+            <View style={[styles.ring, { borderColor: group.hasUnseen ? accent : seenRing, backgroundColor: colors.paper }]}>
               <Avatar name={group.displayName} uri={group.avatarUrl} size={56} />
             </View>
-            <Text style={styles.name} numberOfLines={1}>
+            <Text style={[styles.name, { color: colors.muted }]} numberOfLines={1}>
               {group.displayName.split(" ")[0]}
             </Text>
           </Pressable>

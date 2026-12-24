@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { api, mediaUrl } from "../../src/api";
-import { colors, fonts } from "../../src/theme";
+import { useTheme, fonts } from "../../src/theme";
 import { useScreenTop } from "../../src/back-button";
 import { Button } from "../../src/ui";
 import { Image } from "expo-image";
@@ -12,6 +12,8 @@ type Saved = { kind: string; id: string; title: string; image: string; href: str
 type OwnRecipe = { id: string; slug: string; title: string; image: string; video: boolean };
 
 export default function CookbookScreen() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const router = useRouter();
   const [collections, setCollections] = useState<Collection[]>([]);
   const [saved, setSaved] = useState<Saved[]>([]);
@@ -73,7 +75,8 @@ export default function CookbookScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
+  return StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
   content: { padding: 16, paddingBottom: 40 },
   title: { fontFamily: fonts.display, fontSize: 40, color: colors.ink },
@@ -88,4 +91,5 @@ const styles = StyleSheet.create({
   tile: { width: "48%" },
   image: { width: "100%", aspectRatio: 1, backgroundColor: colors.chip },
   tileTitle: { marginTop: 6, color: colors.ink },
-});
+  });
+}

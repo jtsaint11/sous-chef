@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
-import { colors } from "./theme";
+import { useTheme } from "./theme";
 import { RecipeThumb } from "./thumb";
 
 export function ProfileGrid({
@@ -8,6 +8,8 @@ export function ProfileGrid({
 }: {
   recipes: { slug: string; image: string; video?: boolean }[];
 }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const router = useRouter();
   const { width } = useWindowDimensions();
   const tile = width / 3;
@@ -23,6 +25,8 @@ export function ProfileGrid({
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
+  return StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", marginTop: 16, marginHorizontal: -16 },
-});
+  });
+}

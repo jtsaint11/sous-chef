@@ -25,7 +25,7 @@ export function Wordmark({ className = "", mark = 30 }: { className?: string; ma
   return (
     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap ${className}`}>
       <ChefHatMark size={mark} />
-      <span className="font-display font-medium leading-none tracking-[-0.03em] text-[#141413]" style={{ fontSize: mark * 0.72 }}>
+      <span className="font-display font-medium leading-none tracking-[-0.03em] text-ink" style={{ fontSize: mark * 0.72 }}>
         Sous Chef
       </span>
     </span>
@@ -130,6 +130,24 @@ export function ChefHatIcon(props: IconProps) {
     <Svg {...props}>
       <path d="M7 14v5h10v-5" />
       <path d="M6 14a3 3 0 0 1-1-5.7A4.5 4.5 0 0 1 12 6a4.5 4.5 0 0 1 7 2.3A3 3 0 0 1 18 14H6z" />
+    </Svg>
+  );
+}
+
+export function ListIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M8 7h12M8 12h12M8 17h12" />
+      <path d="M4 7h.01M4 12h.01M4 17h.01" />
+    </Svg>
+  );
+}
+
+export function StepsIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M5 6h4v4H5zM5 14h4v4H5z" />
+      <path d="M12 8h7M12 16h7" />
     </Svg>
   );
 }
@@ -282,6 +300,32 @@ export function PlayIcon(props: IconProps) {
   return (
     <Svg {...props}>
       <path d="M9 7.2v9.6l8-4.8-8-4.8z" fill="currentColor" stroke="none" />
+    </Svg>
+  );
+}
+
+export function SunIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 3v1.5M12 19.5V21M4.9 4.9l1.1 1.1M18 18l1.1 1.1M3 12h1.5M19.5 12H21M4.9 19.1 6 18M18 6l1.1-1.1" />
+    </Svg>
+  );
+}
+
+export function MoonIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M16.5 13.5A6.5 6.5 0 0 1 10 4.2 7 7 0 1 0 19.8 14a6.4 6.4 0 0 1-3.3-.5z" />
+    </Svg>
+  );
+}
+
+export function MonitorIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="3.5" y="4.5" width="17" height="12" rx="1.5" />
+      <path d="M8 20h8M12 16.5V20" />
     </Svg>
   );
 }

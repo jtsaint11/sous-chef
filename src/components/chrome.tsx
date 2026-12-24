@@ -19,6 +19,7 @@ import { postJson } from "@/lib/client";
 import { tap } from "@/lib/haptics";
 import type { DemoCook, Kitchen, Rail, SessionUser } from "@/lib/types";
 import { RewardHost } from "./reward";
+import { AppearanceToggle } from "./appearance";
 import { Avatar } from "./ui";
 
 export function SiteChrome({
@@ -69,6 +70,9 @@ export function SiteChrome({
           </RailLink>
         </nav>
         <div className="mt-auto space-y-2">
+          <div className="px-2 pb-2">
+            <AppearanceToggle />
+          </div>
           <Link href="/notifications" className={`flex items-center gap-3 rounded-lg px-2 py-2 text-sm ${path.startsWith("/notifications") ? "text-ink" : "text-muted hover:text-ink"}`}>
             <BellIcon size={20} />
             Alerts
@@ -83,12 +87,13 @@ export function SiteChrome({
       </aside>
 
       <div className="flex h-dvh min-w-0 flex-col lg:block lg:h-auto">
-        <header className="sticky top-0 z-40 shrink-0 border-b border-line bg-[#FAF9F6]/90 backdrop-blur-md lg:hidden">
+        <header className="sticky top-0 z-40 shrink-0 border-b border-line bg-bg/90 backdrop-blur-md lg:hidden">
           <div className="flex h-12 items-center justify-between gap-2 px-3">
             <Link href="/" aria-label="Sous Chef" className="min-w-0">
               <Wordmark mark={26} />
             </Link>
             <div className="flex items-center">
+              <AppearanceToggle compact />
               <button type="button" className="grid h-10 w-10 shrink-0 place-items-center" aria-label="Menu" aria-expanded={menu} onClick={() => setMenuPath(path)}>
                 <MenuIcon size={22} />
               </button>
@@ -117,7 +122,7 @@ export function SiteChrome({
         <p className="mt-8 text-[11px] leading-relaxed text-muted">Food photography from Unsplash. The cooks are fictional.</p>
       </aside>
 
-      <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-[#FAF9F6]/92 backdrop-blur-md lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-bg/92 backdrop-blur-md lg:hidden">
         <div className="grid h-16 grid-cols-5 items-center pb-[env(safe-area-inset-bottom)]">
           <Tab href="/" label="Home" active={path === "/"}><HomeIcon size={22} /></Tab>
           <Tab href="/cookbook" label="Cookbook" active={path.startsWith("/cookbook")}><BookmarkIcon size={22} /></Tab>
@@ -188,7 +193,7 @@ function MobileMenu({
     <div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
       <button type="button" className="absolute inset-0 bg-black/40" aria-label="Close menu" onClick={onClose} />
       <div
-        className="drawer-in absolute inset-y-0 left-0 flex w-[min(20rem,88vw)] flex-col overflow-y-auto border-r border-line bg-[#FAF9F6] px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4"
+        className="drawer-in absolute inset-y-0 left-0 flex w-[min(20rem,88vw)] flex-col overflow-y-auto border-r border-line bg-bg px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4"
         onClick={(event) => {
           if ((event.target as HTMLElement).closest("a, button") && !(event.target as HTMLElement).closest("[data-keep-open]")) onClose();
         }}
@@ -237,6 +242,9 @@ function MobileMenu({
             {unread ? <span className="nums ml-auto text-xs font-semibold text-terra">{unread}</span> : null}
           </RailLink>
         </nav>
+        <div className="mt-4">
+          <AppearanceToggle />
+        </div>
         <p className="mt-4 flex gap-3 text-xs text-muted">
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>

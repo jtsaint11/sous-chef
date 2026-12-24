@@ -4,9 +4,10 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "../../src/api";
 import { ProfileGrid } from "../../src/profile-grid";
 import { useSession } from "../../src/session";
-import { colors, fonts } from "../../src/theme";
+import { useTheme, fonts } from "../../src/theme";
 import { useScreenTop } from "../../src/back-button";
 import { Avatar, Button } from "../../src/ui";
+import { AppearanceControl } from "../../src/appearance";
 
 type Profile = {
   displayName: string;
@@ -22,6 +23,8 @@ type Profile = {
 };
 
 export default function ProfileScreen() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const { user } = useSession();
   const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -60,12 +63,16 @@ export default function ProfileScreen() {
         <Button label="Edit profile" tone="ghost" onPress={() => router.push("/settings")} />
         <Button label="Settings" tone="ghost" onPress={() => router.push("/settings")} />
       </View>
+      <View style={{ marginTop: 16 }}>
+        <AppearanceControl />
+      </View>
       <ProfileGrid recipes={profile?.recipes ?? []} />
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
+  return StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper, padding: 16 },
   content: { paddingBottom: 40 },
   header: { flexDirection: "row", gap: 14, alignItems: "center" },
@@ -77,4 +84,5 @@ const styles = StyleSheet.create({
   statValue: { fontFamily: fonts.display, fontSize: 22, color: colors.ink },
   statLabel: { marginTop: 2, color: colors.muted, fontSize: 11, fontWeight: "700", letterSpacing: 1.1, textTransform: "uppercase" },
   actions: { flexDirection: "row", gap: 8, marginTop: 16 },
-});
+  });
+}
