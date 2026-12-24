@@ -7,6 +7,8 @@ import { asNum } from "@/lib/format";
 import { assertSameOrigin, HttpError, jsonError } from "@/lib/http";
 import { sniffMedia } from "@/lib/media-type";
 import { ensurePoster } from "@/lib/poster";
+import { bakePhoto } from "@/lib/media-edit";
+import { parseEdits } from "@/lib/media-edits";
 
 export async function POST(req: Request) {
   try {
@@ -23,9 +25,12 @@ export async function POST(req: Request) {
     const file = form.get("file");
     if (!(file instanceof File)) throw new HttpError(400, "Choose a photo or video.");
     if (file.size <= 0 || file.size > 28_000_000) throw new HttpError(400, "Use a photo under 4.5 MB. Videos upload in smaller pieces and can be up to 250 MB.");
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const mime = sniffMedia(bytes);
-    if (!mime) throw new HttpError(400, "Use a JPEG, PNG, WebP, MOV, MP4, M4V, WebM, or 3GP file.");
+    const incoming = new Uint8Array(await file.arrayBuffer());
+    const mimeIn = sniffMedia(incoming);
+    if (!mimeIn) throw new HttpError(400, "Use a JPEG, PNG, WebP, MOV, MP4, M4V, WebM, or 3GP file.");
+    const baked = mimeIn.startsWith("image/") ? await bakePhoto(incoming, mimeIn, parseEdits(form.get("edits"))) : { bytes: incoming, mime: mimeIn };
+    const bytes = baked.bytes;
+    const mime = baked.mime;
     if (mime.startsWith("image/") && file.size > 4_500_000) throw new HttpError(400, "Use a photo under 4.5 MB.");
     if (mime.startsWith("video/")) {
       const videos = await one<{ n: number }>(`select count(*)::int as n from media where owner_id = $1 and mime like 'video/%'`, [user.id]);

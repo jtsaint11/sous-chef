@@ -9,6 +9,7 @@ import { RecipeThumb } from "./thumb";
 import type { DraftSlide, Recipe } from "./types";
 import { clipsOf } from "./types";
 import { Button } from "./ui";
+import { MediaEditor, MediaReview, emptyMobileEdits, type MobileEdits } from "./media-editor";
 
 type Ingredient = { amount: string; unit: string; name: string; note: string };
 type StepDraft = { body: string; timerSeconds: number | null; clips: { url: string; kind: "image" | "video" }[] };
@@ -102,6 +103,9 @@ export function RecipeEditor({
   const [catalog, setCatalog] = useState<{ name: string; amount: string; unit: string; note: string }[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [review, setReview] = useState<{ uri: string; kind: "image" | "video" } | null>(null);
+  const [editing, setEditing] = useState<{ uri: string; kind: "image" | "video" } | null>(null);
+  const [queue, setQueue] = useState<{ uri: string; kind: "image" | "video" }[]>([]);
   const [progress, setProgress] = useState(0);
 
   function patch(next: Partial<RecipeEditorValue>) {
@@ -116,20 +120,27 @@ export function RecipeEditor({
     }
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images", "videos"], allowsMultipleSelection: true, quality: 0.8 });
     if (result.canceled) return;
+    const next = result.assets.slice(0, 8 - value.slides.length).map((asset) => ({
+      uri: asset.uri,
+      kind: asset.type === "video" ? ("video" as const) : ("image" as const),
+    }));
+    setQueue(next.slice(1));
+    setReview(next[0] ?? null);
+  }
+
+  async function uploadEdited(edits: MobileEdits) {
+    const current = editing ?? review;
+    if (!current) return;
+    setEditing(null);
+    setReview(null);
     setBusy(true);
     setError("");
     try {
-      const next = [...value.slides];
-      for (const asset of result.assets.slice(0, 8 - next.length)) {
-        if (asset.type === "video") {
-          const url = await uploadVideo(asset.uri, setProgress);
-          next.push({ url, kind: "video", local: asset.uri });
-        } else {
-          const url = await uploadPhoto(asset.uri);
-          next.push({ url, kind: "image", local: asset.uri });
-        }
-      }
-      patch({ slides: next });
+      const url = current.kind === "video" ? await uploadVideo(current.uri, setProgress, edits) : await uploadPhoto(current.uri, edits);
+      patch({ slides: [...value.slides, { url, kind: current.kind, local: current.uri }] });
+      const [head, ...rest] = queue;
+      setQueue(rest);
+      if (head) setReview(head);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not upload that file.");
     } finally {
@@ -269,6 +280,8 @@ export function RecipeEditor({
       <Button label="Add step" tone="ghost" onPress={() => patch({ steps: [...value.steps, { body: "", timerSeconds: null, clips: [] }] })} />
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <Button label={busy ? "Saving…" : submitLabel} onPress={() => void submit()} />
+      {review && !editing ? <MediaReview uri={review.uri} kind={review.kind} onCancel={() => { setReview(null); setQueue([]); }} onEdit={() => setEditing(review)} onUse={() => void uploadEdited(emptyMobileEdits())} /> : null}
+      {editing ? <MediaEditor uri={editing.uri} kind={editing.kind} onCancel={() => setEditing(null)} onDone={(edits) => void uploadEdited(edits)} /> : null}
     </ScrollView>
   );
 }

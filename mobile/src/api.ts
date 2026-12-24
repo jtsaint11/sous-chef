@@ -31,10 +31,11 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return data;
 }
 
-export async function uploadPhoto(uri: string) {
+export async function uploadPhoto(uri: string, edits?: unknown) {
   const token = await readToken();
   const form = new FormData();
   form.append("file", { uri, name: "photo.jpg", type: "image/jpeg" } as unknown as Blob);
+  if (edits) form.append("edits", JSON.stringify(edits));
   const res = await fetch(`${API}/api/media`, {
     method: "POST",
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
@@ -45,7 +46,7 @@ export async function uploadPhoto(uri: string) {
   return data.url;
 }
 
-export async function uploadVideo(uri: string, onProgress?: (percent: number) => void) {
+export async function uploadVideo(uri: string, onProgress?: (percent: number) => void, edits?: unknown) {
   const token = await readToken();
   const blob = await videoBlob(uri);
   const size = blob.size;
@@ -81,7 +82,7 @@ export async function uploadVideo(uri: string, onProgress?: (percent: number) =>
     }
     onProgress?.(Math.round((Math.min(size, offset + chunk) / size) * 100));
   }
-  const finished = await api<{ url: string }>(`/api/upload/${started.id}`, { method: "POST" });
+  const finished = await api<{ url: string }>(`/api/upload/${started.id}`, { method: "POST", body: JSON.stringify(edits ? { edits } : {}) });
   return finished.url;
 }
 

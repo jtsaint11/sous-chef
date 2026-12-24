@@ -43,7 +43,7 @@ async function loadImage(file: File): Promise<{ source: CanvasImageSource; width
   }
 }
 
-export async function uploadVideo(file: File, onProgress?: (percent: number) => void) {
+export async function uploadVideo(file: File, onProgress?: (percent: number) => void, edits?: unknown) {
   if (file.size <= 0) throw new Error("That video file is empty.");
   if (file.size > 250_000_000) throw new Error("That video is over 250 MB. Trim it and try again.");
   const started = (await postJson("/api/upload", { name: file.name, size: file.size, type: file.type })) as { id?: string };
@@ -72,7 +72,7 @@ export async function uploadVideo(file: File, onProgress?: (percent: number) => 
     offset = end;
     onProgress?.(Math.max(1, Math.round((offset / file.size) * 96)));
   }
-  const done = (await postJson(`/api/upload/${started.id}`, {})) as { url?: string };
+  const done = (await postJson(`/api/upload/${started.id}`, edits ? { edits } : {})) as { url?: string };
   if (!done.url) throw new Error("The video didn't finish saving. Try again.");
   onProgress?.(100);
   return done.url;
@@ -89,7 +89,7 @@ async function postJson(url: string, body: unknown) {
   return data;
 }
 
-export function uploadPhoto(file: File, onProgress?: (percent: number) => void) {
+export function uploadPhoto(file: File, onProgress?: (percent: number) => void, edits?: unknown) {
   return new Promise<string>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/api/media");
@@ -104,6 +104,7 @@ export function uploadPhoto(file: File, onProgress?: (percent: number) => void) 
     xhr.onerror = () => reject(new Error("The upload didn't reach the kitchen. Try again."));
     const form = new FormData();
     form.set("file", file);
+    if (edits) form.set("edits", JSON.stringify(edits));
     xhr.send(form);
   });
 }

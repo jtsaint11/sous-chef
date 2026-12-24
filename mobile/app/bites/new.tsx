@@ -9,6 +9,7 @@ import { useScreenTop } from "../../src/back-button";
 import type { BiteTrayData } from "../../src/bites";
 import { useSession } from "../../src/session";
 import { useTheme, fonts } from "../../src/theme";
+import { MediaEditor, emptyMobileEdits, type MobileEdits } from "../../src/media-editor";
 
 export default function NewBiteScreen() {
   const { colors } = useTheme();
@@ -23,6 +24,8 @@ export default function NewBiteScreen() {
   const [recipes, setRecipes] = useState<{ slug: string; title: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [edits, setEdits] = useState<MobileEdits>(emptyMobileEdits);
 
   useEffect(() => {
     if (!user) return;
@@ -47,6 +50,7 @@ export default function NewBiteScreen() {
     setUri(asset.uri);
     setKind(asset.type === "video" ? "video" : "image");
     setError("");
+    setEdits(emptyMobileEdits());
   }
 
   async function share() {
@@ -54,7 +58,7 @@ export default function NewBiteScreen() {
     setBusy(true);
     setError("");
     try {
-      const mediaUrl = kind === "video" ? await uploadVideo(uri) : await uploadPhoto(uri);
+      const mediaUrl = kind === "video" ? await uploadVideo(uri, undefined, edits) : await uploadPhoto(uri, edits);
       await api("/api/mobile/bites", { method: "POST", body: JSON.stringify({ mediaUrl, caption, recipeSlug: recipeSlug || undefined }) });
       router.back();
     } catch (err) {
@@ -76,6 +80,11 @@ export default function NewBiteScreen() {
       <View style={styles.preview}>
         {uri && kind === "video" ? <BitePreview uri={uri} /> : null}
         {uri && kind === "image" ? <Image source={{ uri }} style={styles.media} contentFit="cover" /> : null}
+        {uri ? (
+          <Pressable style={styles.edit} onPress={() => setEditing(true)}>
+            <Text style={styles.choiceText}>Edit</Text>
+          </Pressable>
+        ) : null}
         {!uri ? (
           <View style={styles.choices}>
             <Pressable style={styles.choice} onPress={() => void pick(false)}>
@@ -111,6 +120,17 @@ export default function NewBiteScreen() {
       <Pressable style={[styles.share, (!uri || busy) && styles.shareOff]} disabled={!uri || busy} onPress={() => void share()}>
         <Text style={styles.shareText}>{busy ? "Sharing" : "Share Bite"}</Text>
       </Pressable>
+      {editing && uri ? (
+        <MediaEditor
+          uri={uri}
+          kind={kind}
+          onCancel={() => setEditing(false)}
+          onDone={(next) => {
+            setEdits(next);
+            setEditing(false);
+          }}
+        />
+      ) : null}
     </View>
   );
 }
@@ -144,6 +164,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   pillText: { color: "#f6efe6", fontSize: 13 },
   pillTextOn: { color: "#1C1917" },
   error: { color: "#f0b4a0", marginBottom: 8 },
+  edit: { position: "absolute", right: 12, top: 12, backgroundColor: "#f6f3ee", paddingHorizontal: 12, paddingVertical: 8 },
   share: { backgroundColor: "#D9531E", alignItems: "center", paddingVertical: 14 },
   shareOff: { opacity: 0.45 },
   shareText: { color: "#fff", fontWeight: "700" },
