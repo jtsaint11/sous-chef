@@ -153,7 +153,7 @@ export function StepClipReel({ clips, nextClips = [] }: { clips: Clip[]; nextCli
             <button
               key={`${item.videoUrl}-${itemIndex}`}
               type="button"
-              aria-label={`Play clip ${itemIndex + 1}`}
+              aria-label={item.kind === "image" ? `Show photo ${itemIndex + 1}` : `Play clip ${itemIndex + 1}`}
               className={`h-2.5 rounded-full ${itemIndex === index ? "w-6 bg-white" : "w-2.5 bg-white/45"}`}
               onClick={() => jump(itemIndex)}
             />

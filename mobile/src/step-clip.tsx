@@ -122,7 +122,12 @@ export function StepClipReel({ clips, nextUrl }: { clips: StepClip[]; nextUrl?: 
       {clips.length > 1 ? (
         <View style={styles.dots}>
           {clips.map((item, itemIndex) => (
-            <Pressable key={`${item.videoUrl}-${itemIndex}`} onPress={() => setIndex(itemIndex)} style={[styles.dot, itemIndex === index && styles.dotOn]} />
+            <Pressable
+              key={`${item.videoUrl}-${itemIndex}`}
+              accessibilityLabel={item.kind === "image" ? `Show photo ${itemIndex + 1}` : `Play clip ${itemIndex + 1}`}
+              onPress={() => setIndex(itemIndex)}
+              style={[styles.dot, itemIndex === index && styles.dotOn]}
+            />
           ))}
         </View>
       ) : null}

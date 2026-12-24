@@ -312,14 +312,42 @@ function AccountButton({ user, demos, compact }: { user: SessionUser | null; dem
   );
 }
 
+function RailSearch() {
+  const router = useRouter();
+  const path = usePathname();
+  const params = useSearchParams();
+  const [query, setQuery] = useState(path === "/search" ? (params.get("q") ?? "") : "");
+
+  useEffect(() => {
+    const next = query.trim();
+    if (!next) return;
+    const handle = window.setTimeout(() => {
+      const href = `/search?q=${encodeURIComponent(next)}`;
+      if (path !== "/search" || (params.get("q") ?? "") !== next) router.push(href);
+    }, 220);
+    return () => window.clearTimeout(handle);
+  }, [query, path, params, router]);
+
+  return (
+    <form action="/search" className="relative">
+      <SearchIcon size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+      <input
+        name="q"
+        aria-label="Search"
+        placeholder="Search"
+        className="field pl-9 text-sm"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+      />
+    </form>
+  );
+}
+
 function RightRail({ rail, suggested }: { rail: Rail; suggested: DemoCook[] }) {
   const feature = rail.podium[0];
   return (
     <div className="space-y-6">
-      <form action="/search" className="relative">
-        <SearchIcon size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-        <input name="q" aria-label="Search" placeholder="Search" className="field pl-9 text-sm" />
-      </form>
+      <RailSearch />
       <section className="border-t border-line pt-5">
         <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Cooks to follow</h2>
         {suggested.length === 0 ? <p className="mt-3 text-sm text-muted">You&apos;re already following this table.</p> : null}
