@@ -33,6 +33,8 @@ export default function RootLayout() {
           <Stack.Screen name="settings" />
           <Stack.Screen name="search" />
           <Stack.Screen name="notifications" />
+          <Stack.Screen name="bites/new" options={{ presentation: "fullScreenModal" }} />
+          <Stack.Screen name="bites/[username]" options={{ presentation: "fullScreenModal" }} />
         </Stack>
       </SessionProvider>
     </SafeAreaProvider>

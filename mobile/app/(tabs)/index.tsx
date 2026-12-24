@@ -11,6 +11,7 @@ import { fonts } from "../../src/theme";
 import type { FeedItem, Slide } from "../../src/types";
 import { useScreenTop } from "../../src/back-button";
 import { Avatar, SlideView, Wordmark } from "../../src/ui";
+import { BitesTray, type BiteTrayData } from "../../src/bites";
 
 const ink = "#1C1917";
 const paper = "#FAF9F6";
@@ -55,12 +56,17 @@ export default function HomeScreen() {
   const unread = useUnreadCount();
   const [tab, setTab] = useState<"for-you" | "following">("for-you");
   const [items, setItems] = useState<FeedItem[]>([]);
+  const [bites, setBites] = useState<BiteTrayData | null>(null);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     try {
-      const data = await api<{ items: FeedItem[] }>(`/api/mobile/feed?tab=${tab}`);
+      const [data, tray] = await Promise.all([
+        api<{ items: FeedItem[] }>(`/api/mobile/feed?tab=${tab}`),
+        api<BiteTrayData>("/api/mobile/bites"),
+      ]);
       setItems(data.items);
+      setBites(tray);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load the feed.");
@@ -74,7 +80,8 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       if (user) void refreshUnreadCount();
-    }, [user]),
+      void load();
+    }, [user, load]),
   );
 
   return (
@@ -119,6 +126,7 @@ export default function HomeScreen() {
         contentContainerStyle={styles.list}
         ItemSeparatorComponent={() => <View style={{ height: 16 }} />}
         refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}
+        ListHeaderComponent={<BitesTray tray={bites} signedIn={Boolean(user)} />}
         renderItem={({ item }) => <FeedCard item={item} signedIn={Boolean(user)} onChange={load} />}
       />
     </View>

@@ -3,10 +3,10 @@ import { Suspense } from "react";
 import { DemoGrid } from "@/components/chrome";
 import { FollowButton } from "@/components/engage";
 import { FeedCard } from "@/components/feed-card";
-import { Stories } from "@/components/stories";
+import { Bites } from "@/components/bites";
 import { Avatar } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
-import { getFeed, getStories, getSuggested, listDemos } from "@/lib/data";
+import { getFeed, getSuggested, listDemos } from "@/lib/data";
 
 export const metadata = { title: "Feed" };
 
@@ -23,9 +23,8 @@ async function Home({ searchParams }: { searchParams: Promise<{ feed?: string }>
   const { feed } = await searchParams;
   const following = Boolean(user) && feed === "following";
   const followingHref = user ? "/?feed=following" : "/sign-in?next=%2F%3Ffeed%3Dfollowing";
-  const [items, stories, suggested, demos] = await Promise.all([
+  const [items, suggested, demos] = await Promise.all([
     getFeed(following ? "following" : "foryou", user?.id ?? ""),
-    getStories(user?.id ?? ""),
     getSuggested(user?.id ?? ""),
     user ? Promise.resolve([]) : listDemos(),
   ]);
@@ -41,7 +40,7 @@ async function Home({ searchParams }: { searchParams: Promise<{ feed?: string }>
           </div>
         </section>
       )}
-      <Stories stories={stories} signedIn={Boolean(user)} />
+      <Bites signedIn={Boolean(user)} />
       <div className="relative hidden gap-8 border-b border-line text-sm font-semibold lg:flex">
         <Link href="/" className={`relative py-2.5 ${following ? "text-muted" : "text-ink"}`}>
           For You
