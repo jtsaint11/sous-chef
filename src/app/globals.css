@@ -13,6 +13,9 @@
   --chip: #f6f4f0;
   --button: #1c1917;
   --button-text: #faf9f6;
+  --avatar-fill: #efe9df;
+  --avatar-border: #dcd4c6;
+  --avatar-stroke: #2b2622;
   color-scheme: light;
 }
 
@@ -30,6 +33,9 @@ html.dark {
   --chip: #252220;
   --button: #f6f3ee;
   --button-text: #121110;
+  --avatar-fill: #272522;
+  --avatar-border: #3c3833;
+  --avatar-stroke: #f5efe6;
   color-scheme: dark;
 }
 
