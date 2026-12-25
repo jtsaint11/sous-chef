@@ -23,6 +23,11 @@ export type FeedItem = {
   displayName: string;
   avatarUrl: string;
   recipeSlug: string | null;
+  remixed?: boolean;
+  parentSlug?: string | null;
+  parentTitle?: string | null;
+  parentUsername?: string | null;
+  remixCount?: number;
   likeCount: number;
   liked: boolean;
   bookmarked: boolean;
@@ -57,6 +62,10 @@ export type Recipe = {
   isAuthor: boolean;
   author: { username: string; displayName: string; avatarUrl: string };
   blockedByMe: boolean;
+  forkedFromId?: string | null;
+  parent?: { slug: string; title: string; username: string; displayName: string } | null;
+  remixes?: { id: string; slug: string; title: string; image: string; username: string; displayName: string }[];
+  remixCount?: number;
 };
 
 export type DraftSlide = { url: string; kind: "image" | "video"; local?: string };

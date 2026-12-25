@@ -2,7 +2,7 @@ import { cache } from "react";
 import { one, sql } from "./db";
 import { prepareDb } from "./auth";
 import { asFlag, asIso, asNum, asRole } from "./format";
-import { posterPath } from "./media-url";
+import { looksLikeVideo, mediaKey, posterPath } from "./media-url";
 import { rankFeed } from "./rank";
 import { attachGallery, loadSignals } from "./social";
 import type {
@@ -67,6 +67,9 @@ function mapFeed(row: Record<string, unknown>): FeedItem {
     recipeTitle: row.recipe_title ? String(row.recipe_title) : null,
     recipeSlug: row.recipe_slug ? String(row.recipe_slug) : null,
     remixed: asFlag(row.remixed),
+    parentSlug: row.parent_slug ? String(row.parent_slug) : null,
+    parentTitle: row.parent_title ? String(row.parent_title) : null,
+    parentUsername: row.parent_username ? String(row.parent_username) : null,
     likeCount: asNum(row.like_count),
     commentCount: asNum(row.comment_count),
     liked: asFlag(row.liked),
@@ -114,7 +117,7 @@ async function withStepMedia<T extends { kind: "post" | "recipe"; id: string; im
     const id = String(row.recipe_id);
     const list = extra.get(id) ?? [];
     list.push({
-      url: String(row.url),
+      url: mediaKey(String(row.url)),
       kind: row.kind === "image" ? "image" : "video",
       alt: "",
     });
@@ -122,20 +125,23 @@ async function withStepMedia<T extends { kind: "post" | "recipe"; id: string; im
   }
   return items.map((item) => {
     if (item.kind !== "recipe") return item;
-    const media = [...item.media];
-    const seen = new Set(media.map((slide) => slide.url));
-    if (item.image && !seen.has(item.image)) {
+    const media = item.media.map((slide) => ({ ...slide, url: mediaKey(slide.url) }));
+    const seen = new Set(media.map((slide) => mediaKey(slide.url)));
+    const cover = mediaKey(item.image);
+    if (cover && !seen.has(cover)) {
+      const known = media.find((slide) => mediaKey(slide.url) === cover);
       media.unshift({
-        url: item.image,
-        kind: /\.(mp4|mov|m4v|webm|3gp)(\?|$)/i.test(item.image) ? "video" : "image",
+        url: cover,
+        kind: known?.kind ?? (looksLikeVideo(cover) ? "video" : "image"),
         alt: item.imageAlt,
       });
-      seen.add(item.image);
+      seen.add(cover);
     }
     for (const clip of extra.get(item.id) ?? []) {
-      if (!clip.url || seen.has(clip.url)) continue;
-      seen.add(clip.url);
-      media.push(clip);
+      const key = mediaKey(clip.url);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      media.push({ ...clip, url: key });
     }
     return { ...item, media };
   });
@@ -187,10 +193,15 @@ export async function getFeed(mode: "foryou" | "following" | "explore", viewerId
           join users cu on cu.id = c.author_id
           where c.target_type = 'post' and c.target_id = p.id and ${notBlocked("c.author_id")}
           order by c.created_at desc limit 1
-        ) as latest_comment_author
+        ) as latest_comment_author,
+        parent.slug as parent_slug,
+        parent.title as parent_title,
+        pu.username as parent_username
       from posts p
       join users u on u.id = p.author_id
       left join recipes r on r.id = p.recipe_id
+      left join recipes parent on parent.id = r.forked_from_id
+      left join users pu on pu.id = parent.author_id
       where ${scope} and ${notBlocked("u.id")}
       union all
       select
@@ -230,9 +241,14 @@ export async function getFeed(mode: "foryou" | "following" | "explore", viewerId
           join users cu on cu.id = c.author_id
           where c.target_type = 'recipe' and c.target_id = r.id and ${notBlocked("c.author_id")}
           order by c.created_at desc limit 1
-        )
+        ),
+        parent.slug,
+        parent.title,
+        pu.username
       from recipes r
       join users u on u.id = r.author_id
+      left join recipes parent on parent.id = r.forked_from_id
+      left join users pu on pu.id = parent.author_id
       where ${scope} and ${notBlocked("u.id")}
     ) feed
     order by created_at desc
@@ -395,7 +411,7 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
   if (!row) return null;
   if (viewerId && asFlag(row.blocked_me)) return { hidden: true as const };
   const id = String(row.id);
-  const [ingredients, steps, clipRows, tags, lineage, cooked, comments, entered] = await Promise.all([
+  const [ingredients, steps, clipRows, tags, lineage, remixRows, cooked, comments, entered] = await Promise.all([
     sql<Record<string, unknown>>(
       `select amount, unit, name, note from ingredients where recipe_id = $1 order by position`,
       [id],
@@ -420,6 +436,14 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
        where r.root_id = $1
        order by r.created_at`,
       [String(row.root_id || id)],
+    ),
+    sql<Record<string, unknown>>(
+      `select r.id, r.slug, r.title, r.cover_url, r.image_alt, u.username, u.display_name
+       from recipes r join users u on u.id = r.author_id
+       where r.forked_from_id = $2 and ${notBlocked("u.id")}
+       order by r.created_at desc
+       limit 24`,
+      [viewerId, id],
     ),
     sql<Record<string, unknown>>(
       `select p.id, p.notes, p.photo_url, p.image_alt, p.created_at, u.username, u.display_name, u.hue, u.neighborhood
@@ -508,6 +532,16 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
           .filter(Boolean),
       }),
     ),
+    remixes: remixRows.map((item) => ({
+      id: String(item.id),
+      slug: String(item.slug),
+      title: String(item.title),
+      image: String(item.cover_url),
+      imageAlt: String(item.image_alt),
+      username: String(item.username),
+      displayName: String(item.display_name),
+    })),
+    remixCount: remixRows.length,
     cooked: cooked.map(mapCooked),
     comments,
     likeCount: asNum(row.like_count),
@@ -971,5 +1005,6 @@ export async function getRail(viewerId: string): Promise<Rail> {
 }
 
 function clipOf(videoUrl: string, kind: "image" | "video"): StepClip {
-  return { videoUrl, posterUrl: kind === "video" ? posterPath(videoUrl) || null : null, kind };
+  const url = mediaKey(videoUrl);
+  return { videoUrl: url, posterUrl: kind === "video" ? posterPath(url) || null : null, kind };
 }

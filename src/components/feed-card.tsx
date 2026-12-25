@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Carousel } from "@/components/carousel";
-import { CommentIcon, HeartIcon } from "@/components/icons";
+import { CommentIcon, HeartIcon, RemixIcon } from "@/components/icons";
+import { RemixAttribution, remixHref } from "@/components/remix";
 import { SaveButton, SendButton } from "@/components/share";
 import { act } from "@/lib/client";
 import { ago } from "@/lib/format";
@@ -135,6 +136,11 @@ export function FeedCard({ item, signedIn }: { item: FeedItem; signedIn: boolean
           <Link href={href}>{item.title}</Link>
         </h2>
         {item.body ? <p className="mb-3 line-clamp-3 font-display text-[15px] italic leading-[21px] text-ink/80">{item.body}</p> : null}
+        {item.parentSlug && item.parentTitle && item.parentUsername ? (
+          <div className="mb-3">
+            <RemixAttribution slug={item.parentSlug} title={item.parentTitle} username={item.parentUsername} />
+          </div>
+        ) : null}
         <div className="flex items-center justify-between gap-3">
           <p className="nums min-w-0 flex-1 text-[12.5px] text-muted">{metaLine(item)}</p>
           {item.recipeSlug ? (
@@ -156,6 +162,12 @@ export function FeedCard({ item, signedIn }: { item: FeedItem; signedIn: boolean
           <span className="nums">{item.commentCount}</span>
         </Link>
         <SaveButton saved={saved} signedIn={signedIn} targetType={item.kind} targetId={item.id} onChange={setSaved} />
+        {item.recipeSlug ? (
+          <Link href={remixHref(item.recipeSlug, signedIn)} aria-label="Remix" className="inline-flex h-9 items-center gap-1.5 px-1.5 text-[13px] font-semibold">
+            <RemixIcon size={18} />
+            {item.remixCount ? <span className="nums">{item.remixCount}</span> : null}
+          </Link>
+        ) : null}
         <SendButton signedIn={signedIn} targetType={item.kind} targetId={item.id} />
       </div>
     </article>

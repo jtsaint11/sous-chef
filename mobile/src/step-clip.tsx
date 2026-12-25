@@ -4,7 +4,7 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import { Play, Volume2, VolumeX } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { mediaUrl, uploadPhoto, uploadVideo } from "./api";
+import { mediaPath, mediaUrl, posterUrl as mediaPosterUrl, uploadPhoto, uploadVideo } from "./api";
 import { useTheme } from "./theme";
 import { RecipeThumb } from "./thumb";
 import type { StepClip } from "./types";
@@ -13,7 +13,7 @@ import { cachedClipUri, prefetchClip } from "./video-cache";
 
 function clipPoster(videoUrl: string, posterUrl?: string | null) {
   if (posterUrl) return mediaUrl(posterUrl);
-  if (videoUrl.startsWith("/api/media/")) return mediaUrl(`${videoUrl}/poster`);
+  if (mediaPath(videoUrl).startsWith("/api/media/")) return mediaPosterUrl(videoUrl);
   return "";
 }
 

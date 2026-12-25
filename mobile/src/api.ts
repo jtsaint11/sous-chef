@@ -3,14 +3,24 @@ import * as SecureStore from "expo-secure-store";
 export const API = (process.env.EXPO_PUBLIC_API_URL || "https://sous-chef.apps.grok.bot").replace(/\/$/, "");
 const TOKEN_KEY = "souschef.session";
 
+export function mediaPath(path: string) {
+  if (!path) return "";
+  return path.split("?")[0] ?? path;
+}
+
 export function mediaUrl(path: string) {
   if (!path) return "";
   if (/^(https?|file|content|ph):\/\//.test(path)) return path;
   const resolved = path.startsWith("/") ? path : `/${path}`;
-  if (resolved.startsWith("/api/media/") && !/[?&]v=/.test(resolved)) {
-    return `${API}${resolved}${resolved.includes("?") ? "&" : "?"}v=sdr2`;
-  }
+  const clean = mediaPath(resolved);
+  if (clean.startsWith("/api/media/")) return `${API}${clean}?v=sdr2`;
   return `${API}${resolved}`;
+}
+
+export function posterUrl(path: string) {
+  const clean = mediaPath(path);
+  const match = /^\/api\/media\/(med_[a-f0-9]{32})$/.exec(clean);
+  return match ? mediaUrl(`/api/media/${match[1]}/poster`) : "";
 }
 
 export async function readToken() {

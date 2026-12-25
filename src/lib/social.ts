@@ -1,7 +1,7 @@
 import { one, sql } from "./db";
 import { asFlag, asIso, asNum } from "./format";
 import type { Signals } from "./rank";
-import { bustMedia } from "./media-url";
+import { cleanMediaUrl, looksLikeVideo } from "./media-url";
 import type { Slide } from "./types";
 
 export async function attachGallery<T extends { kind: "post" | "recipe"; id: string; image: string; imageAlt: string }>(items: T[]) {
@@ -19,22 +19,47 @@ export async function attachGallery<T extends { kind: "post" | "recipe"; id: str
   for (const row of rows) {
     const key = `${row.target_type}:${row.target_id}`;
     const list = grouped.get(key) ?? [];
+    const url = cleanMediaUrl(String(row.url));
     list.push({
-      url: bustMedia(String(row.url)),
-      kind: row.kind === "video" ? "video" : "image",
+      url,
+      kind: row.kind === "video" || looksLikeVideo(url) ? "video" : "image",
       alt: String(row.alt ?? ""),
     });
     grouped.set(key, list);
   }
-  return items.map((item) => ({
+  const resolved = items.map((item) => ({
     ...item,
     media: grouped.get(`${item.kind}:${item.id}`) ?? fallback(item),
   }));
+  return markVideoMedia(resolved);
 }
 
 function fallback(item: { image: string; imageAlt: string }): Slide[] {
   if (!item.image) return [];
-  return [{ url: bustMedia(item.image), kind: item.image.endsWith(".mp4") ? "video" : "image", alt: item.imageAlt }];
+  const url = cleanMediaUrl(item.image);
+  return [{ url, kind: looksLikeVideo(url) ? "video" : "image", alt: item.imageAlt }];
+}
+
+async function markVideoMedia<T extends { media: Slide[] }>(items: T[]) {
+  const ids = [
+    ...new Set(
+      items.flatMap((item) =>
+        item.media
+          .map((slide) => /^\/api\/media\/(med_[a-f0-9]{32})$/.exec(slide.url)?.[1] ?? "")
+          .filter(Boolean),
+      ),
+    ),
+  ];
+  if (!ids.length) return items;
+  const rows = await sql<{ id: string; mime: string }>(`select id, mime from media where id = any($1::text[])`, [ids]);
+  const videos = new Set(rows.filter((row) => row.mime.startsWith("video/")).map((row) => row.id));
+  return items.map((item) => ({
+    ...item,
+    media: item.media.map((slide) => {
+      const id = /^\/api\/media\/(med_[a-f0-9]{32})$/.exec(slide.url)?.[1];
+      return id && videos.has(id) ? { ...slide, kind: "video" as const } : slide;
+    }),
+  }));
 }
 
 export async function loadSignals(viewerId: string): Promise<Signals> {

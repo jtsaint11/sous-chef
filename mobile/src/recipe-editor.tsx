@@ -1,5 +1,6 @@
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { api, uploadPhoto, uploadVideo } from "./api";
 import { BackButton, useScreenTop } from "./back-button";
@@ -90,6 +91,8 @@ export function RecipeEditor({
   submitLabel,
   onSubmit,
   showBack = false,
+  helpers = heading === "New recipe",
+  banner,
 }: {
   value: RecipeEditorValue;
   onChange: (value: RecipeEditorValue) => void;
@@ -97,6 +100,8 @@ export function RecipeEditor({
   submitLabel: string;
   onSubmit: () => Promise<void>;
   showBack?: boolean;
+  helpers?: boolean;
+  banner?: ReactNode;
 }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
@@ -225,7 +230,8 @@ export function RecipeEditor({
     <ScrollView style={styles.page} contentContainerStyle={[styles.content, { paddingTop: top }]}>
       {showBack ? <BackButton label="Cancel" /> : null}
       <Text style={styles.title}>{heading}</Text>
-      {heading === "New recipe" ? (
+      {banner}
+      {helpers ? (
         <>
           <DictateCard onOrganize={(recipe) => applyRecipe(recipe)} />
           <NotesCard onOrganize={(recipe) => applyRecipe(recipe)} />

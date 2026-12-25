@@ -398,10 +398,10 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
         <button type="button" className="fixed inset-0 z-30 cursor-default" aria-label="Close menu" onClick={() => setMenu(null)} />
       ) : null}
       {draft.attribution ? (
-        <p className="rounded-2xl bg-white px-4 py-3 text-sm">
+        <p className="rounded-2xl border border-line bg-paper px-4 py-3 text-sm">
           Remixing{" "}
           <Link href={`/recipes/${draft.attribution.slug}`} className="font-semibold text-terra">
-            {`@${draft.attribution.username}'s ${draft.attribution.title}`}
+            {draft.attribution.title} by @{draft.attribution.username}
           </Link>
         </p>
       ) : null}

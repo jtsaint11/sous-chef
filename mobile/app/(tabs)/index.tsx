@@ -15,6 +15,7 @@ import { BitesTray, type BiteTrayData } from "../../src/bites";
 import { LikeHat, likeHaptic } from "../../src/like-hat";
 import { SaveBook, saveHaptic } from "../../src/save-book";
 import { onHomeRefresh } from "../../src/home-refresh";
+import { RemixAttribution, RemixButton } from "../../src/remix";
 
 function ago(iso?: string) {
   if (!iso) return "";
@@ -289,6 +290,9 @@ const FeedCard = memo(function FeedCard({ item, signedIn, onChange, playing }: {
           <Text style={styles.title}>{item.title}</Text>
           {item.body ? <Text style={styles.copy} numberOfLines={3}>{item.body}</Text> : null}
         </Pressable>
+        {item.parentSlug && item.parentTitle && item.parentUsername ? (
+          <RemixAttribution slug={item.parentSlug} title={item.parentTitle} username={item.parentUsername} />
+        ) : null}
         <View style={styles.bottom}>
           <Text style={styles.meta}>{metaLine(item)}</Text>
           {item.recipeSlug ? (
@@ -310,6 +314,7 @@ const FeedCard = memo(function FeedCard({ item, signedIn, onChange, playing }: {
         <Pressable accessibilityLabel={saved ? "Unsave" : "Save"} onPress={() => void save()} style={styles.action}>
           <SaveBook saved={saved} color={ink} size={20} />
         </Pressable>
+        {item.recipeSlug ? <RemixButton slug={item.recipeSlug} compact /> : null}
         <SendButton targetType={item.kind} targetId={item.id} />
       </View>
     </View>

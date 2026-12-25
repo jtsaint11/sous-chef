@@ -7,6 +7,7 @@ import { IngredientList } from "@/components/ingredients";
 import { SaveButton, SendButton } from "@/components/share";
 import { Thread } from "@/components/thread";
 import { ListIcon, MessageIcon, PencilIcon, StepsIcon } from "@/components/icons";
+import { RemixAttribution, RemixButton, RemixList } from "@/components/remix";
 import { RecipeSection } from "@/components/recipe-section";
 import { StepClipStrip } from "@/components/step-clip";
 import { stepClips } from "@/lib/step-clips";
@@ -89,22 +90,17 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
         {minutesLabel(recipe.prep)} prep · {minutesLabel(recipe.cook)} cook · {recipe.servings} servings
         {recipe.difficulty ? ` · ${recipe.difficulty === "chef" ? "Chef" : recipe.difficulty === "medium" ? "Medium" : "Easy"}` : ""}
       </p>
-      <div className="mt-5 flex flex-wrap items-center gap-4">
+      <div className="mt-5 flex flex-wrap items-center gap-3">
         <Link href={`/recipes/${recipe.slug}/cook`} className="btn btn-primary">
           Start Cook-Along
         </Link>
-        <Link href={signedIn ? `/recipes/new?from=${recipe.slug}` : `/sign-in?next=${encodeURIComponent(`/recipes/new?from=${recipe.slug}`)}`} className="text-sm font-semibold">
-          Remix this recipe
-        </Link>
+        <RemixButton slug={recipe.slug} signedIn={signedIn} />
       </div>
 
       {recipe.parent ? (
-        <p className="mt-5 border-t border-line pt-4 text-sm">
-          Remixed from{" "}
-          <Link href={`/recipes/${recipe.parent.slug}`} className="font-semibold text-terra">
-            {`@${recipe.parent.username}'s ${recipe.parent.title}`}
-          </Link>
-        </p>
+        <div className="mt-4">
+          <RemixAttribution slug={recipe.parent.slug} title={recipe.parent.title} username={recipe.parent.username} />
+        </div>
       ) : null}
 
       <div className="mt-10 flex flex-col gap-6">
@@ -126,6 +122,8 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
           </ol>
         </RecipeSection>
       </div>
+
+      <RemixList slug={recipe.slug} signedIn={signedIn} remixes={recipe.remixes} />
 
       <Lineage nodes={recipe.lineage} currentId={recipe.id} />
 
