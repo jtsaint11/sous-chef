@@ -26,7 +26,7 @@ export function DeleteAccount() {
   }
 
   return (
-    <section className="mt-10 border-t border-line pt-6">
+    <section className="mt-8 rounded-[20px] bg-paper p-4">
       <h2 className="font-display text-2xl">Delete account</h2>
       <p className="mt-2 text-sm text-muted">This removes your profile, recipes, plates, messages, and saved cookbook. It cannot be undone.</p>
       {open ? (

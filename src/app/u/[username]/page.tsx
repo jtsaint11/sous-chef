@@ -3,14 +3,14 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ProfileHeader } from "@/components/edit-profile";
 import { ProfileStats } from "@/components/profile-stats";
-import { DeleteAccount } from "@/components/delete-account";
-import { AwardIcon, PencilIcon } from "@/components/icons";
+import { AwardIcon, BookmarkIcon, ChefHatIcon, HeartIcon, PencilIcon, RemixIcon, UtensilsIcon } from "@/components/icons";
 import { Avatar, Photo } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { getProfile } from "@/lib/data";
 import { getKitchen } from "@/lib/progress";
-import { ago } from "@/lib/format";
+import { listSaved } from "@/lib/social";
 import type { DemoCook } from "@/lib/types";
+import type { ReactNode } from "react";
 
 export const metadata = { title: "Cook" };
 
@@ -41,8 +41,13 @@ async function Profile({
   const profile = await getProfile(username, user);
   const kitchen = profile && !profile.blockedMe ? await getKitchen(profile.id) : null;
   if (!profile) notFound();
-  const tab = query.tab === "recipes" || query.tab === "remixes" || query.tab === "followers" || query.tab === "following" ? query.tab : "dishes";
+  const requested = query.tab;
+  const tab =
+    requested === "remixes" || requested === "dishes" || requested === "followers" || requested === "following" || (requested === "saved" && profile.isSelf)
+      ? requested
+      : "recipes";
   const signedIn = Boolean(user);
+  const saved = profile.isSelf && user && tab === "saved" ? await listSaved(user.id) : [];
 
   if (profile.blockedMe) {
     return (
@@ -56,6 +61,19 @@ async function Profile({
   const dishes = profile.posts;
   const recipes = profile.recipes.filter((recipe) => !recipe.remixed);
   const remixes = profile.recipes.filter((recipe) => recipe.remixed);
+  const cover = profile.recipes[0] ?? null;
+  const tabs = profile.isSelf
+    ? [
+        { id: "recipes", href: `/u/${profile.username}`, label: "Recipes", icon: <ChefHatIcon size={16} /> },
+        { id: "remixes", href: `/u/${profile.username}?tab=remixes`, label: "Remixes", icon: <RemixIcon size={16} /> },
+        { id: "dishes", href: `/u/${profile.username}?tab=dishes`, label: "Dishes", icon: <UtensilsIcon size={16} /> },
+        { id: "saved", href: `/u/${profile.username}?tab=saved`, label: "Saved", icon: <BookmarkIcon size={16} /> },
+      ]
+    : [
+        { id: "recipes", href: `/u/${profile.username}`, label: "Recipes", icon: <ChefHatIcon size={16} /> },
+        { id: "remixes", href: `/u/${profile.username}?tab=remixes`, label: "Remixes", icon: <RemixIcon size={16} /> },
+        { id: "dishes", href: `/u/${profile.username}?tab=dishes`, label: "Dishes", icon: <UtensilsIcon size={16} /> },
+      ];
 
   return (
     <div className="mx-auto max-w-[640px]">
@@ -72,29 +90,75 @@ async function Profile({
         following={profile.following}
         signedIn={signedIn}
         blockedByMe={profile.blockedByMe}
+        neighborhood={profile.neighborhood}
+        coverUrl={cover?.image ?? dishes[0]?.image ?? ""}
+        coverVideo={cover?.video ?? false}
       />
 
       <ProfileStats
         key={`${profile.username}:${profile.followerCount}`}
         username={profile.username}
-        postCount={profile.postCount}
+        recipeCount={profile.recipeCount}
         followerCount={profile.followerCount}
         followingCount={profile.followingCount}
+        likeCount={profile.likeCount}
       />
 
       {profile.blockedByMe ? (
-        <p className="mt-8 text-muted">You blocked {profile.displayName}. Their cooking is hidden from your feeds.</p>
+        <p className="mt-8 px-4 text-muted lg:px-0">You blocked {profile.displayName}. Their cooking is hidden from your feeds.</p>
       ) : (
         <>
-          <nav className="grid grid-cols-3 border-b border-line text-sm font-semibold">
-            <Tab href={`/u/${profile.username}`} active={tab === "dishes"} label="Dishes" />
-            <Tab href={`/u/${profile.username}?tab=recipes`} active={tab === "recipes"} label="Recipes" />
-            <Tab href={`/u/${profile.username}?tab=remixes`} active={tab === "remixes"} label="Remixes" />
+          <nav className="mt-6 flex border-b px-1" style={{ borderColor: "var(--hairline)" }}>
+            {tabs.map((item) => (
+              <Tab key={item.id} href={item.href} active={tab === item.id} label={item.label} icon={item.icon} />
+            ))}
           </nav>
           <div className="-mx-4 mt-px lg:mx-0">
-            {tab === "dishes" ? <Grid items={dishes.map((post) => ({ href: `/p/${post.id}`, image: post.image, alt: post.imageAlt, title: post.notes || ago(post.createdAt) }))} empty="No plates yet." /> : null}
-            {tab === "recipes" ? <Grid items={recipes.map((recipe) => ({ href: `/recipes/${recipe.slug}`, image: recipe.image, alt: recipe.imageAlt, title: recipe.title, video: recipe.video, editHref: profile.isSelf ? `/recipes/${recipe.slug}/edit` : undefined }))} empty="No recipes yet." /> : null}
-            {tab === "remixes" ? <Grid items={remixes.map((recipe) => ({ href: `/recipes/${recipe.slug}`, image: recipe.image, alt: recipe.imageAlt, title: recipe.title, video: recipe.video, editHref: profile.isSelf ? `/recipes/${recipe.slug}/edit` : undefined }))} empty="No remixes yet." /> : null}
+            {tab === "dishes" ? (
+              <Grid
+                items={dishes.map((post) => ({ href: `/p/${post.id}`, image: post.image, alt: post.imageAlt, title: post.notes || "A cooked plate" }))}
+                emptyTitle="No plates yet"
+                emptyBody={profile.isSelf ? "Cook a recipe and the plate will live here." : `${profile.displayName} hasn't shared a cooked plate yet.`}
+              />
+            ) : null}
+            {tab === "recipes" ? (
+              <Grid
+                items={recipes.map((recipe) => ({
+                  href: `/recipes/${recipe.slug}`,
+                  image: recipe.image,
+                  alt: recipe.imageAlt,
+                  title: recipe.title,
+                  video: recipe.video,
+                  likes: recipe.likeCount,
+                  editHref: profile.isSelf ? `/recipes/${recipe.slug}/edit` : undefined,
+                }))}
+                emptyTitle={profile.isSelf ? "Your kitchen is waiting" : "No recipes yet"}
+                emptyBody={profile.isSelf ? "Share the first recipe from this kitchen." : `${profile.displayName} hasn't published a recipe yet.`}
+                cta={profile.isSelf ? { href: "/recipes/new", label: "Share Your First Recipe" } : undefined}
+              />
+            ) : null}
+            {tab === "remixes" ? (
+              <Grid
+                items={remixes.map((recipe) => ({
+                  href: `/recipes/${recipe.slug}`,
+                  image: recipe.image,
+                  alt: recipe.imageAlt,
+                  title: recipe.title,
+                  video: recipe.video,
+                  likes: recipe.likeCount,
+                  editHref: profile.isSelf ? `/recipes/${recipe.slug}/edit` : undefined,
+                }))}
+                emptyTitle="No remixes yet"
+                emptyBody={profile.isSelf ? "Open a recipe you love and make it yours." : `${profile.displayName} hasn't remixed a recipe yet.`}
+              />
+            ) : null}
+            {tab === "saved" ? (
+              <Grid
+                items={saved.map((item) => ({ href: item.href, image: item.image, alt: item.title, title: item.title }))}
+                emptyTitle="Nothing saved yet"
+                emptyBody="Save recipes you want to cook later."
+              />
+            ) : null}
             {tab === "followers" ? <People people={profile.followerList} empty="No followers yet." /> : null}
             {tab === "following" ? <People people={profile.followingList} empty="Not following anyone yet." /> : null}
           </div>
@@ -102,7 +166,7 @@ async function Profile({
       )}
 
       {kitchen ? (
-        <details className="mt-10 border-t border-line pt-4">
+        <details className="mx-4 mt-10 border-t pt-4 lg:mx-0" style={{ borderColor: "var(--hairline)" }}>
           <summary className="cursor-pointer text-sm font-semibold text-muted">Kitchen notes</summary>
           <p className="nums mt-3 text-sm text-muted">Level {kitchen.level} · {kitchen.streak} day streak · {kitchen.xp} total</p>
           <ul className="mt-3 space-y-2">
@@ -118,33 +182,64 @@ async function Profile({
           </ul>
         </details>
       ) : null}
-      {profile.isSelf && user && !user.isDemo ? <DeleteAccount /> : null}
     </div>
   );
 }
 
-function Tab({ href, active, label }: { href: string; active: boolean; label: string }) {
+function Tab({ href, active, label, icon }: { href: string; active: boolean; label: string; icon: ReactNode }) {
   return (
-    <Link href={href} className={`relative py-3 text-center ${active ? "text-ink" : "text-muted"}`}>
+    <Link href={href} className={`relative flex flex-1 items-center justify-center gap-1.5 py-3 text-[13px] font-semibold ${active ? "text-ink" : "text-muted"}`}>
+      {icon}
       {label}
-      {active ? <span className="absolute inset-x-4 -bottom-px h-px bg-ink" /> : null}
+      {active ? <span className="absolute inset-x-4 bottom-0 h-0.5 rounded-full bg-terra" /> : null}
     </Link>
   );
 }
 
-function Grid({ items, empty }: { items: { href: string; image: string; alt: string; title: string; video?: boolean; editHref?: string }[]; empty: string }) {
-  if (items.length === 0) return <p className="py-8 text-sm text-muted">{empty}</p>;
+function Grid({
+  items,
+  emptyTitle,
+  emptyBody,
+  cta,
+}: {
+  items: { href: string; image: string; alt: string; title: string; video?: boolean; likes?: number; editHref?: string }[];
+  emptyTitle: string;
+  emptyBody: string;
+  cta?: { href: string; label: string };
+}) {
+  if (items.length === 0) {
+    return (
+      <div className="px-6 py-16 text-center">
+        <p className="font-display text-3xl tracking-[-0.03em]">{emptyTitle}</p>
+        <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted">{emptyBody}</p>
+        {cta ? (
+          <Link href={cta.href} className="btn btn-primary mt-6 inline-flex">
+            {cta.label}
+          </Link>
+        ) : null}
+      </div>
+    );
+  }
   return (
     <ul className="grid grid-cols-3 gap-0">
       {items.map((item) => (
-        <li key={item.href} className="relative min-w-0 bg-white">
+        <li key={item.href} className="relative min-w-0 bg-chip">
           {item.editHref ? (
-            <Link href={item.editHref} aria-label={`Edit ${item.title || "recipe"}`} className="absolute right-1.5 top-1.5 z-10 grid h-8 w-8 place-items-center border border-line bg-white/95">
+            <Link href={item.editHref} aria-label={`Edit ${item.title || "recipe"}`} className="absolute right-1.5 top-1.5 z-10 grid h-8 w-8 place-items-center rounded-full bg-paper/90 text-ink">
               <PencilIcon size={14} />
             </Link>
           ) : null}
           <Link href={item.href} className="block">
             <Photo src={item.image} alt={item.alt} video={item.video} className="aspect-[3/4] w-full" />
+            <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent px-2 pb-2 pt-8 text-white">
+              <span className="line-clamp-2 text-[11px] font-semibold leading-4">{item.title}</span>
+              {typeof item.likes === "number" ? (
+                <span className="mt-1 inline-flex items-center gap-0.5 text-[10px] font-semibold">
+                  <HeartIcon size={11} />
+                  <span className="nums">{item.likes}</span>
+                </span>
+              ) : null}
+            </span>
           </Link>
         </li>
       ))}
@@ -153,12 +248,12 @@ function Grid({ items, empty }: { items: { href: string; image: string; alt: str
 }
 
 function People({ people, empty }: { people: DemoCook[]; empty: string }) {
-  if (people.length === 0) return <p className="text-muted">{empty}</p>;
+  if (people.length === 0) return <p className="px-4 py-8 text-muted">{empty}</p>;
   return (
-    <ul className="grid gap-3 sm:grid-cols-2">
+    <ul className="grid gap-1 px-4 sm:grid-cols-2 lg:px-0">
       {people.map((person) => (
         <li key={person.username}>
-          <Link href={`/u/${person.username}`} className="flex items-center gap-3 border-b border-line py-3">
+          <Link href={`/u/${person.username}`} className="flex items-center gap-3 rounded-[18px] px-2 py-3">
             <Avatar name={person.displayName} hue={person.hue} src={person.avatarUrl} />
             <span>
               <span className="block font-semibold">{person.displayName}</span>

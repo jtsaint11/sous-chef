@@ -36,7 +36,7 @@ export function MediaThumb({
         <img src={src} alt={alt} className="absolute inset-0 h-full w-full object-cover" />
       )}
       {isVideo ? (
-        <span className="pointer-events-none absolute bottom-1.5 right-1.5 grid h-6 w-6 place-items-center bg-black/55 text-white">
+        <span className="pointer-events-none absolute bottom-1.5 right-1.5 grid h-6 w-6 place-items-center rounded-full bg-black/55 text-white">
           <PlayIcon size={12} />
         </span>
       ) : null}

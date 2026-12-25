@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { DictatePanel } from "@/components/dictate";
 import { NotesPanel } from "@/components/notes-panel";
-import { CitrusIcon, PlayIcon, PlusIcon } from "@/components/icons";
+import { CitrusIcon, MicIcon, PlayIcon, PlusIcon } from "@/components/icons";
 import { posterPath } from "@/lib/media-url";
 import { isVideoFile } from "@/lib/media-type";
 import { compressPhoto, uploadPhoto, uploadVideo } from "@/lib/photos";
@@ -193,6 +193,9 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
   const [customTime, setCustomTime] = useState<"prep" | "cook" | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [section, setSection] = useState<"basics" | "ingredients" | "steps">("basics");
+  const [speakOpen, setSpeakOpen] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
   const [organized, setOrganized] = useState("");
   const [ingredientQuery, setIngredientQuery] = useState("");
   const [pantryTab, setPantryTab] = useState<(typeof CATALOG_TABS)[number]["id"]>("popular");
@@ -406,18 +409,46 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
         </p>
       ) : null}
 
+      <div className="sticky top-0 z-20 -mx-1 flex gap-2 overflow-x-auto bg-bg/95 px-1 py-2 backdrop-blur">
+        {(
+          [
+            ["basics", "Basics"],
+            ["ingredients", `Ingredients · ${namedIngredients.length}`],
+            ["steps", `Steps · ${readySteps.length}`],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setSection(id)}
+            className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold ${section === id ? "bg-ink text-paper" : "bg-chip text-ink"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className={section === "basics" ? "space-y-4" : "hidden"}>
       {editing ? null : (
         <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1">
           {TEMPLATES.map((template) => (
-            <button key={template.label} type="button" className="tap shrink-0 rounded-full bg-white px-3 py-2 text-sm font-semibold" onClick={() => applyTemplate(template)}>
+            <button key={template.label} type="button" className="tap shrink-0 rounded-full bg-chip px-3 py-2 text-sm font-semibold" onClick={() => applyTemplate(template)}>
               {template.label}
             </button>
           ))}
         </div>
       )}
 
-      <DictatePanel onOrganize={applyOrganized} />
-      <NotesPanel onOrganize={(recipe, source) => applyOrganized(recipe, source, recipe.difficulty)} />
+      <div className="flex gap-2">
+        <button type="button" className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-chip px-3 py-2.5 text-sm font-semibold" onClick={() => { setSpeakOpen(true); setNotesOpen(false); }}>
+          <MicIcon size={16} /> Speak a Recipe
+        </button>
+        <button type="button" className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-chip px-3 py-2.5 text-sm font-semibold" onClick={() => { setNotesOpen(true); setSpeakOpen(false); }}>
+          Paste Notes
+        </button>
+      </div>
+      {speakOpen ? <DictatePanel hideTrigger open={speakOpen} onOpenChange={setSpeakOpen} onOrganize={applyOrganized} /> : null}
+      {notesOpen ? <NotesPanel hideTrigger open={notesOpen} onOpenChange={setNotesOpen} onOrganize={(recipe, source) => applyOrganized(recipe, source, recipe.difficulty)} /> : null}
       {organized ? (
         <p className="flex items-center justify-between gap-3 rounded-2xl bg-chip px-4 py-3 text-sm text-ink">
           <span>{organized}</span>
@@ -429,16 +460,16 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
         </p>
       ) : null}
 
-      <label className="block text-sm font-semibold" htmlFor="recipe-title">
-        Title
-        <input id="recipe-title" className="field mt-1 font-normal" value={title} maxLength={100} onChange={(event) => setTitle(event.target.value)} placeholder="Name the dish" />
-      </label>
-      <label className="block text-sm font-semibold" htmlFor="recipe-description">
-        The story, if you want one
-        <textarea id="recipe-description" className="field mt-1 min-h-16 font-normal" maxLength={2000} value={description} onChange={(event) => setDescription(event.target.value)} />
-      </label>
-
       <MediaPicker slides={slides} onChange={setSlides} />
+
+      <label className="block" htmlFor="recipe-title">
+        <span className="sr-only">Title</span>
+        <input id="recipe-title" className="w-full bg-transparent font-display text-4xl leading-tight outline-none placeholder:text-muted" value={title} maxLength={100} onChange={(event) => setTitle(event.target.value)} placeholder="Name the dish" />
+      </label>
+      <label className="block" htmlFor="recipe-description">
+        <span className="sr-only">The story, if you want one</span>
+        <textarea id="recipe-description" className="min-h-16 w-full resize-none bg-transparent font-display text-lg italic leading-snug outline-none placeholder:text-muted" maxLength={2000} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="The story, if you want one" />
+      </label>
 
       <section className="grid gap-4 sm:grid-cols-2">
         <TimePicker label="Prep" value={prep} presets={TIME_PRESETS} custom={customTime === "prep"} onCustom={() => setCustomTime("prep")} onChange={setPrep} />
@@ -513,8 +544,12 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
           </div>
         </section>
       ) : null}
+      <button type="button" className="w-full rounded-full bg-chip py-3 text-sm font-semibold" onClick={() => setSection("ingredients")}>
+        Next: Ingredients
+      </button>
+      </div>
 
-      <section className="space-y-3">
+      <section className={section === "ingredients" ? "space-y-3" : "hidden"}>
         <h2 className="font-display text-3xl">Ingredients</h2>
         <div className={`relative ${menu === "quick" ? "z-40" : ""}`}>
           <input
@@ -590,7 +625,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
           ))}
         </div>
         {ingredients.map((item, index) => (
-          <article key={item.id} data-row-kind="ingredient" data-row-id={item.id} className="rounded-3xl bg-white p-3">
+          <article key={item.id} data-row-kind="ingredient" data-row-id={item.id} className="rounded-[18px] bg-chip p-3">
             <div className="flex items-start gap-2">
               <DragHandle label="Reorder ingredient" kind="ingredient" id={item.id} onReorder={setIngredients} />
               <div className="min-w-0 flex-1 space-y-2">
@@ -681,12 +716,15 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
             </div>
           </article>
         ))}
-        <button type="button" className="flex w-full items-center justify-center gap-2 rounded-full bg-ink py-4 text-base font-semibold text-white shadow-[0_10px_24px_rgba(26,23,21,0.18)]" onClick={() => addIngredient({ amount: "", unit: "", name: "", note: "" }, true, false)}>
+        <button type="button" className="flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3.5 text-base font-semibold text-white" onClick={() => addIngredient({ amount: "", unit: "", name: "", note: "" }, true, false)}>
           <PlusIcon size={22} /> Add Ingredient
+        </button>
+        <button type="button" className="w-full rounded-full bg-chip py-3 text-sm font-semibold" onClick={() => setSection("steps")}>
+          Next: Steps
         </button>
       </section>
 
-      <section className="space-y-3">
+      <section className={section === "steps" ? "space-y-3" : "hidden"}>
         <h2 className="font-display text-3xl">Steps</h2>
         <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1">
           {ACTIONS.map((action) => (
@@ -696,7 +734,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
           ))}
         </div>
         {steps.map((step, index) => (
-          <article key={step.id} data-row-kind="step" data-row-id={step.id} className="rounded-3xl bg-white p-3">
+          <article key={step.id} data-row-kind="step" data-row-id={step.id} className="rounded-[18px] bg-chip p-3">
             <div className="flex items-start gap-2">
               <DragHandle label="Reorder step" kind="step" id={step.id} onReorder={setSteps} />
               <div className="min-w-0 flex-1">
@@ -758,12 +796,12 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
             commitStepDraft();
           }}
         />
-        <button type="button" className="flex w-full items-center justify-center gap-2 rounded-full bg-ink py-4 text-base font-semibold text-white shadow-[0_10px_24px_rgba(26,23,21,0.18)]" onClick={commitStepDraft}>
+        <button type="button" className="flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3.5 text-base font-semibold text-white" onClick={commitStepDraft}>
           <PlusIcon size={22} /> Add Step
         </button>
       </section>
 
-      <div className="sticky -bottom-6 z-30 -mx-4 flex items-center justify-between gap-3 border-t border-line bg-bg/95 px-4 py-2 backdrop-blur md:bottom-0 md:mx-0 md:rounded-full md:border md:px-3">
+      <div className="sticky -bottom-6 z-30 -mx-4 flex items-center justify-between gap-3 bg-bg/90 px-4 py-2 backdrop-blur md:bottom-0 md:mx-0 md:rounded-full md:px-3">
         <p className="min-w-0 text-xs font-semibold text-muted">
           {slides.length ? `${slides.length} media` : "No media"} · {namedIngredients.length} ingredients · {readySteps.length} steps
           {error ? <span className="mt-0.5 block text-terra">{error}</span> : null}

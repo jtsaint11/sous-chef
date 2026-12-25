@@ -46,7 +46,7 @@ export function ExploreGrid({ items, initialQuery = "" }: { items: FeedItem[]; i
             key={item.id}
             type="button"
             onClick={() => setFilter(item.id)}
-            className={`inline-flex shrink-0 items-center gap-1 border px-3 py-1 text-sm ${filter === item.id ? "border-ink bg-ink text-white" : "border-line bg-white text-ink"}`}
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-sm ${filter === item.id ? "bg-ink text-white" : "bg-chip text-ink"}`}
           >
             {item.icon ? <item.icon size={14} /> : null}
             {item.label}

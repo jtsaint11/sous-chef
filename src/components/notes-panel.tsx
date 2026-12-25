@@ -6,10 +6,22 @@ import type { OrganizedRecipe } from "@/lib/dictate";
 
 export function NotesPanel({
   onOrganize,
+  open: openProp,
+  onOpenChange,
+  hideTrigger = false,
 }: {
   onOrganize: (recipe: OrganizedRecipe & { difficulty?: "easy" | "medium" | "chef" }, source: "ai" | "local") => void;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [innerOpen, setInnerOpen] = useState(false);
+  const open = openProp ?? innerOpen;
+  function setOpen(next: boolean | ((value: boolean) => boolean)) {
+    const value = typeof next === "function" ? next(open) : next;
+    setInnerOpen(value);
+    onOpenChange?.(value);
+  }
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -51,7 +63,8 @@ export function NotesPanel({
   }
 
   return (
-    <section className="overflow-hidden rounded-[1.75rem] border border-line bg-paper">
+    <section className="overflow-hidden rounded-[20px] bg-paper">
+      {hideTrigger ? null : (
       <button type="button" className="flex w-full items-center gap-3 px-4 py-3 text-left" onClick={() => setOpen((value) => !value)}>
         <span className="grid h-11 w-11 place-items-center rounded-full bg-chip text-ink">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
@@ -65,6 +78,7 @@ export function NotesPanel({
           <span className="mt-1 block text-sm text-muted">Paste raw kitchen notes or a full recipe from anywhere — we&apos;ll sort the ingredients, steps, and details.</span>
         </span>
       </button>
+      )}
       {open ? (
         <div className="space-y-3 border-t border-line px-4 py-4">
           <textarea
