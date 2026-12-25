@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { DictatePanel } from "@/components/dictate";
 import { NotesPanel } from "@/components/notes-panel";
-import { CitrusIcon, MicIcon, PlayIcon, PlusIcon } from "@/components/icons";
+import { CheckIcon, ChevronIcon, CitrusIcon, MicIcon, PlayIcon, PlusIcon } from "@/components/icons";
 import { posterPath } from "@/lib/media-url";
 import { isVideoFile } from "@/lib/media-type";
 import { compressPhoto, uploadPhoto, uploadVideo } from "@/lib/photos";
@@ -359,6 +359,14 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
   const namedIngredients = ingredients.filter((item) => item.name.trim());
   const readySteps = steps.filter((step) => step.body.trim());
   const ready = title.trim().length >= 3 && slides.length > 0 && namedIngredients.length > 0 && readySteps.length > 0;
+  const stepIndex = section === "basics" ? 0 : section === "ingredients" ? 1 : 2;
+  const stepReady = [title.trim().length >= 3 || slides.length > 0, namedIngredients.length > 0, readySteps.length > 0];
+  const publishLabel = pending ? "Saving…" : editing ? "Save Changes" : draft.forkedFromId ? "Publish Remix" : "Publish Recipe";
+
+  function go(next: "basics" | "ingredients" | "steps") {
+    setMenu(null);
+    setSection(next);
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -396,7 +404,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4 pb-28">
+    <form onSubmit={submit} className="space-y-4 pb-40">
       {menu ? (
         <button type="button" className="fixed inset-0 z-30 cursor-default" aria-label="Close menu" onClick={() => setMenu(null)} />
       ) : null}
@@ -409,26 +417,31 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
         </p>
       ) : null}
 
-      <div className="sticky top-0 z-20 -mx-1 flex gap-2 overflow-x-auto bg-bg/95 px-1 py-2 backdrop-blur">
-        {(
-          [
-            ["basics", "Basics"],
-            ["ingredients", `Ingredients · ${namedIngredients.length}`],
-            ["steps", `Steps · ${readySteps.length}`],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => {
-              setMenu(null);
-              setSection(id);
-            }}
-            className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold ${section === id ? "bg-ink text-paper" : "bg-chip text-ink"}`}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="sticky top-0 z-20 -mx-1 bg-bg/95 px-1 py-2 backdrop-blur">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Step {stepIndex + 1} of 3</p>
+        <div className="mt-2 flex items-center">
+          {(
+            [
+              ["basics", "Basics"],
+              ["ingredients", "Ingredients"],
+              ["steps", "Steps"],
+            ] as const
+          ).map(([id, label], index) => {
+            const done = stepReady[index] && stepIndex > index;
+            const current = section === id;
+            return (
+              <div key={id} className={`flex items-center ${index < 2 ? "flex-1" : ""}`}>
+                <button type="button" onClick={() => go(id)} className="flex items-center gap-1.5" aria-current={current ? "step" : undefined}>
+                  <span className={`grid h-7 w-7 place-items-center rounded-full text-xs font-semibold ${current || done ? "bg-terra text-white" : "bg-chip text-muted"}`}>
+                    {done ? <CheckIcon size={14} /> : index + 1}
+                  </span>
+                  <span className={`text-xs font-semibold ${current ? "text-ink" : "text-muted"}`}>{label}</span>
+                </button>
+                {index < 2 ? <span className="mx-2 h-1 min-w-4 flex-1 rounded-full bg-line"><span className="block h-full rounded-full bg-terra" style={{ width: stepIndex > index ? "100%" : "0%" }} /></span> : null}
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       <div className={section === "basics" ? "space-y-4" : "hidden"}>
@@ -547,9 +560,6 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
           </div>
         </section>
       ) : null}
-      <button type="button" className="w-full rounded-full bg-chip py-3 text-sm font-semibold" onClick={() => { setMenu(null); setSection("ingredients"); }}>
-        Next: Ingredients
-      </button>
       </div>
 
       <section className={section === "ingredients" ? "space-y-3" : "hidden"}>
@@ -724,9 +734,6 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
         <button type="button" className="flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3.5 text-base font-semibold text-white" onClick={() => addIngredient({ amount: "", unit: "", name: "", note: "" }, true, false)}>
           <PlusIcon size={22} /> Add Ingredient
         </button>
-        <button type="button" className="w-full rounded-full bg-chip py-3 text-sm font-semibold" onClick={() => { setMenu(null); setSection("steps"); }}>
-          Next: Steps
-        </button>
       </section>
 
       <section className={section === "steps" ? "space-y-3" : "hidden"}>
@@ -807,18 +814,39 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
       </section>
 
       <div className="h-16" aria-hidden />
-      <div className="sticky -bottom-6 z-30 -mx-4 flex items-center justify-between gap-3 bg-bg px-4 py-2 after:absolute after:inset-x-0 after:top-full after:h-10 after:bg-bg md:bottom-0 md:mx-0 md:rounded-full md:px-3 md:after:hidden relative">
-        <p className="min-w-0 text-xs font-semibold text-muted">
-          {slides.length ? `${slides.length} media` : "No media"} · {namedIngredients.length} ingredients · {readySteps.length} steps
-          {error ? <span className="mt-0.5 block text-terra">{error}</span> : null}
-        </p>
-        <div className="flex shrink-0 gap-2">
-          {editing && draft.slug ? (
-            <Link href={`/recipes/${draft.slug}`} className="btn btn-ghost">Cancel</Link>
+      <div className="sticky -bottom-6 z-30 -mx-4 bg-bg px-4 py-2 after:absolute after:inset-x-0 after:top-full after:h-10 after:bg-bg md:bottom-0 md:mx-0 md:rounded-[22px] md:px-3 md:after:hidden relative">
+        {error ? <p className="mb-2 text-xs font-semibold text-terra">{error}</p> : null}
+        <div className="flex items-center gap-2">
+          {section === "basics" ? (
+            editing ? (
+              <button className="btn btn-ghost" type="submit" disabled={pending || !ready}>
+                {publishLabel}
+              </button>
+            ) : (
+              <span className="flex-1" />
+            )
+          ) : (
+            <button type="button" className="btn btn-ghost" onClick={() => go(section === "steps" ? "ingredients" : "basics")}>
+              Back
+            </button>
+          )}
+          {section === "basics" ? (
+            <button type="button" className="btn btn-primary ml-auto" onClick={() => go("ingredients")}>
+              Next: Ingredients
+              <ChevronIcon dir="right" size={16} />
+            </button>
           ) : null}
-          <button className="btn btn-primary" type="submit" disabled={pending || !ready}>
-            {pending ? "Saving…" : editing ? "Save changes" : draft.forkedFromId ? "Publish remix" : "Publish recipe"}
-          </button>
+          {section === "ingredients" ? (
+            <button type="button" className="btn btn-primary ml-auto" onClick={() => go("steps")}>
+              Next: Steps
+              <ChevronIcon dir="right" size={16} />
+            </button>
+          ) : null}
+          {section === "steps" ? (
+            <button className="btn btn-primary ml-auto" type="submit" disabled={pending || !ready}>
+              {publishLabel}
+            </button>
+          ) : null}
         </div>
       </div>
     </form>

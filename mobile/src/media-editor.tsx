@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import * as Haptics from "expo-haptics";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { Crop, FlipHorizontal, RotateCw, Scissors, SlidersHorizontal, Sparkles, Volume2, VolumeX } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
@@ -105,9 +106,12 @@ export function MediaEditor({
   onDone: (edits: MobileEdits) => void;
 }) {
   const [edits, setEdits] = useState<MobileEdits>(emptyMobileEdits);
-  const [tab, setTab] = useState(kind === "video" ? "Trim" : "Filters");
+  const [tab, setTab] = useState(kind === "video" ? "Trim" : "Crop");
+  const [adjust, setAdjust] = useState<"brightness" | "contrast" | "saturation" | "warmth" | "vignette">("brightness");
   const [duration, setDuration] = useState(0);
-  const tabs = kind === "video" ? ["Trim", "Crop", "Filters", "Adjust", "Cover"] : ["Filters", "Adjust", "Crop"];
+  const tabs = kind === "video" ? ["Trim", "Cover", "Crop", "Filters", "Adjust"] : ["Crop", "Filters", "Adjust"];
+  const dirty = mobileDirty(edits, duration);
+  const adjustValue = edits[adjust];
   const aspects = kind === "video" ? ["original", "3:4", "4:5", "9:16", "1:1"] : ["original", "3:4", "4:5", "1:1", "16:9"];
   useLightStatusBar();
   const drag = useRef({ ox: 0, oy: 0 });
@@ -139,8 +143,16 @@ export function MediaEditor({
       <View style={styles.page}>
         <View style={styles.top}>
           <Pressable onPress={onCancel}><Text style={styles.link}>Cancel</Text></Pressable>
-          <Text style={styles.title}>Edit</Text>
-          <Pressable onPress={() => onDone(edits)}><Text style={styles.done}>Apply</Text></Pressable>
+          {dirty ? (
+            <Pressable onPress={() => { void Haptics.selectionAsync(); setEdits({ ...emptyMobileEdits(), trimEnd: duration }); }}>
+              <Text style={styles.reset}>Reset</Text>
+            </Pressable>
+          ) : (
+            <View />
+          )}
+          <Pressable onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); onDone(edits); }} style={styles.donePill}>
+            <Text style={styles.doneText}>Done</Text>
+          </Pressable>
         </View>
         <View style={styles.stage} {...pan.panHandlers}>
           {kind === "video" ? <VideoPreview uri={uri} edits={edits} onDuration={setDuration} /> : (
@@ -152,86 +164,89 @@ export function MediaEditor({
           )}
           <View pointerEvents="none" style={[styles.tint, tintStyle(edits)]} />
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
-          {tabs.map((item) => (
-            <Pressable key={item} onPress={() => setTab(item)} style={[styles.tab, tab === item && styles.tabOn]}>
-              <TabIcon name={item} active={tab === item} />
-              <Text style={[styles.tabText, tab === item && styles.tabTextOn]}>{item}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-        <ScrollView style={styles.panel} contentContainerStyle={{ gap: 10, paddingBottom: 24 }}>
-          {tab === "Filters" ? (
-            <>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                {FILTERS.map(([id, label]) => (
-                  <Pressable key={id} onPress={() => patch({ filter: id })} style={[styles.chip, edits.filter === id && styles.chipOn]}>
-                    <Text style={styles.chipText}>{label}</Text>
+        <View style={styles.dock}>
+          <View style={styles.strip}>
+            {tab === "Filters" ? (
+              <>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                  {FILTERS.map(([id, label]) => (
+                    <Pressable key={id} onPress={() => { void Haptics.selectionAsync(); patch({ filter: id }); }} style={styles.swatch}>
+                      <View style={[styles.swatchTile, edits.filter === id && styles.swatchOn]}>
+                        {kind === "image" ? <Image source={{ uri }} style={styles.swatchImage} contentFit="cover" /> : <View style={styles.swatchImage} />}
+                      </View>
+                      <Text style={styles.swatchLabel}>{label}</Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+                <Slider label="Intensity" value={edits.filterIntensity} min={0} max={100} onChange={(filterIntensity) => patch({ filterIntensity })} />
+              </>
+            ) : null}
+            {tab === "Adjust" ? (
+              <>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                  {(kind === "image" ? (["brightness", "contrast", "saturation", "warmth", "vignette"] as const) : (["brightness", "contrast", "saturation", "warmth"] as const)).map((key) => (
+                    <Pressable key={key} onPress={() => { void Haptics.selectionAsync(); setAdjust(key); }} style={[styles.chip, adjust === key && styles.chipOn]}>
+                      <Text style={styles.chipText}>{key}</Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+                <Slider label={adjust} value={adjustValue} min={adjust === "vignette" ? 0 : -50} max={adjust === "vignette" ? 100 : 50} onChange={(value) => patch({ [adjust]: value })} />
+              </>
+            ) : null}
+            {tab === "Crop" ? (
+              <>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                  {aspects.map((aspect) => (
+                    <Pressable key={aspect} onPress={() => { void Haptics.selectionAsync(); patch({ aspect: aspect as MobileEdits["aspect"] }); }} style={[styles.chip, edits.aspect === aspect && styles.chipOn]}>
+                      <Text style={styles.chipText}>{aspect === "original" ? "Original" : aspect}</Text>
+                    </Pressable>
+                  ))}
+                  <Pressable style={styles.chip} onPress={() => { void Haptics.selectionAsync(); patch({ rotate: (((edits.rotate + 90) % 360) as MobileEdits["rotate"]) }); }}>
+                    <RotateCw size={14} color="#f6f3ee" />
+                    <Text style={styles.chipText}>Rotate</Text>
                   </Pressable>
-                ))}
-              </ScrollView>
-              <Slider label="Intensity" value={edits.filterIntensity} min={0} max={100} onChange={(filterIntensity) => patch({ filterIntensity })} />
-            </>
-          ) : null}
-          {tab === "Adjust" ? (
-            <>
-              <Slider label="Brightness" value={edits.brightness} min={-50} max={50} onChange={(brightness) => patch({ brightness })} />
-              <Slider label="Contrast" value={edits.contrast} min={-50} max={50} onChange={(contrast) => patch({ contrast })} />
-              <Slider label="Saturation" value={edits.saturation} min={-50} max={50} onChange={(saturation) => patch({ saturation })} />
-              <Slider label="Warmth" value={edits.warmth} min={-50} max={50} onChange={(warmth) => patch({ warmth })} />
-              {kind === "image" ? <Slider label="Vignette" value={edits.vignette} min={0} max={100} onChange={(vignette) => patch({ vignette })} /> : null}
-              <Pressable onPress={() => patch({ brightness: 0, contrast: 0, saturation: 0, warmth: 0, vignette: 0 })}><Text style={styles.done}>Reset</Text></Pressable>
-            </>
-          ) : null}
-          {tab === "Crop" ? (
-            <>
-              <View style={styles.row}>
-                {aspects.map((aspect) => (
-                  <Pressable key={aspect} onPress={() => patch({ aspect: aspect as MobileEdits["aspect"] })} style={[styles.chip, edits.aspect === aspect && styles.chipOn]}>
-                    <Text style={styles.chipText}>{aspect === "original" ? "Original" : aspect}</Text>
-                  </Pressable>
-                ))}
-              </View>
-              <Slider label="Zoom" value={Math.round(edits.zoom * 100)} min={100} max={300} onChange={(zoom) => patch({ zoom: zoom / 100 })} />
-              <View style={styles.row}>
-                <Pressable style={styles.chip} onPress={() => patch({ rotate: (((edits.rotate + 90) % 360) as MobileEdits["rotate"]) })}>
-                  <RotateCw size={14} color="#f6f3ee" />
-                  <Text style={styles.chipText}>Rotate 90</Text>
+                  {kind === "image" ? (
+                    <Pressable style={styles.chip} onPress={() => { void Haptics.selectionAsync(); patch({ flipH: !edits.flipH }); }}>
+                      <FlipHorizontal size={14} color="#f6f3ee" />
+                      <Text style={styles.chipText}>Flip</Text>
+                    </Pressable>
+                  ) : (
+                    <Pressable style={styles.chip} onPress={() => patch({ fit: edits.fit === "fill" ? "fit" : "fill" })}>
+                      <Text style={styles.chipText}>{edits.fit === "fill" ? "Fill" : "Fit"}</Text>
+                    </Pressable>
+                  )}
+                </ScrollView>
+                <Slider label="Zoom" value={Math.round(edits.zoom * 100)} min={100} max={300} onChange={(zoom) => patch({ zoom: zoom / 100 })} />
+              </>
+            ) : null}
+            {tab === "Trim" ? (
+              <>
+                <View style={styles.trimTrack}>
+                  <View style={[styles.trimFill, { left: `${duration ? (edits.trimStart / duration) * 100 : 0}%`, width: `${duration ? (((edits.trimEnd || duration) - edits.trimStart) / duration) * 100 : 100}%` }]} />
+                </View>
+                <Slider label="Start" value={Math.round(edits.trimStart * 10)} min={0} max={Math.max(1, Math.round(duration * 10))} display={`${edits.trimStart.toFixed(1)}s`} onChange={(value) => patch({ trimStart: Math.min(value / 10, (edits.trimEnd || duration) - 0.1) })} />
+                <Slider label="End" value={Math.round((edits.trimEnd || duration) * 10)} min={0} max={Math.max(1, Math.round(duration * 10))} display={`${(edits.trimEnd || duration).toFixed(1)}s`} onChange={(value) => patch({ trimEnd: Math.max(value / 10, edits.trimStart + 0.1) })} />
+              </>
+            ) : null}
+            {tab === "Cover" ? (
+              <>
+                <Pressable style={styles.chip} onPress={() => { void Haptics.selectionAsync(); patch({ muted: !edits.muted }); }}>
+                  {edits.muted ? <VolumeX size={14} color="#f6f3ee" /> : <Volume2 size={14} color="#f6f3ee" />}
+                  <Text style={styles.chipText}>{edits.muted ? "Keep audio" : "Mute"}</Text>
                 </Pressable>
-                {kind === "image" ? (
-                  <Pressable style={styles.chip} onPress={() => patch({ flipH: !edits.flipH })}>
-                    <FlipHorizontal size={14} color="#f6f3ee" />
-                    <Text style={styles.chipText}>Flip</Text>
-                  </Pressable>
-                ) : (
-                  <Pressable style={styles.chip} onPress={() => patch({ fit: edits.fit === "fill" ? "fit" : "fill" })}>
-                    <Text style={styles.chipText}>{edits.fit === "fill" ? "Fill" : "Fit"}</Text>
-                  </Pressable>
-                )}
-              </View>
-              <Text style={styles.meta}>Drag to reframe.</Text>
-            </>
-          ) : null}
-          {tab === "Trim" ? (
-            <>
-              <View style={styles.trimTrack}>
-                <View style={[styles.trimFill, { left: `${duration ? (edits.trimStart / duration) * 100 : 0}%`, width: `${duration ? (((edits.trimEnd || duration) - edits.trimStart) / duration) * 100 : 100}%` }]} />
-              </View>
-              <Slider label="Start" value={Math.round(edits.trimStart * 10)} min={0} max={Math.max(1, Math.round(duration * 10))} display={`${edits.trimStart.toFixed(1)}s`} onChange={(value) => patch({ trimStart: Math.min(value / 10, (edits.trimEnd || duration) - 0.1) })} />
-              <Slider label="End" value={Math.round((edits.trimEnd || duration) * 10)} min={0} max={Math.max(1, Math.round(duration * 10))} display={`${(edits.trimEnd || duration).toFixed(1)}s`} onChange={(value) => patch({ trimEnd: Math.max(value / 10, edits.trimStart + 0.1) })} />
-              <Text style={styles.meta}>{edits.trimEnd > edits.trimStart ? `${(edits.trimEnd - edits.trimStart).toFixed(1)}s selected` : duration ? `${duration.toFixed(1)}s clip` : "Full clip"}</Text>
-            </>
-          ) : null}
-          {tab === "Cover" ? (
-            <>
-              <Pressable style={styles.chip} onPress={() => patch({ muted: !edits.muted })}>
-                {edits.muted ? <VolumeX size={14} color="#f6f3ee" /> : <Volume2 size={14} color="#f6f3ee" />}
-                <Text style={styles.chipText}>{edits.muted ? "Keep audio" : "Mute"}</Text>
+                <Slider label="Cover" value={Math.round(edits.coverSec * 10)} min={Math.round(edits.trimStart * 10)} max={Math.max(1, Math.round((edits.trimEnd || duration || 1) * 10))} display={`${edits.coverSec.toFixed(1)}s`} onChange={(value) => patch({ coverSec: value / 10 })} />
+              </>
+            ) : null}
+          </View>
+          <View style={styles.tabs}>
+            {tabs.map((item) => (
+              <Pressable key={item} onPress={() => { void Haptics.selectionAsync(); setTab(item); }} style={styles.tab}>
+                <TabIcon name={item} active={tab === item} />
+                <Text style={[styles.tabText, tab === item && styles.tabTextOn]}>{item}</Text>
               </Pressable>
-              <Slider label="Cover frame" value={Math.round(edits.coverSec * 10)} min={Math.round(edits.trimStart * 10)} max={Math.max(1, Math.round((edits.trimEnd || duration || 1) * 10))} display={`${edits.coverSec.toFixed(1)}s`} onChange={(value) => patch({ coverSec: value / 10 })} />
-            </>
-          ) : null}
-        </ScrollView>
+            ))}
+          </View>
+        </View>
       </View>
     </Modal>
   );
@@ -286,8 +301,16 @@ function Slider({ label, value, min, max, display, onChange }: { label: string; 
   );
 }
 
+function mobileDirty(edits: MobileEdits, duration: number) {
+  const blank = emptyMobileEdits();
+  return (Object.keys(blank) as (keyof MobileEdits)[]).some((key) => {
+    if (key === "trimEnd") return edits.trimEnd > 0 && duration > 0 && Math.abs(edits.trimEnd - duration) > 0.05;
+    return edits[key] !== blank[key];
+  });
+}
+
 function TabIcon({ name, active }: { name: string; active: boolean }) {
-  const color = active ? "#121110" : "#f6f3ee";
+  const color = active ? "#e65f29" : "#a8a097";
   if (name === "Trim") return <Scissors size={14} color={color} />;
   if (name === "Crop") return <Crop size={14} color={color} />;
   if (name === "Adjust") return <SlidersHorizontal size={14} color={color} />;
@@ -321,18 +344,26 @@ const styles = StyleSheet.create({
   top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingBottom: 10 },
   link: { color: "#f6f3ee", fontWeight: "600" },
   done: { color: "#e65f29", fontWeight: "700" },
+  reset: { color: "#a8a097", fontWeight: "600" },
+  donePill: { backgroundColor: "#e65f29", borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
+  doneText: { color: "#FFFFFF", fontWeight: "700" },
   title: { color: "#f6f3ee", fontSize: 18, fontWeight: "600" },
   stage: { flex: 1, backgroundColor: "#000", overflow: "hidden" },
   media: { width: "100%", height: "100%" },
   tint: { ...StyleSheet.absoluteFill },
   edit: { position: "absolute", bottom: 24, alignSelf: "center", backgroundColor: "#f6f3ee", borderRadius: 999, paddingHorizontal: 22, paddingVertical: 10 },
   editText: { color: "#121110", fontWeight: "700" },
-  tabs: { gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
-  tab: { backgroundColor: "#252220", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 6 },
-  tabOn: { backgroundColor: "#f6f3ee" },
-  tabText: { color: "#f6f3ee", fontWeight: "700" },
-  tabTextOn: { color: "#121110" },
-  panel: { maxHeight: 240, paddingHorizontal: 16 },
+  dock: { backgroundColor: "#1a1816", paddingHorizontal: 16, paddingTop: 12, paddingBottom: 22, gap: 12 },
+  strip: { gap: 10, minHeight: 72 },
+  tabs: { flexDirection: "row", justifyContent: "space-around" },
+  tab: { alignItems: "center", gap: 4, minWidth: 52 },
+  tabText: { color: "#a8a097", fontWeight: "700", fontSize: 11 },
+  tabTextOn: { color: "#e65f29" },
+  swatch: { width: 58, alignItems: "center" },
+  swatchTile: { width: 52, height: 52, borderRadius: 16, overflow: "hidden", backgroundColor: "#252220" },
+  swatchOn: { borderWidth: 2, borderColor: "#e65f29" },
+  swatchImage: { width: "100%", height: "100%" },
+  swatchLabel: { marginTop: 4, color: "#a8a097", fontSize: 10, fontWeight: "600" },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { backgroundColor: "#252220", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 6 },
   chipOn: { backgroundColor: "#e65f29" },
