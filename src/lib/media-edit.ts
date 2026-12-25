@@ -27,11 +27,26 @@ export async function posterAt(bytes: Uint8Array, mime: string, coverSec: number
   const output = join(dir, "poster.jpg");
   try {
     await writeFile(input, bytes);
-    await exec(bin, ["-y", "-ss", String(Math.max(0, coverSec)), "-i", input, "-frames:v", "1", "-vf", "scale=720:-2", "-q:v", "4", output], {
-      timeout: 30_000,
-    });
-    const jpeg = await readFile(output);
-    return jpeg.byteLength > 0 ? new Uint8Array(jpeg) : null;
+    const filters = [
+      "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,scale=720:-2",
+      "scale=720:-2",
+    ];
+    let jpeg: Buffer | null = null;
+    for (const filter of filters) {
+      try {
+        await exec(bin, ["-y", "-ss", String(Math.max(0, coverSec)), "-i", input, "-frames:v", "1", "-vf", filter, "-q:v", "4", output], {
+          timeout: 30_000,
+        });
+        const written = await readFile(output);
+        if (written.byteLength > 0) {
+          jpeg = written;
+          break;
+        }
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : "cover frame failed");
+      }
+    }
+    return jpeg ? new Uint8Array(jpeg) : null;
   } catch (error) {
     console.error(error instanceof Error ? error.message : "cover frame failed");
     return null;
@@ -71,12 +86,12 @@ async function runVideo(bytes: Uint8Array, mime: string, edits: MediaEdits) {
     if (edits.trimStart > 0) base.push("-ss", String(edits.trimStart));
     base.push("-i", input);
     if (edits.trimEnd > edits.trimStart) base.push("-t", String(Math.max(0.1, edits.trimEnd - edits.trimStart)));
-    base.push("-vf", videoFilters(edits), "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-movflags", "+faststart");
     const attempts = edits.muted ? [["-an"]] : [["-c:a", "aac"], ["-an"]];
     let next: Buffer | null = null;
-    for (const audio of attempts) {
+    for (const filter of [videoFilters(edits), videoFilters(edits, false)]) {
+      for (const audio of attempts) {
       try {
-        await exec(bin, [...base, ...audio, output], { timeout: 600_000 });
+        await exec(bin, [...base, "-vf", filter, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", ...audio, output], { timeout: 600_000 });
         const written = await readFile(output);
         if (written.byteLength > 0) {
           next = written;
@@ -85,6 +100,8 @@ async function runVideo(bytes: Uint8Array, mime: string, edits: MediaEdits) {
       } catch (error) {
         console.error(error instanceof Error ? error.message : "video edit failed");
       }
+      }
+      if (next) break;
     }
     return next ? new Uint8Array(next) : null;
   } catch (error) {
@@ -99,8 +116,9 @@ function photoFilters(edits: MediaEdits) {
   return [...geometry(edits, false), ...look(edits), "scale='min(1600,iw)':-2"].join(",");
 }
 
-function videoFilters(edits: MediaEdits) {
-  return [...geometry(edits, true), ...look(edits), "scale='min(1280,iw)':-2", "scale=trunc(iw/2)*2:trunc(ih/2)*2"].join(",");
+function videoFilters(edits: MediaEdits, toneMap = true) {
+  const color = toneMap ? ["zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p"] : [];
+  return [...color, ...geometry(edits, true), ...look(edits), "scale='min(1280,iw)':-2", "scale=trunc(iw/2)*2:trunc(ih/2)*2"].join(",");
 }
 
 function geometry(edits: MediaEdits, video: boolean) {
