@@ -116,6 +116,11 @@ export function RecipeEditor({
   const [progress, setProgress] = useState(0);
   const [undo, setUndo] = useState<RecipeEditorValue | null>(null);
   const [organized, setOrganized] = useState("");
+  const [section, setSection] = useState<"basics" | "ingredients" | "steps">("basics");
+  const [speakOpen, setSpeakOpen] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const namedCount = value.ingredients.filter((item) => item.name.trim()).length;
+  const stepCount = value.steps.filter((step) => step.body.trim()).length;
 
   function applyRecipe(recipe: { title: string; description: string; prep: number; cook: number; servings: number; difficulty?: "easy" | "medium" | "chef"; tags: string[]; ingredients: Ingredient[]; steps: { body: string; minutes: string }[] }) {
     setUndo(value);
@@ -227,14 +232,36 @@ export function RecipeEditor({
   }
 
   return (
+    <View style={styles.page}>
     <ScrollView style={styles.page} contentContainerStyle={[styles.content, { paddingTop: top }]}>
       {showBack ? <BackButton label="Cancel" /> : null}
       <Text style={styles.title}>{heading}</Text>
       {banner}
+      <View style={styles.nav}>
+        {([
+          ["basics", "Basics"],
+          ["ingredients", `Ingredients · ${namedCount}`],
+          ["steps", `Steps · ${stepCount}`],
+        ] as const).map(([id, label]) => (
+          <Pressable key={id} onPress={() => setSection(id)} style={[styles.navPill, section === id && styles.navPillOn]}>
+            <Text style={[styles.navText, section === id && styles.navTextOn]}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {section === "basics" ? (
+        <>
       {helpers ? (
         <>
-          <DictateCard onOrganize={(recipe) => applyRecipe(recipe)} />
-          <NotesCard onOrganize={(recipe) => applyRecipe(recipe)} />
+          <View style={styles.row}>
+            <Pressable onPress={() => { setSpeakOpen((value) => !value); setNotesOpen(false); }} style={styles.importPill}>
+              <Text style={styles.importText}>Speak a Recipe</Text>
+            </Pressable>
+            <Pressable onPress={() => { setNotesOpen((value) => !value); setSpeakOpen(false); }} style={styles.importPill}>
+              <Text style={styles.importText}>Paste Notes</Text>
+            </Pressable>
+          </View>
+          {speakOpen ? <DictateCard onOrganize={(recipe) => applyRecipe(recipe)} /> : null}
+          {notesOpen ? <NotesCard onOrganize={(recipe) => applyRecipe(recipe)} /> : null}
           {organized ? (
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
               <Text style={{ flex: 1, color: colors.ink }}>{organized}</Text>
@@ -254,22 +281,9 @@ export function RecipeEditor({
           ) : null}
         </>
       ) : null}
-      <TextInput style={styles.input} placeholder="Title" placeholderTextColor={colors.muted} value={value.title} onChangeText={(title) => patch({ title })} />
-      <TextInput style={[styles.input, styles.area]} multiline placeholder="Story" placeholderTextColor={colors.muted} value={value.description} onChangeText={(description) => patch({ description })} />
-      <View style={styles.row}>
-        <TextInput style={[styles.input, styles.flex]} keyboardType="number-pad" placeholder="Prep min" placeholderTextColor={colors.muted} value={value.prepMinutes} onChangeText={(prepMinutes) => patch({ prepMinutes })} />
-        <TextInput style={[styles.input, styles.flex]} keyboardType="number-pad" placeholder="Cook min" placeholderTextColor={colors.muted} value={value.cookMinutes} onChangeText={(cookMinutes) => patch({ cookMinutes })} />
-        <TextInput style={[styles.input, styles.flex]} keyboardType="number-pad" placeholder="Servings" placeholderTextColor={colors.muted} value={value.servings} onChangeText={(servings) => patch({ servings })} />
-      </View>
-      <View style={styles.row}>
-        {(["easy", "medium", "chef"] as const).map((difficulty) => (
-          <Pressable key={difficulty} onPress={() => patch({ difficulty })} style={[styles.chip, value.difficulty === difficulty && styles.chipOn]}>
-            <Text style={[styles.chipText, value.difficulty === difficulty && styles.chipTextOn]}>{difficulty}</Text>
-          </Pressable>
-        ))}
-      </View>
-      <TextInput style={styles.input} placeholder="Tags, cuisine, categories" placeholderTextColor={colors.muted} value={value.tags} onChangeText={(tags) => patch({ tags })} />
-      <Button label={busy ? `Uploading ${progress || ""}`.trim() : "Add photos or video"} onPress={() => void pick()} tone="ghost" />
+      <Pressable onPress={() => void pick()} style={styles.mediaAdd}>
+        <Text style={styles.mediaAddText}>{busy ? `Uploading ${progress || ""}`.trim() : "Add photos or video"}</Text>
+      </Pressable>
       <View style={styles.grid}>
         {value.slides.map((slide, index) => (
           <View key={`${slide.url}-${index}`} style={styles.tile}>
@@ -283,6 +297,28 @@ export function RecipeEditor({
           </View>
         ))}
       </View>
+      <TextInput style={styles.titleInput} placeholder="Name the dish" placeholderTextColor={colors.muted} value={value.title} onChangeText={(title) => patch({ title })} />
+      <TextInput style={styles.storyInput} multiline placeholder="The story, if you want one" placeholderTextColor={colors.muted} value={value.description} onChangeText={(description) => patch({ description })} />
+      <View style={styles.row}>
+        <TextInput style={[styles.input, styles.flex]} keyboardType="number-pad" placeholder="Prep min" placeholderTextColor={colors.muted} value={value.prepMinutes} onChangeText={(prepMinutes) => patch({ prepMinutes })} />
+        <TextInput style={[styles.input, styles.flex]} keyboardType="number-pad" placeholder="Cook min" placeholderTextColor={colors.muted} value={value.cookMinutes} onChangeText={(cookMinutes) => patch({ cookMinutes })} />
+        <TextInput style={[styles.input, styles.flex]} keyboardType="number-pad" placeholder="Servings" placeholderTextColor={colors.muted} value={value.servings} onChangeText={(servings) => patch({ servings })} />
+      </View>
+      <View style={styles.row}>
+        {(["easy", "medium", "chef"] as const).map((difficulty) => (
+          <Pressable key={difficulty} onPress={() => patch({ difficulty })} style={[styles.chip, value.difficulty === difficulty && styles.chipOn]}>
+            <Text style={[styles.chipText, value.difficulty === difficulty && styles.chipTextOn]}>{difficulty}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <TextInput style={styles.input} placeholder="Tags, cuisine, categories" placeholderTextColor={colors.muted} value={value.tags} onChangeText={(tags) => patch({ tags })} />
+      <Pressable onPress={() => setSection("ingredients")} style={styles.next}>
+        <Text style={styles.nextText}>Next: Ingredients</Text>
+      </Pressable>
+        </>
+      ) : null}
+      {section === "ingredients" ? (
+        <>
       <Text style={styles.section}>Ingredients</Text>
       <TextInput style={styles.input} placeholder="Search the catalog" placeholderTextColor={colors.muted} value={query} onChangeText={(next) => void search(next)} />
       {catalog.slice(0, 6).map((item) => (
@@ -306,6 +342,13 @@ export function RecipeEditor({
         </View>
       ))}
       <Button label="Add ingredient" tone="ghost" onPress={() => patch({ ingredients: [...value.ingredients, { amount: "", unit: "", name: "", note: "" }] })} />
+      <Pressable onPress={() => setSection("steps")} style={styles.next}>
+        <Text style={styles.nextText}>Next: Steps</Text>
+      </Pressable>
+        </>
+      ) : null}
+      {section === "steps" ? (
+        <>
       <Text style={styles.section}>Steps</Text>
       {value.steps.map((step, index) => (
         <View key={index} style={styles.block}>
@@ -334,25 +377,32 @@ export function RecipeEditor({
         </View>
       ))}
       <Button label="Add step" tone="ghost" onPress={() => patch({ steps: [...value.steps, { body: "", timerSeconds: null, clips: [] }] })} />
+        </>
+      ) : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      <Button label={busy ? "Saving…" : submitLabel} onPress={() => void submit()} />
       {review && !editing ? <MediaReview uri={review.uri} kind={review.kind} onCancel={() => { setReview(null); setQueue([]); }} onEdit={() => setEditing(review)} onUse={() => void uploadEdited(emptyMobileEdits())} /> : null}
       {editing ? <MediaEditor uri={editing.uri} kind={editing.kind} onCancel={() => setEditing(null)} onDone={(edits) => void uploadEdited(edits)} /> : null}
     </ScrollView>
+    <View style={styles.footer}>
+      <Pressable onPress={() => void submit()} style={styles.publish}>
+        <Text style={styles.publishText}>{busy ? "Saving…" : submitLabel}</Text>
+      </Pressable>
+    </View>
+    </View>
   );
 }
 
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   return StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
-  content: { padding: 16, gap: 10, paddingBottom: 48 },
+  content: { padding: 16, gap: 10, paddingBottom: 108 },
   title: { fontFamily: fonts.display, fontSize: 40, color: colors.ink },
-  input: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, padding: 12, color: colors.ink },
+  input: { backgroundColor: colors.chip, borderRadius: 14, padding: 12, color: colors.ink },
   area: { minHeight: 80, textAlignVertical: "top" },
   grid: { gap: 8 },
-  tile: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line },
+  tile: { backgroundColor: colors.card, borderRadius: 18, overflow: "hidden" },
   thumb: { width: "100%", height: 160 },
-  badge: { position: "absolute", left: 8, top: 8, backgroundColor: colors.white, paddingHorizontal: 6, paddingVertical: 2, fontSize: 11, fontWeight: "700" },
+  badge: { position: "absolute", left: 8, top: 8, backgroundColor: colors.card, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, fontWeight: "700", overflow: "hidden" },
   moves: { flexDirection: "row", gap: 12, padding: 8 },
   move: { fontWeight: "600", color: colors.ink },
   section: { fontFamily: fonts.display, fontSize: 26, color: colors.ink, marginTop: 8 },
@@ -362,9 +412,25 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   flex: { flex: 1 },
   small: { width: 72 },
   block: { gap: 8 },
-  chip: { borderWidth: 1, borderColor: colors.line, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: colors.white },
-  chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  chip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: colors.chip },
+  chipOn: { backgroundColor: colors.ink },
   chipText: { color: colors.ink, fontWeight: "600", textTransform: "capitalize" },
-  chipTextOn: { color: colors.white },
+  chipTextOn: { color: colors.paper },
+  nav: { flexDirection: "row", gap: 8 },
+  navPill: { borderRadius: 999, backgroundColor: colors.chip, paddingHorizontal: 12, paddingVertical: 8 },
+  navPillOn: { backgroundColor: colors.ink },
+  navText: { color: colors.ink, fontWeight: "700", fontSize: 13 },
+  navTextOn: { color: colors.paper },
+  importPill: { flex: 1, borderRadius: 999, backgroundColor: colors.chip, alignItems: "center", paddingVertical: 10 },
+  importText: { color: colors.ink, fontWeight: "700", fontSize: 13 },
+  mediaAdd: { borderRadius: 18, backgroundColor: colors.chip, alignItems: "center", paddingVertical: 16 },
+  mediaAddText: { color: colors.ink, fontWeight: "700" },
+  titleInput: { fontFamily: fonts.display, fontSize: 32, color: colors.ink, paddingVertical: 4 },
+  storyInput: { fontFamily: fonts.displayItalic, fontSize: 18, color: colors.ink, minHeight: 56, textAlignVertical: "top" },
+  next: { borderRadius: 999, backgroundColor: colors.chip, alignItems: "center", paddingVertical: 12 },
+  nextText: { color: colors.ink, fontWeight: "700" },
+  footer: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 18, backgroundColor: colors.paper },
+  publish: { borderRadius: 999, backgroundColor: colors.accent, alignItems: "center", paddingVertical: 14 },
+  publishText: { color: "#FFFFFF", fontWeight: "700", fontSize: 16 },
   });
 }

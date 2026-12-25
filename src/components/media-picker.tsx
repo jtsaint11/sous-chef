@@ -154,7 +154,7 @@ export function MediaPicker({ slides, onChange }: { slides: DraftSlide[]; onChan
   const ghostIndex = ghost ? slides.findIndex((slide) => slide.url === ghost.url) : -1;
 
   return (
-    <div className="border border-dashed border-line bg-white px-3 py-3">
+    <div className="rounded-[20px] bg-chip px-3 py-3">
       {slides.length ? (
         <>
           <ul ref={listRef} className="grid grid-cols-3 gap-2 sm:grid-cols-4" aria-label="Recipe media">
@@ -168,7 +168,7 @@ export function MediaPicker({ slides, onChange }: { slides: DraftSlide[]; onChan
                   tabIndex={0}
                   aria-grabbed={lifted || undefined}
                   aria-label={`${index === 0 ? "Cover" : `Slide ${index + 1}`}, ${slide.kind}. Drag to reorder, or use the arrow keys.`}
-                  className={`relative aspect-square select-none bg-chip outline-none focus-visible:ring-2 focus-visible:ring-ink ${lifted ? "opacity-40" : "cursor-grab"}`}
+                  className={`relative aspect-square select-none overflow-hidden rounded-2xl bg-paper outline-none focus-visible:ring-2 focus-visible:ring-ink ${lifted ? "opacity-40" : "cursor-grab"}`}
                   style={{ touchAction: "none" }}
                   onPointerDown={(event) => beginDrag(event, slide)}
                   onPointerMove={trackDrag}

@@ -625,6 +625,15 @@ export async function getProfile(username: string, viewer: SessionUser | null) {
         (select count(*)::int from follows f where f.follower_id = u.id) as following_count,
         (select count(*)::int from recipes r where r.author_id = u.id) as recipe_count,
         (select count(*)::int from posts p where p.author_id = u.id) as cooked_count,
+        (
+          (select count(*)::int from likes l join recipes r on l.target_type = 'recipe' and l.target_id = r.id where r.author_id = u.id)
+          + (select count(*)::int from likes l join posts p on l.target_type = 'post' and l.target_id = p.id where p.author_id = u.id)
+        ) as like_count,
+        (
+          (select count(*)::int from bookmarks b join recipes r on b.target_type = 'recipe' and b.target_id = r.id where r.author_id = u.id)
+          + (select count(*)::int from bookmarks b join posts p on b.target_type = 'post' and b.target_id = p.id where p.author_id = u.id)
+        ) as save_count,
+        (select count(*)::int from recipes rx join recipes r on rx.forked_from_id = r.id where r.author_id = u.id) as remix_count,
         exists(select 1 from follows f where f.follower_id = $2 and f.following_id = u.id) as following,
         exists(select 1 from blocks b where b.blocker_id = $2 and b.blocked_id = u.id) as blocked_by_me,
         exists(select 1 from blocks b where b.blocker_id = u.id and b.blocked_id = $2) as blocked_me
@@ -640,6 +649,7 @@ export async function getProfile(username: string, viewer: SessionUser | null) {
         sql<Record<string, unknown>>(
           `select id, slug, title, cover_url, image_alt, description, created_at,
               (forked_from_id is not null) as remixed,
+              (select count(*)::int from likes l where l.target_type = 'recipe' and l.target_id = recipes.id) as like_count,
               (
                 exists (
                   select 1 from gallery g
@@ -686,6 +696,9 @@ export async function getProfile(username: string, viewer: SessionUser | null) {
     recipeCount: asNum(row.recipe_count),
     postCount: asNum(row.cooked_count),
     cookedCount: asNum(row.cooked_count),
+    likeCount: asNum(row.like_count),
+    saveCount: asNum(row.save_count),
+    remixCount: asNum(row.remix_count),
     following: asFlag(row.following),
     blockedByMe: asFlag(row.blocked_by_me),
     blockedMe,
@@ -699,6 +712,7 @@ export async function getProfile(username: string, viewer: SessionUser | null) {
       description: String(recipe.description),
       remixed: asFlag(recipe.remixed),
       video: asFlag(recipe.cover_video),
+      likeCount: asNum(recipe.like_count),
     })),
     posts: posts.map(mapCooked),
     followerList: peopleFollowers.map(mapPerson),

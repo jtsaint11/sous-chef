@@ -21,8 +21,24 @@ type SpeechRecognitionLike = {
   abort: () => void;
 };
 
-export function DictatePanel({ onOrganize }: { onOrganize: (recipe: OrganizedRecipe, source: VoiceSource, difficulty?: "easy" | "medium" | "chef") => void }) {
-  const [open, setOpen] = useState(false);
+export function DictatePanel({
+  onOrganize,
+  open: openProp,
+  onOpenChange,
+  hideTrigger = false,
+}: {
+  onOrganize: (recipe: OrganizedRecipe, source: VoiceSource, difficulty?: "easy" | "medium" | "chef") => void;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
+}) {
+  const [innerOpen, setInnerOpen] = useState(false);
+  const open = openProp ?? innerOpen;
+  function setOpen(next: boolean | ((value: boolean) => boolean)) {
+    const value = typeof next === "function" ? next(open) : next;
+    setInnerOpen(value);
+    onOpenChange?.(value);
+  }
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [interim, setInterim] = useState("");
@@ -112,7 +128,8 @@ export function DictatePanel({ onOrganize }: { onOrganize: (recipe: OrganizedRec
   }
 
   return (
-    <section className="overflow-hidden rounded-[1.75rem] border border-line bg-paper shadow-[0_12px_32px_rgba(70,40,20,0.06)]">
+    <section className="overflow-hidden rounded-[20px] bg-paper">
+      {hideTrigger ? null : (
       <button type="button" className="flex w-full items-center gap-3 px-4 py-3 text-left" onClick={() => setOpen((value) => !value)}>
         <span className="grid h-11 w-11 place-items-center rounded-full bg-[#1A1715] text-white">
           <MicIcon size={20} />
@@ -122,6 +139,7 @@ export function DictatePanel({ onOrganize }: { onOrganize: (recipe: OrganizedRec
           <span className="mt-1 block text-sm text-muted">Talk through the dish. We will sort the ingredients and steps.</span>
         </span>
       </button>
+      )}
       {open ? (
         <div className="space-y-3 border-t border-line px-4 py-4">
           <div className="flex items-center gap-3">

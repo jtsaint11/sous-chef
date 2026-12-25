@@ -1,0 +1,294 @@
+import { Image } from "expo-image";
+import { useRouter } from "expo-router";
+import { MessageCircle, Settings, Share } from "lucide-react-native";
+import { useEffect, useState } from "react";
+import { Pressable, ScrollView, Share as NativeShare, StyleSheet, Text, View } from "react-native";
+import { API, api, mediaUrl, posterUrl } from "./api";
+import { BackButton, useScreenTop } from "./back-button";
+import { ProfileLibrary } from "./profile-library";
+import { useSession } from "./session";
+import { useTheme, fonts } from "./theme";
+import { Avatar, Button } from "./ui";
+
+export type CreatorProfile = {
+  username: string;
+  displayName: string;
+  bio: string;
+  avatarUrl: string;
+  neighborhood?: string;
+  role?: string;
+  following?: boolean;
+  blockedByMe?: boolean;
+  isSelf?: boolean;
+  postCount?: number;
+  recipeCount?: number;
+  followerCount?: number;
+  followers?: number;
+  followingCount?: number;
+  likeCount?: number;
+  recipes: { id: string; slug: string; title: string; image: string; video?: boolean; remixed?: boolean; likeCount?: number }[];
+};
+
+type SavedCard = { id: string; title: string; image: string; href: string };
+
+export function ProfileScreen({ username, own = false }: { username: string; own?: boolean }) {
+  const { colors, scheme } = useTheme();
+  const styles = makeStyles(colors, scheme);
+  const router = useRouter();
+  const { user } = useSession();
+  const top = useScreenTop(8);
+  const [profile, setProfile] = useState<CreatorProfile | null>(null);
+  const [saved, setSaved] = useState<SavedCard[]>([]);
+  const [error, setError] = useState("");
+  const self = own || Boolean(profile?.isSelf) || user?.username === username;
+
+  async function load() {
+    const data = await api<{ profile: CreatorProfile }>(`/api/mobile/users/${username}`);
+    setProfile(data.profile);
+    if (own || data.profile.isSelf || user?.username === username) {
+      const book = await api<{ saved: SavedCard[] }>("/api/mobile/cookbook").catch(() => ({ saved: [] as SavedCard[] }));
+      setSaved((book.saved ?? []).filter((item) => item.href.startsWith("/recipes/")));
+    }
+  }
+
+  useEffect(() => {
+    load().catch((err) => setError(err instanceof Error ? err.message : "That cook isn't here."));
+  }, [username]);
+
+  async function follow() {
+    if (!profile) return;
+    const next = !profile.following;
+    setProfile({
+      ...profile,
+      following: next,
+      followerCount: Math.max(0, (profile.followerCount ?? profile.followers ?? 0) + (next ? 1 : -1)),
+    });
+    try {
+      await api("/api/mobile/follow", { method: "POST", body: JSON.stringify({ username: profile.username, on: next }) });
+      await load();
+    } catch {
+      await load();
+    }
+  }
+
+  async function block() {
+    if (!profile) return;
+    await api("/api/mobile/block", { method: "POST", body: JSON.stringify({ username: profile.username, on: !profile.blockedByMe }) });
+    await load();
+  }
+
+  async function report() {
+    if (!profile) return;
+    await api("/api/mobile/report", { method: "POST", body: JSON.stringify({ targetType: "user", targetId: profile.username, reason: "other" }) });
+  }
+
+  async function share() {
+    const url = `${API}/u/${username}`;
+    try {
+      await NativeShare.share({ message: url, url });
+    } catch {
+      // The share sheet can be dismissed without an error we need to show.
+    }
+  }
+
+  const cover = profile?.recipes[0];
+  const coverUri = cover ? (cover.video ? posterUrl(cover.image) || mediaUrl(cover.image) : mediaUrl(cover.image)) : "";
+  const recipeCount = profile?.recipeCount ?? profile?.recipes.length ?? 0;
+  const followers = profile?.followerCount ?? profile?.followers ?? 0;
+
+  return (
+    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+      <View style={[styles.hero, { paddingTop: top }]}>
+        {coverUri ? <Image source={{ uri: coverUri }} style={styles.cover} contentFit="cover" blurRadius={18} /> : <View style={styles.wash} />}
+        <View style={styles.scrim} />
+        <View style={styles.heroBar}>
+          {own ? <View /> : <BackButton />}
+          {self ? (
+            <Pressable accessibilityLabel="Settings" onPress={() => router.push("/settings")} style={styles.iconBtn}>
+              <Settings size={18} color={colors.ink} />
+            </Pressable>
+          ) : (
+            <Pressable accessibilityLabel="Share profile" onPress={() => void share()} style={styles.iconBtn}>
+              <Share size={18} color={colors.ink} />
+            </Pressable>
+          )}
+        </View>
+      </View>
+
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+
+      {profile ? (
+        <>
+          <View style={styles.identity}>
+            <View style={styles.ringOuter}>
+              <View style={styles.ringInner}>
+                <Avatar name={profile.displayName} uri={profile.avatarUrl} size={92} />
+              </View>
+            </View>
+            <Text style={styles.title}>{profile.displayName}</Text>
+            <Text style={styles.handle}>@{profile.username}</Text>
+            {profile.role === "chef" || profile.neighborhood ? (
+              <View style={styles.pills}>
+                {profile.role === "chef" ? <Text style={styles.pill}>Chef</Text> : null}
+                {profile.neighborhood ? <Text style={styles.pill}>{profile.neighborhood}</Text> : null}
+              </View>
+            ) : null}
+            {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : self ? <Text style={styles.bioMuted}>Add a bio from Settings.</Text> : null}
+          </View>
+
+          <View style={styles.stats}>
+            <View style={styles.stat}>
+              <Text style={styles.statValue}>{recipeCount}</Text>
+              <Text style={styles.statLabel}>Recipes</Text>
+            </View>
+            <Pressable style={[styles.stat, styles.statSplit]} onPress={() => router.push(`/user/${profile.username}/follows?list=followers`)}>
+              <Text style={styles.statValue}>{followers}</Text>
+              <Text style={styles.statLabel}>Followers</Text>
+            </Pressable>
+            <Pressable style={[styles.stat, styles.statSplit]} onPress={() => router.push(`/user/${profile.username}/follows?list=following`)}>
+              <Text style={styles.statValue}>{profile.followingCount ?? 0}</Text>
+              <Text style={styles.statLabel}>Following</Text>
+            </Pressable>
+            <View style={[styles.stat, styles.statSplit]}>
+              <Text style={styles.statValue}>{profile.likeCount ?? 0}</Text>
+              <Text style={styles.statLabel}>Likes</Text>
+            </View>
+          </View>
+
+          <View style={styles.actions}>
+            {self ? (
+              <>
+                <View style={styles.actionGrow}>
+                  <Button label="Edit Profile" tone="ghost" onPress={() => router.push("/settings")} />
+                </View>
+                <Pressable accessibilityLabel="Share profile" onPress={() => void share()} style={styles.sharePill}>
+                  <Share size={16} color={colors.ink} />
+                  <Text style={styles.shareText}>Share Profile</Text>
+                </Pressable>
+              </>
+            ) : (
+              <>
+                <View style={styles.actionGrow}>
+                  <Button label={profile.following ? "Following" : "Follow"} tone={profile.following ? "ghost" : "accent"} onPress={() => void follow()} />
+                </View>
+                <Pressable
+                  onPress={() => router.push(user ? `/messages/new?to=${profile.username}` : "/sign-in")}
+                  style={styles.messagePill}
+                >
+                  <MessageCircle size={16} color={colors.ink} />
+                  <Text style={styles.shareText}>Message</Text>
+                </Pressable>
+              </>
+            )}
+          </View>
+
+          {self ? null : (
+            <View style={styles.safety}>
+              <Pressable onPress={() => void block()}><Text style={styles.safetyText}>{profile.blockedByMe ? "Unblock" : "Block"}</Text></Pressable>
+              <Pressable onPress={() => void report()}><Text style={styles.safetyText}>Report</Text></Pressable>
+            </View>
+          )}
+
+          {profile.blockedByMe ? (
+            <Text style={styles.blocked}>You blocked {profile.displayName}. Their cooking is hidden.</Text>
+          ) : (
+            <ProfileLibrary recipes={profile.recipes} saved={saved} own={self} name={profile.displayName} />
+          )}
+        </>
+      ) : null}
+    </ScrollView>
+  );
+}
+
+function makeStyles(colors: ReturnType<typeof useTheme>["colors"], scheme: "light" | "dark") {
+  return StyleSheet.create({
+    page: { flex: 1, backgroundColor: colors.paper },
+    content: { paddingBottom: 48 },
+    hero: { height: 168, overflow: "hidden", backgroundColor: colors.chip },
+    cover: { ...StyleSheet.absoluteFill, transform: [{ scale: 1.12 }] },
+    wash: {
+      ...StyleSheet.absoluteFill,
+      backgroundColor: scheme === "dark" ? "#2A211C" : "#F3E4D6",
+    },
+    scrim: {
+      ...StyleSheet.absoluteFill,
+      backgroundColor: scheme === "dark" ? "rgba(18,17,16,0.28)" : "rgba(250,249,246,0.22)",
+    },
+    heroBar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 12 },
+    iconBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: scheme === "dark" ? "rgba(28,26,24,0.82)" : "rgba(255,255,255,0.86)",
+    },
+    identity: { paddingHorizontal: 20, marginTop: -46 },
+    ringOuter: {
+      alignSelf: "flex-start",
+      padding: 3,
+      borderRadius: 999,
+      backgroundColor: colors.paper,
+    },
+    ringInner: {
+      padding: 3,
+      borderRadius: 999,
+      borderWidth: 2,
+      borderColor: colors.accent,
+    },
+    title: { marginTop: 14, fontFamily: fonts.display, fontSize: 36, color: colors.ink, letterSpacing: -0.8 },
+    handle: { marginTop: 4, color: colors.muted, fontSize: 14 },
+    pills: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
+    pill: {
+      overflow: "hidden",
+      borderRadius: 999,
+      backgroundColor: colors.chip,
+      color: colors.muted,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      fontSize: 11,
+      fontWeight: "700",
+      letterSpacing: 1.1,
+      textTransform: "uppercase",
+    },
+    bio: { marginTop: 14, fontFamily: fonts.displayItalic, fontSize: 18, lineHeight: 26, color: colors.ink },
+    bioMuted: { marginTop: 14, fontFamily: fonts.displayItalic, fontSize: 18, lineHeight: 26, color: colors.muted },
+    stats: {
+      marginTop: 18,
+      marginHorizontal: 16,
+      flexDirection: "row",
+      backgroundColor: colors.card,
+      borderRadius: 22,
+      paddingVertical: 14,
+    },
+    stat: { flex: 1, alignItems: "center" },
+    statSplit: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.line },
+    statValue: { fontFamily: fonts.display, fontSize: 24, color: colors.ink },
+    statLabel: { marginTop: 4, color: colors.muted, fontSize: 10, fontWeight: "700", letterSpacing: 1.2, textTransform: "uppercase" },
+    actions: { flexDirection: "row", gap: 8, marginTop: 14, paddingHorizontal: 16, alignItems: "center" },
+    actionGrow: { flex: 1 },
+    sharePill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      backgroundColor: colors.chip,
+      borderRadius: 999,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+    },
+    messagePill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      backgroundColor: colors.chip,
+      borderRadius: 999,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+    },
+    shareText: { color: colors.ink, fontWeight: "700" },
+    safety: { flexDirection: "row", gap: 16, paddingHorizontal: 20, marginTop: 12 },
+    safetyText: { color: colors.muted, fontWeight: "600", fontSize: 13 },
+    blocked: { marginTop: 20, paddingHorizontal: 20, color: colors.muted },
+    error: { marginTop: 12, paddingHorizontal: 20, color: colors.accent },
+  });
+}

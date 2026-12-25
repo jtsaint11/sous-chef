@@ -233,9 +233,14 @@ function MobileMenu({
                 <span className="block truncate text-sm text-muted">@{user.username}</span>
               </span>
             </Link>
-            <Link href={`/u/${user.username}?edit=1`} className="mt-3 inline-block text-sm font-semibold text-terra">
-              Edit profile
-            </Link>
+            <div className="mt-3 flex gap-4">
+              <Link href={`/u/${user.username}?edit=1`} className="text-sm font-semibold text-terra">
+                Edit profile
+              </Link>
+              <Link href="/settings" className="text-sm font-semibold text-terra">
+                Settings
+              </Link>
+            </div>
           </div>
         ) : (
           <div className="mt-4 flex gap-2 border-b border-line pb-4">

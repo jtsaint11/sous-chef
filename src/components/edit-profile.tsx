@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { BlockButton, FollowButton } from "@/components/engage";
-import { CloseIcon, MinusIcon, PlusIcon } from "@/components/icons";
+import { CloseIcon, MessageIcon, MinusIcon, PlusIcon, SettingsIcon } from "@/components/icons";
+import { ShareProfile } from "@/components/share-profile";
 import { Avatar, Badge } from "@/components/ui";
 import { act } from "@/lib/client";
+import { looksLikeVideo, posterPath } from "@/lib/media-url";
 import type { Role } from "@/lib/types";
 
 const BIO_MAX = 280;
@@ -26,6 +28,9 @@ export function ProfileHeader({
   following,
   signedIn,
   blockedByMe,
+  neighborhood = "",
+  coverUrl = "",
+  coverVideo = false,
   startOpen = false,
 }: {
   displayName: string;
@@ -38,6 +43,9 @@ export function ProfileHeader({
   following: boolean;
   signedIn: boolean;
   blockedByMe: boolean;
+  neighborhood?: string;
+  coverUrl?: string;
+  coverVideo?: boolean;
   startOpen?: boolean;
 }) {
   const [open, setOpen] = useState(startOpen);
@@ -46,46 +54,85 @@ export function ProfileHeader({
     setOpen(false);
     if (startOpen) router.replace(`/u/${username}`, { scroll: false });
   }
+  const cover = coverSrc(coverUrl, coverVideo);
+  const place = neighborhood.trim();
+
   return (
-    <header className="flex items-start gap-4 border-b border-line pb-5">
-      {isSelf ? (
-        <button type="button" className="rounded-full" onClick={() => setOpen(true)} aria-label="Edit profile photo">
-          <Avatar name={displayName} hue={hue} size={84} src={avatarUrl} />
-        </button>
-      ) : (
-        <Avatar name={displayName} hue={hue} size={84} src={avatarUrl} />
-      )}
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="font-display text-4xl leading-none tracking-[-0.03em]">{displayName}</h1>
-          <Badge role={role} />
-        </div>
-        <p className="mt-1 text-sm text-muted">@{username}</p>
-        {bio ? (
-          <p className="mt-3 max-w-xl font-display text-lg italic leading-snug">{bio}</p>
-        ) : isSelf ? (
-          <button type="button" className="mt-3 font-display text-lg italic text-muted" onClick={() => setOpen(true)}>
-            Add a bio
-          </button>
+    <header className="relative -mx-4 -mt-6 overflow-hidden lg:mx-0 lg:-mt-8 lg:rounded-[28px]">
+      <div className="relative h-44 overflow-hidden bg-chip sm:h-52">
+        {cover ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={cover} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover blur-xl saturate-125" />
+        ) : (
+          <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_20%_0%,color-mix(in_srgb,var(--terra)_28%,transparent),transparent_58%),linear-gradient(180deg,color-mix(in_srgb,var(--chip)_70%,var(--bg)),var(--bg))]" />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-bg/25 to-bg" />
+        {isSelf ? (
+          <Link
+            href="/settings"
+            aria-label="Settings"
+            className="absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-full bg-paper/85 text-ink shadow-[0_8px_24px_rgba(20,20,19,0.08)] backdrop-blur-md"
+          >
+            <SettingsIcon size={18} />
+          </Link>
         ) : null}
-        <div className="mt-4 flex flex-wrap gap-2">
+      </div>
+
+      <div className="relative -mt-14 px-4 pb-1 lg:px-5">
+        <div className="inline-flex rounded-full bg-bg p-[3px] shadow-[0_10px_30px_rgba(20,20,19,0.12)]">
+          <span className="rounded-full p-[3px]" style={{ boxShadow: "0 0 0 2px color-mix(in srgb, var(--terra) 72%, transparent)" }}>
+            {isSelf ? (
+              <button type="button" className="block rounded-full" onClick={() => setOpen(true)} aria-label="Edit profile photo">
+                <Avatar name={displayName} hue={hue} size={92} src={avatarUrl} />
+              </button>
+            ) : (
+              <Avatar name={displayName} hue={hue} size={92} src={avatarUrl} />
+            )}
+          </span>
+        </div>
+
+        <div className="mt-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-display text-[2.35rem] leading-none tracking-[-0.04em] sm:text-5xl">{displayName}</h1>
+            <Badge role={role} />
+          </div>
+          <p className="mt-2 text-sm text-muted">@{username}</p>
+          {place ? (
+            <p className="mt-3 inline-flex rounded-full bg-chip px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
+              {place}
+            </p>
+          ) : null}
+          {bio ? (
+            <p className="mt-4 max-w-xl font-display text-[1.2rem] italic leading-7 text-ink">{bio}</p>
+          ) : isSelf ? (
+            <button type="button" className="mt-4 font-display text-[1.2rem] italic leading-7 text-muted" onClick={() => setOpen(true)}>
+              Add a bio
+            </button>
+          ) : null}
+        </div>
+
+        <div className="mt-5 flex flex-wrap items-center gap-2">
           {isSelf ? (
             <>
-              <button type="button" className="btn btn-primary" onClick={() => setOpen(true)}>
-                Edit profile
+              <button type="button" className="btn btn-ghost" onClick={() => setOpen(true)}>
+                Edit Profile
               </button>
-              <Link href="/cookbook" className="btn btn-ghost">Cookbook</Link>
-              <Link href="/recipes/new" className="btn btn-ghost">New recipe</Link>
+              <ShareProfile username={username} />
             </>
           ) : (
             <>
               {blockedByMe ? null : <FollowButton username={username} following={following} signedIn={signedIn} />}
-              <Link href={`/messages?to=${username}`} className="btn btn-ghost">Message</Link>
+              <Link href={signedIn ? `/messages/new?to=${username}` : `/sign-in?next=${encodeURIComponent(`/messages/new?to=${username}`)}`} className="btn btn-ghost">
+                <MessageIcon size={16} />
+                Message
+              </Link>
+              <ShareProfile username={username} compact />
               <BlockButton username={username} blocked={blockedByMe} signedIn={signedIn} />
             </>
           )}
         </div>
       </div>
+
       {open ? (
         <Editor
           displayName={displayName}
@@ -97,6 +144,12 @@ export function ProfileHeader({
       ) : null}
     </header>
   );
+}
+
+function coverSrc(url: string, video: boolean) {
+  if (!url) return "";
+  if (video || looksLikeVideo(url)) return posterPath(url) || "";
+  return url;
 }
 
 function Editor({
@@ -176,7 +229,7 @@ function Editor({
   return createPortal(
     <div className="fixed inset-0 z-50 bg-black/40" onClick={onClose}>
       <div
-        className="absolute inset-x-0 bottom-0 max-h-[90vh] overflow-auto border border-line bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:inset-auto md:left-1/2 md:top-1/2 md:w-[28rem] md:-translate-x-1/2 md:-translate-y-1/2"
+        className="absolute inset-x-0 bottom-0 max-h-[90vh] overflow-auto rounded-t-[24px] bg-paper p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:inset-auto md:left-1/2 md:top-1/2 md:w-[28rem] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[24px]"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between">

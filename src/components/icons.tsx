@@ -368,6 +368,25 @@ export function MonitorIcon(props: IconProps) {
   );
 }
 
+export function SettingsIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 8.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2z" />
+      <path d="M10.2 3.8h3.6l.4 2.1 1.8.8 1.8-1.2 2.5 2.5-1.2 1.8.8 1.8 2.1.4v3.6l-2.1.4-.8 1.8 1.2 1.8-2.5 2.5-1.8-1.2-1.8.8-.4 2.1h-3.6l-.4-2.1-1.8-.8-1.8 1.2-2.5-2.5 1.2-1.8-.8-1.8-2.1-.4V10.2l2.1-.4.8-1.8-1.2-1.8 2.5-2.5 1.8 1.2 1.8-.8z" />
+    </Svg>
+  );
+}
+
+export function ShareIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 4v10" />
+      <path d="M8.5 7.5 12 4l3.5 3.5" />
+      <path d="M6 12.5V18a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 18 18v-5.5" />
+    </Svg>
+  );
+}
+
 export function CloseIcon(props: IconProps) {
   return (
     <Svg {...props}>
