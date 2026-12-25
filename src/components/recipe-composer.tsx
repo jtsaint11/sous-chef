@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { DictatePanel } from "@/components/dictate";
 import { NotesPanel } from "@/components/notes-panel";
-import { CheckIcon, ChevronIcon, CitrusIcon, MicIcon, PlayIcon, PlusIcon } from "@/components/icons";
+import { CheckIcon, ChevronIcon, CitrusIcon, ListIcon, MicIcon, PlayIcon, PlusIcon, StepsIcon, TimerIcon } from "@/components/icons";
 import { posterPath } from "@/lib/media-url";
 import { isVideoFile } from "@/lib/media-type";
 import { compressPhoto, uploadPhoto, uploadVideo } from "@/lib/photos";
@@ -444,7 +444,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
         </div>
       </div>
 
-      <div className={section === "basics" ? "space-y-4" : "hidden"}>
+      <div className={section === "basics" ? "space-y-5" : "hidden"}>
       {editing ? null : (
         <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1">
           {TEMPLATES.map((template) => (
@@ -455,115 +455,136 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
         </div>
       )}
 
-      <div className="flex gap-2">
-        <button type="button" className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-chip px-3 py-2.5 text-sm font-semibold" onClick={() => { setSpeakOpen(true); setNotesOpen(false); }}>
-          <MicIcon size={16} /> Speak a Recipe
-        </button>
-        <button type="button" className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-chip px-3 py-2.5 text-sm font-semibold" onClick={() => { setNotesOpen(true); setSpeakOpen(false); }}>
-          Paste Notes
-        </button>
-      </div>
-      {speakOpen ? <DictatePanel hideTrigger open={speakOpen} onOpenChange={setSpeakOpen} onOrganize={applyOrganized} /> : null}
-      {notesOpen ? <NotesPanel hideTrigger open={notesOpen} onOpenChange={setNotesOpen} onOrganize={(recipe, source) => applyOrganized(recipe, source, recipe.difficulty)} /> : null}
-      {organized ? (
-        <p className="flex items-center justify-between gap-3 rounded-2xl bg-chip px-4 py-3 text-sm text-ink">
-          <span>{organized}</span>
-          {undoDraft ? (
-            <button type="button" className="font-semibold text-terra" onClick={undoOrganized}>
-              Undo
+      <section>
+        <SectionEyebrow icon={<MicIcon size={14} />} label="Quick Import" />
+        <div className="rounded-[20px] bg-paper p-3">
+          <div className="flex gap-2">
+            <button type="button" className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-chip px-3 py-2.5 text-sm font-semibold" onClick={() => { setSpeakOpen(true); setNotesOpen(false); }}>
+              <MicIcon size={16} /> Speak a Recipe
             </button>
+            <button type="button" className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-chip px-3 py-2.5 text-sm font-semibold" onClick={() => { setNotesOpen(true); setSpeakOpen(false); }}>
+              Paste Notes
+            </button>
+          </div>
+          {speakOpen ? <div className="mt-3"><DictatePanel hideTrigger open={speakOpen} onOpenChange={setSpeakOpen} onOrganize={applyOrganized} /></div> : null}
+          {notesOpen ? <div className="mt-3"><NotesPanel hideTrigger open={notesOpen} onOpenChange={setNotesOpen} onOrganize={(recipe, source) => applyOrganized(recipe, source, recipe.difficulty)} /></div> : null}
+          {organized ? (
+            <p className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-chip px-4 py-3 text-sm text-ink">
+              <span>{organized}</span>
+              {undoDraft ? (
+                <button type="button" className="font-semibold text-terra" onClick={undoOrganized}>
+                  Undo
+                </button>
+              ) : null}
+            </p>
           ) : null}
-        </p>
-      ) : null}
-
-      <MediaPicker slides={slides} onChange={setSlides} />
-
-      <label className="block" htmlFor="recipe-title">
-        <span className="sr-only">Title</span>
-        <input id="recipe-title" className="w-full bg-transparent font-display text-4xl leading-tight outline-none placeholder:text-muted" value={title} maxLength={100} onChange={(event) => setTitle(event.target.value)} placeholder="Name the dish" />
-      </label>
-      <label className="block" htmlFor="recipe-description">
-        <span className="sr-only">The story, if you want one</span>
-        <textarea id="recipe-description" className="min-h-16 w-full resize-none bg-transparent font-display text-lg italic leading-snug outline-none placeholder:text-muted" maxLength={2000} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="The story, if you want one" />
-      </label>
-
-      <section className="grid gap-4 sm:grid-cols-2">
-        <TimePicker label="Prep" value={prep} presets={TIME_PRESETS} custom={customTime === "prep"} onCustom={() => setCustomTime("prep")} onChange={setPrep} />
-        <TimePicker label="Cook" value={cook} presets={TIME_PRESETS} custom={customTime === "cook"} onCustom={() => setCustomTime("cook")} onChange={setCook} />
-      </section>
-
-      <section>
-        <p className="text-sm font-semibold">Servings</p>
-        <div className="mt-2 inline-flex items-center gap-3 rounded-full bg-white px-2 py-1">
-          <Stepper label="Fewer servings" onClick={() => setServings((value) => Math.max(1, value - 1))} />
-          <span className="min-w-8 text-center font-display text-2xl">{servings}</span>
-          <Stepper label="More servings" onClick={() => setServings((value) => Math.min(50, value + 1))} />
         </div>
       </section>
 
       <section>
-        <p className="text-sm font-semibold">Difficulty</p>
-        <div className="mt-2 grid grid-cols-3 gap-2">
-          {(
-            [
-              ["easy", "Easy"],
-              ["medium", "Medium"],
-              ["chef", "Chef Level"],
-            ] as const
-          ).map(([value, label]) => (
-            <button key={value} type="button" className={`tap rounded-full px-2 py-2 text-sm font-semibold ${difficulty === value ? "bg-ink text-white" : "bg-white"}`} onClick={() => setDifficulty(value)}>
-              {label}
-            </button>
-          ))}
+        <SectionEyebrow icon={<PlayIcon size={14} />} label="Photos & Video" hint={slides.length ? `${slides.length} added` : "Cover first"} />
+        <div className="rounded-[20px] bg-paper p-3">
+          <MediaPicker slides={slides} onChange={setSlides} />
         </div>
       </section>
 
       <section>
-        <p className="text-sm font-semibold">Tags</p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {TAGS.map(([value, label]) => (
-            <button key={value} type="button" className={`tap rounded-full px-3 py-1.5 text-sm font-semibold ${tags.includes(value) ? "bg-ink text-white" : "bg-white"}`} onClick={() => toggleTag(value)}>
-              {label}
-            </button>
-          ))}
+        <SectionEyebrow icon={<ListIcon size={14} />} label="Recipe Details" />
+        <div className="rounded-[20px] bg-paper px-4 py-3">
+          <label className="block" htmlFor="recipe-title">
+            <span className="sr-only">Title</span>
+            <input id="recipe-title" className="w-full bg-transparent font-display text-4xl leading-tight outline-none placeholder:text-muted" value={title} maxLength={100} onChange={(event) => setTitle(event.target.value)} placeholder="Name the dish" />
+          </label>
+          <div className="my-3 h-px" style={{ background: "var(--hairline)" }} />
+          <label className="block" htmlFor="recipe-description">
+            <span className="sr-only">The story, if you want one</span>
+            <textarea id="recipe-description" className="min-h-16 w-full resize-none bg-transparent font-display text-lg italic leading-snug outline-none placeholder:text-muted" maxLength={2000} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="The story, if you want one" />
+          </label>
         </div>
-        <div className="mt-2 flex gap-2">
-          <input className="field" value={customTag} placeholder="Custom tag" maxLength={24} onChange={(event) => setCustomTag(event.target.value)} />
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => {
-              const tag = customTag.trim().toLowerCase();
-              if (/^[a-z0-9][a-z0-9 -]{0,22}$/.test(tag)) toggleTag(tag);
-              setCustomTag("");
-            }}
-          >
-            Add
-          </button>
+      </section>
+
+      <section>
+        <SectionEyebrow icon={<TimerIcon size={14} />} label="Cooking Details" />
+        <div className="space-y-4 rounded-[20px] bg-paper p-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TimePicker label="Prep" value={prep} presets={TIME_PRESETS} custom={customTime === "prep"} onCustom={() => setCustomTime("prep")} onChange={setPrep} />
+            <TimePicker label="Cook" value={cook} presets={TIME_PRESETS} custom={customTime === "cook"} onCustom={() => setCustomTime("cook")} onChange={setCook} />
+          </div>
+          <div>
+            <p className="text-sm font-semibold">Servings</p>
+            <div className="mt-2 inline-flex items-center gap-3 rounded-full bg-chip px-2 py-1">
+              <Stepper label="Fewer servings" onClick={() => setServings((value) => Math.max(1, value - 1))} />
+              <span className="min-w-8 text-center font-display text-2xl">{servings}</span>
+              <Stepper label="More servings" onClick={() => setServings((value) => Math.min(50, value + 1))} />
+            </div>
+          </div>
+          <div>
+            <p className="text-sm font-semibold">Difficulty</p>
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              {(
+                [
+                  ["easy", "Easy"],
+                  ["medium", "Medium"],
+                  ["chef", "Chef Level"],
+                ] as const
+              ).map(([value, label]) => (
+                <button key={value} type="button" className={`tap rounded-full px-2 py-2 text-sm font-semibold ${difficulty === value ? "bg-ink text-white" : "bg-chip"}`} onClick={() => setDifficulty(value)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="text-sm font-semibold">Cuisine and tags</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {TAGS.map(([value, label]) => (
+                <button key={value} type="button" className={`tap rounded-full px-3 py-1.5 text-sm font-semibold ${tags.includes(value) ? "bg-ink text-white" : "bg-chip"}`} onClick={() => toggleTag(value)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="mt-2 flex gap-2">
+              <input className="field" value={customTag} placeholder="Custom tag" maxLength={24} onChange={(event) => setCustomTag(event.target.value)} />
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => {
+                  const tag = customTag.trim().toLowerCase();
+                  if (/^[a-z0-9][a-z0-9 -]{0,22}$/.test(tag)) toggleTag(tag);
+                  setCustomTag("");
+                }}
+              >
+                Add
+              </button>
+            </div>
+            {challengeOpen ? (
+              <button type="button" aria-pressed={challenge} className={`tap mt-3 inline-flex w-full items-center gap-2 rounded-2xl px-4 py-3 text-left font-semibold ${challenge ? "bg-terra text-white" : "bg-chip"}`} onClick={() => setChallenge((on) => !on)}>
+                <CitrusIcon size={16} /> {challenge ? "In the Weekly Ingredient Challenge" : "Enter the Weekly Ingredient Challenge"}
+              </button>
+            ) : null}
+          </div>
         </div>
-        {challengeOpen ? (
-          <button type="button" aria-pressed={challenge} className={`tap mt-3 inline-flex w-full items-center gap-2 rounded-2xl px-4 py-3 text-left font-semibold ${challenge ? "bg-terra text-white" : "bg-white"}`} onClick={() => setChallenge((on) => !on)}>
-            <CitrusIcon size={16} /> {challenge ? "In the Weekly Ingredient Challenge" : "Enter the Weekly Ingredient Challenge"}
-          </button>
-        ) : null}
       </section>
 
       {draft.forkedFromId ? (
         <section>
-          <p className="text-sm font-semibold">What changed?</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {TWEAKS.map((label) => (
-              <button key={label} type="button" className={`tap rounded-full px-3 py-1.5 text-sm font-semibold ${tweaks.includes(label) ? "bg-[#FFF4DE] text-[#8A5A00]" : "bg-white"}`} onClick={() => setTweaks((list) => (list.includes(label) ? list.filter((item) => item !== label) : [...list, label].slice(0, 3)))}>
-                {label}
-              </button>
-            ))}
+          <SectionEyebrow label="What changed?" />
+          <div className="rounded-[20px] bg-paper p-4">
+            <div className="flex flex-wrap gap-2">
+              {TWEAKS.map((label) => (
+                <button key={label} type="button" className={`tap rounded-full px-3 py-1.5 text-sm font-semibold ${tweaks.includes(label) ? "bg-[#FFF4DE] text-[#8A5A00]" : "bg-chip"}`} onClick={() => setTweaks((list) => (list.includes(label) ? list.filter((item) => item !== label) : [...list, label].slice(0, 3)))}>
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
         </section>
       ) : null}
       </div>
 
-      <section className={section === "ingredients" ? "space-y-3" : "hidden"}>
-        <h2 className="font-display text-3xl">Ingredients</h2>
+      <section className={section === "ingredients" ? "space-y-4" : "hidden"}>
+        <SectionEyebrow icon={<ListIcon size={14} />} label="Ingredients" hint={`${namedIngredients.length} added · Amounts are optional`} />
+        <div className="space-y-3 rounded-[20px] bg-paper p-3">
         <div className={`relative ${menu === "quick" ? "z-40" : ""}`}>
           <input
             ref={quickRef}
@@ -731,32 +752,29 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
             </div>
           </article>
         ))}
+        </div>
         <button type="button" className="flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3.5 text-base font-semibold text-white" onClick={() => addIngredient({ amount: "", unit: "", name: "", note: "" }, true, false)}>
           <PlusIcon size={22} /> Add Ingredient
         </button>
       </section>
 
-      <section className={section === "steps" ? "space-y-3" : "hidden"}>
-        <h2 className="font-display text-3xl">Steps</h2>
+      <section className={section === "steps" ? "space-y-4" : "hidden"}>
+        <SectionEyebrow icon={<StepsIcon size={14} />} label="Instructions" hint={`${readySteps.length} added`} />
         <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1">
           {ACTIONS.map((action) => (
-            <button key={action.label} type="button" className="tap shrink-0 rounded-full bg-white px-3 py-1.5 text-sm font-semibold" onClick={() => addStep(action)}>
+            <button key={action.label} type="button" className="tap shrink-0 rounded-full bg-paper px-3 py-1.5 text-sm font-semibold" onClick={() => addStep(action)}>
               {action.label}
             </button>
           ))}
         </div>
         {steps.map((step, index) => (
-          <article key={step.id} data-row-kind="step" data-row-id={step.id} className="rounded-[18px] bg-chip p-3">
+          <article key={step.id} data-row-kind="step" data-row-id={step.id} className="rounded-[18px] bg-paper p-3">
             <div className="flex items-start gap-2">
               <DragHandle label="Reorder step" kind="step" id={step.id} onReorder={setSteps} />
               <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-terra text-xs font-semibold text-white">{index + 1}</span>
                   <p className="font-display text-xl">Step {index + 1}</p>
-                  <div className="flex gap-2 text-xs font-semibold text-muted">
-                    <button type="button" aria-label="Move step up" disabled={index === 0} onClick={() => setSteps((list) => move(list, index, index - 1))}>Up</button>
-                    <button type="button" aria-label="Move step down" disabled={index === steps.length - 1} onClick={() => setSteps((list) => move(list, index, index + 1))}>Down</button>
-                    <button type="button" onClick={() => setSteps((list) => (list.length === 1 ? list : list.filter((row) => row.id !== step.id)))}>Delete</button>
-                  </div>
                 </div>
                 <textarea
                   ref={(node) => {
@@ -767,10 +785,6 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
                   value={step.body}
                   onFocus={() => setActiveStep(step.id)}
                   onChange={(event) => patchStep(step.id, { body: event.target.value })}
-                />
-                <StepClipField
-                  clips={step.clips}
-                  onChange={(clips) => patchStep(step.id, { clips })}
                 />
                 {activeStep === step.id && namedIngredients.length ? (
                   <div className="mt-2 flex flex-wrap gap-1">
@@ -790,7 +804,18 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
                       {minutes}m
                     </button>
                   ))}
-                  <input aria-label={`Custom timer for step ${index + 1}`} className="w-16 rounded-full border border-line px-2 py-1 text-xs" inputMode="numeric" placeholder="min" value={STEP_TIMERS.map(String).includes(step.minutes) ? "" : step.minutes} onChange={(event) => patchStep(step.id, { minutes: event.target.value.replace(/[^\d]/g, "").slice(0, 3), seconds: "" })} />
+                  <input aria-label={`Custom timer for step ${index + 1}`} className="w-16 rounded-full bg-chip px-2 py-1 text-xs" inputMode="numeric" placeholder="min" value={STEP_TIMERS.map(String).includes(step.minutes) ? "" : step.minutes} onChange={(event) => patchStep(step.id, { minutes: event.target.value.replace(/[^\d]/g, "").slice(0, 3), seconds: "" })} />
+                </div>
+                <div className="mt-3 space-y-2" style={{ borderTop: "1px solid var(--hairline)", paddingTop: "0.75rem" }}>
+                  <StepClipField
+                    clips={step.clips}
+                    onChange={(clips) => patchStep(step.id, { clips })}
+                  />
+                  <div className="flex gap-3 text-xs font-semibold text-muted">
+                    <button type="button" aria-label="Move step up" disabled={index === 0} onClick={() => setSteps((list) => move(list, index, index - 1))}>Up</button>
+                    <button type="button" aria-label="Move step down" disabled={index === steps.length - 1} onClick={() => setSteps((list) => move(list, index, index + 1))}>Down</button>
+                    <button type="button" onClick={() => setSteps((list) => (list.length === 1 ? list : list.filter((row) => row.id !== step.id)))}>Delete</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1063,6 +1088,16 @@ function reorder<T extends { id: string }>(list: T[], id: string, overId: string
   if (after) dest += 1;
   next.splice(dest, 0, item);
   return next;
+}
+
+function SectionEyebrow({ icon, label, hint }: { icon?: ReactNode; label: string; hint?: string }) {
+  return (
+    <div className="mb-2 flex items-center gap-2 px-1">
+      {icon ? <span className="text-muted">{icon}</span> : null}
+      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{label}</p>
+      {hint ? <span className="ml-auto rounded-full bg-chip px-2 py-0.5 text-[11px] font-semibold text-muted">{hint}</span> : null}
+    </div>
+  );
 }
 
 function clampMinutes(value: string) {

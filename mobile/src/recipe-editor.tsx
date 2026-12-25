@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
-import { Check, ChevronRight } from "lucide-react-native";
+import { Check, ChevronRight, ClipboardPaste, Image as ImageIcon, List, ListOrdered, Mic, Timer } from "lucide-react-native";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
@@ -270,129 +270,158 @@ export function RecipeEditor({
         })}
       </View>
       {section === "basics" ? (
-        <>
+        <View style={styles.stack}>
       {helpers ? (
-        <>
-          <View style={styles.row}>
-            <Pressable onPress={() => { setSpeakOpen((value) => !value); setNotesOpen(false); }} style={styles.importPill}>
-              <Text style={styles.importText}>Speak a Recipe</Text>
-            </Pressable>
-            <Pressable onPress={() => { setNotesOpen((value) => !value); setSpeakOpen(false); }} style={styles.importPill}>
-              <Text style={styles.importText}>Paste Notes</Text>
-            </Pressable>
-          </View>
-          {speakOpen ? <DictateCard onOrganize={(recipe) => applyRecipe(recipe)} /> : null}
-          {notesOpen ? <NotesCard onOrganize={(recipe) => applyRecipe(recipe)} /> : null}
-          {organized ? (
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-              <Text style={{ flex: 1, color: colors.ink }}>{organized}</Text>
-              {undo ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    onChange(undo);
-                    setUndo(null);
-                    setOrganized("");
-                  }}
-                >
-                  <Text style={{ color: colors.accent, fontWeight: "700" }}>Undo</Text>
-                </Pressable>
-              ) : null}
+        <View>
+          <SectionHead icon={<Mic size={14} color={colors.muted} />} label="Quick Import" />
+          <View style={styles.panel}>
+            <View style={styles.row}>
+              <Pressable onPress={() => { setSpeakOpen((value) => !value); setNotesOpen(false); }} style={styles.importPill}>
+                <Mic size={14} color={colors.ink} />
+                <Text style={styles.importText}>Speak a Recipe</Text>
+              </Pressable>
+              <Pressable onPress={() => { setNotesOpen((value) => !value); setSpeakOpen(false); }} style={styles.importPill}>
+                <ClipboardPaste size={14} color={colors.ink} />
+                <Text style={styles.importText}>Paste Notes</Text>
+              </Pressable>
             </View>
-          ) : null}
-        </>
+            {speakOpen ? <DictateCard onOrganize={(recipe) => applyRecipe(recipe)} /> : null}
+            {notesOpen ? <NotesCard onOrganize={(recipe) => applyRecipe(recipe)} /> : null}
+            {organized ? (
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+                <Text style={{ flex: 1, color: colors.ink }}>{organized}</Text>
+                {undo ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      onChange(undo);
+                      setUndo(null);
+                      setOrganized("");
+                    }}
+                  >
+                    <Text style={{ color: colors.accent, fontWeight: "700" }}>Undo</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+        </View>
       ) : null}
-      <Pressable onPress={() => void pick()} style={styles.mediaAdd}>
-        <Text style={styles.mediaAddText}>{busy ? `Uploading ${progress || ""}`.trim() : "Add photos or video"}</Text>
-      </Pressable>
-      <View style={styles.grid}>
-        {value.slides.map((slide, index) => (
-          <View key={`${slide.url}-${index}`} style={styles.tile}>
-            <RecipeThumb uri={slide.local || slide.url} video={slide.kind === "video"} style={styles.thumb} />
-            <Text style={styles.badge}>{index === 0 ? "Cover" : String(index + 1)}</Text>
-            <View style={styles.moves}>
-              <Pressable onPress={() => moveSlide(index, -1)}><Text style={styles.move}>Earlier</Text></Pressable>
-              <Pressable onPress={() => moveSlide(index, 1)}><Text style={styles.move}>Later</Text></Pressable>
-              <Pressable onPress={() => patch({ slides: value.slides.filter((_, item) => item !== index) })}><Text style={styles.move}>Remove</Text></Pressable>
-            </View>
-          </View>
-        ))}
-      </View>
-      <TextInput style={styles.titleInput} placeholder="Name the dish" placeholderTextColor={colors.muted} value={value.title} onChangeText={(title) => patch({ title })} />
-      <TextInput style={styles.storyInput} multiline placeholder="The story, if you want one" placeholderTextColor={colors.muted} value={value.description} onChangeText={(description) => patch({ description })} />
-      <View style={styles.row}>
-        <TextInput style={[styles.input, styles.flex]} keyboardType="number-pad" placeholder="Prep min" placeholderTextColor={colors.muted} value={value.prepMinutes} onChangeText={(prepMinutes) => patch({ prepMinutes })} />
-        <TextInput style={[styles.input, styles.flex]} keyboardType="number-pad" placeholder="Cook min" placeholderTextColor={colors.muted} value={value.cookMinutes} onChangeText={(cookMinutes) => patch({ cookMinutes })} />
-        <TextInput style={[styles.input, styles.flex]} keyboardType="number-pad" placeholder="Servings" placeholderTextColor={colors.muted} value={value.servings} onChangeText={(servings) => patch({ servings })} />
-      </View>
-      <View style={styles.row}>
-        {(["easy", "medium", "chef"] as const).map((difficulty) => (
-          <Pressable key={difficulty} onPress={() => patch({ difficulty })} style={[styles.chip, value.difficulty === difficulty && styles.chipOn]}>
-            <Text style={[styles.chipText, value.difficulty === difficulty && styles.chipTextOn]}>{difficulty}</Text>
+      <View>
+        <SectionHead icon={<ImageIcon size={14} color={colors.muted} />} label="Photos & Video" hint={value.slides.length ? `${value.slides.length} added` : "Cover first"} />
+        <View style={styles.panel}>
+          <Pressable onPress={() => void pick()} style={styles.mediaAdd}>
+            <Text style={styles.mediaAddText}>{busy ? `Uploading ${progress || ""}`.trim() : "Add photos or video"}</Text>
           </Pressable>
-        ))}
+          <View style={styles.grid}>
+            {value.slides.map((slide, index) => (
+              <View key={`${slide.url}-${index}`} style={styles.tile}>
+                <RecipeThumb uri={slide.local || slide.url} video={slide.kind === "video"} style={styles.thumb} />
+                <Text style={styles.badge}>{index === 0 ? "Cover" : String(index + 1)}</Text>
+                <View style={styles.moves}>
+                  <Pressable onPress={() => moveSlide(index, -1)}><Text style={styles.move}>Earlier</Text></Pressable>
+                  <Pressable onPress={() => moveSlide(index, 1)}><Text style={styles.move}>Later</Text></Pressable>
+                  <Pressable onPress={() => patch({ slides: value.slides.filter((_, item) => item !== index) })}><Text style={styles.move}>Remove</Text></Pressable>
+                </View>
+              </View>
+            ))}
+          </View>
+        </View>
       </View>
-      <TextInput style={styles.input} placeholder="Tags, cuisine, categories" placeholderTextColor={colors.muted} value={value.tags} onChangeText={(tags) => patch({ tags })} />
-        </>
+      <View>
+        <SectionHead icon={<List size={14} color={colors.muted} />} label="Recipe Details" />
+        <View style={styles.panel}>
+          <TextInput style={styles.titleInput} placeholder="Name the dish" placeholderTextColor={colors.muted} value={value.title} onChangeText={(title) => patch({ title })} />
+          <View style={styles.hairline} />
+          <TextInput style={styles.storyInput} multiline placeholder="The story, if you want one" placeholderTextColor={colors.muted} value={value.description} onChangeText={(description) => patch({ description })} />
+        </View>
+      </View>
+      <View>
+        <SectionHead icon={<Timer size={14} color={colors.muted} />} label="Cooking Details" />
+        <View style={styles.panel}>
+          <View style={styles.row}>
+            <TextInput style={[styles.input, styles.flex]} keyboardType="number-pad" placeholder="Prep min" placeholderTextColor={colors.muted} value={value.prepMinutes} onChangeText={(prepMinutes) => patch({ prepMinutes })} />
+            <TextInput style={[styles.input, styles.flex]} keyboardType="number-pad" placeholder="Cook min" placeholderTextColor={colors.muted} value={value.cookMinutes} onChangeText={(cookMinutes) => patch({ cookMinutes })} />
+            <TextInput style={[styles.input, styles.flex]} keyboardType="number-pad" placeholder="Servings" placeholderTextColor={colors.muted} value={value.servings} onChangeText={(servings) => patch({ servings })} />
+          </View>
+          <View style={styles.row}>
+            {(["easy", "medium", "chef"] as const).map((difficulty) => (
+              <Pressable key={difficulty} onPress={() => patch({ difficulty })} style={[styles.chip, value.difficulty === difficulty && styles.chipOn]}>
+                <Text style={[styles.chipText, value.difficulty === difficulty && styles.chipTextOn]}>{difficulty}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <TextInput style={styles.input} placeholder="Tags, cuisine, categories" placeholderTextColor={colors.muted} value={value.tags} onChangeText={(tags) => patch({ tags })} />
+        </View>
+      </View>
+        </View>
       ) : null}
       {section === "ingredients" ? (
-        <>
-      <Text style={styles.section}>Ingredients</Text>
-      <TextInput style={styles.input} placeholder="Search the catalog" placeholderTextColor={colors.muted} value={query} onChangeText={(next) => void search(next)} />
-      {catalog.slice(0, 6).map((item) => (
-        <Pressable key={item.name} onPress={() => patch({ ingredients: [...value.ingredients.filter((row) => row.name), { amount: item.amount, unit: item.unit, name: item.name, note: item.note }] })}>
-          <Text style={styles.catalog}>{item.name}</Text>
-        </Pressable>
-      ))}
-      {value.ingredients.map((item, index) => (
-        <View key={index} style={styles.block}>
-          <View style={styles.row}>
-            <TextInput style={[styles.input, styles.small]} placeholder="Amt" placeholderTextColor={colors.muted} value={item.amount} onChangeText={(amount) => patch({ ingredients: value.ingredients.map((row, rowIndex) => (rowIndex === index ? { ...row, amount } : row)) })} />
-            <TextInput style={[styles.input, styles.small]} placeholder="Unit" placeholderTextColor={colors.muted} value={item.unit} onChangeText={(unit) => patch({ ingredients: value.ingredients.map((row, rowIndex) => (rowIndex === index ? { ...row, unit } : row)) })} />
-            <TextInput style={[styles.input, styles.flex]} placeholder="Ingredient" placeholderTextColor={colors.muted} value={item.name} onChangeText={(name) => patch({ ingredients: value.ingredients.map((row, rowIndex) => (rowIndex === index ? { ...row, name } : row)) })} />
+        <View style={styles.stack}>
+          <SectionHead icon={<List size={14} color={colors.muted} />} label="Ingredients" hint={`${namedCount} · Amounts are optional`} />
+          <View style={styles.panel}>
+            <TextInput style={styles.input} placeholder="Search the catalog" placeholderTextColor={colors.muted} value={query} onChangeText={(next) => void search(next)} />
+            {catalog.slice(0, 6).map((item) => (
+              <Pressable key={item.name} onPress={() => patch({ ingredients: [...value.ingredients.filter((row) => row.name), { amount: item.amount, unit: item.unit, name: item.name, note: item.note }] })}>
+                <Text style={styles.catalog}>{item.name}</Text>
+              </Pressable>
+            ))}
           </View>
-          <TextInput style={styles.input} placeholder="Note, optional" placeholderTextColor={colors.muted} value={item.note} onChangeText={(note) => patch({ ingredients: value.ingredients.map((row, rowIndex) => (rowIndex === index ? { ...row, note } : row)) })} />
-          <View style={styles.row}>
-            <Pressable onPress={() => moveIngredient(index, -1)}><Text style={styles.move}>Up</Text></Pressable>
-            <Pressable onPress={() => moveIngredient(index, 1)}><Text style={styles.move}>Down</Text></Pressable>
-            <Pressable onPress={() => patch({ ingredients: value.ingredients.length === 1 ? value.ingredients : value.ingredients.filter((_, rowIndex) => rowIndex !== index) })}><Text style={styles.move}>Remove</Text></Pressable>
-          </View>
+          {value.ingredients.map((item, index) => (
+            <View key={index} style={styles.rowCard}>
+              <View style={styles.row}>
+                <TextInput style={[styles.input, styles.small]} placeholder="Amt" placeholderTextColor={colors.muted} value={item.amount} onChangeText={(amount) => patch({ ingredients: value.ingredients.map((row, rowIndex) => (rowIndex === index ? { ...row, amount } : row)) })} />
+                <TextInput style={[styles.input, styles.small]} placeholder="Unit" placeholderTextColor={colors.muted} value={item.unit} onChangeText={(unit) => patch({ ingredients: value.ingredients.map((row, rowIndex) => (rowIndex === index ? { ...row, unit } : row)) })} />
+                <TextInput style={[styles.input, styles.flex]} placeholder="Ingredient" placeholderTextColor={colors.muted} value={item.name} onChangeText={(name) => patch({ ingredients: value.ingredients.map((row, rowIndex) => (rowIndex === index ? { ...row, name } : row)) })} />
+              </View>
+              <TextInput style={styles.input} placeholder="Note, optional" placeholderTextColor={colors.muted} value={item.note} onChangeText={(note) => patch({ ingredients: value.ingredients.map((row, rowIndex) => (rowIndex === index ? { ...row, note } : row)) })} />
+              <View style={styles.row}>
+                <Pressable onPress={() => moveIngredient(index, -1)}><Text style={styles.move}>Up</Text></Pressable>
+                <Pressable onPress={() => moveIngredient(index, 1)}><Text style={styles.move}>Down</Text></Pressable>
+                <Pressable onPress={() => patch({ ingredients: value.ingredients.length === 1 ? value.ingredients : value.ingredients.filter((_, rowIndex) => rowIndex !== index) })}><Text style={styles.move}>Remove</Text></Pressable>
+              </View>
+            </View>
+          ))}
+          <Button label="Add ingredient" tone="ghost" onPress={() => patch({ ingredients: [...value.ingredients, { amount: "", unit: "", name: "", note: "" }] })} />
         </View>
-      ))}
-      <Button label="Add ingredient" tone="ghost" onPress={() => patch({ ingredients: [...value.ingredients, { amount: "", unit: "", name: "", note: "" }] })} />
-        </>
       ) : null}
       {section === "steps" ? (
-        <>
-      <Text style={styles.section}>Steps</Text>
-      {value.steps.map((step, index) => (
-        <View key={index} style={styles.block}>
-          <TextInput
-            style={[styles.input, styles.area]}
-            multiline
-            placeholder={`Step ${index + 1}`}
-            placeholderTextColor={colors.muted}
-            value={step.body}
-            onChangeText={(body) => patch({ steps: value.steps.map((row, rowIndex) => (rowIndex === index ? { ...row, body } : row)) })}
-          />
-          <TextInput
-            style={styles.input}
-            keyboardType="number-pad"
-            placeholder="Timer seconds, optional"
-            placeholderTextColor={colors.muted}
-            value={step.timerSeconds == null ? "" : String(step.timerSeconds)}
-            onChangeText={(timer) => patch({ steps: value.steps.map((row, rowIndex) => (rowIndex === index ? { ...row, timerSeconds: timer.trim() ? Number(timer.replace(/[^\d]/g, "")) || 0 : null } : row)) })}
-          />
-          <StepClipField clips={step.clips} onChange={(clips) => patch({ steps: value.steps.map((row, rowIndex) => (rowIndex === index ? { ...row, clips } : row)) })} />
-          <View style={styles.row}>
-            <Pressable onPress={() => moveStep(index, -1)}><Text style={styles.move}>Up</Text></Pressable>
-            <Pressable onPress={() => moveStep(index, 1)}><Text style={styles.move}>Down</Text></Pressable>
-            <Pressable onPress={() => patch({ steps: value.steps.length === 1 ? value.steps : value.steps.filter((_, rowIndex) => rowIndex !== index) })}><Text style={styles.move}>Delete step</Text></Pressable>
-          </View>
+        <View style={styles.stack}>
+          <SectionHead icon={<ListOrdered size={14} color={colors.muted} />} label="Instructions" hint={`${stepCount} added`} />
+          {value.steps.map((step, index) => (
+            <View key={index} style={styles.stepCard}>
+              <View style={styles.stepHead}>
+                <View style={styles.stepNum}><Text style={styles.stepNumText}>{index + 1}</Text></View>
+                <Text style={styles.stepTitle}>Step {index + 1}</Text>
+              </View>
+              <TextInput
+                style={[styles.input, styles.area]}
+                multiline
+                placeholder={`Step ${index + 1}`}
+                placeholderTextColor={colors.muted}
+                value={step.body}
+                onChangeText={(body) => patch({ steps: value.steps.map((row, rowIndex) => (rowIndex === index ? { ...row, body } : row)) })}
+              />
+              <TextInput
+                style={styles.input}
+                keyboardType="number-pad"
+                placeholder="Timer seconds, optional"
+                placeholderTextColor={colors.muted}
+                value={step.timerSeconds == null ? "" : String(step.timerSeconds)}
+                onChangeText={(timer) => patch({ steps: value.steps.map((row, rowIndex) => (rowIndex === index ? { ...row, timerSeconds: timer.trim() ? Number(timer.replace(/[^\d]/g, "")) || 0 : null } : row)) })}
+              />
+              <View style={styles.stepFoot}>
+                <StepClipField clips={step.clips} onChange={(clips) => patch({ steps: value.steps.map((row, rowIndex) => (rowIndex === index ? { ...row, clips } : row)) })} />
+                <View style={styles.row}>
+                  <Pressable onPress={() => moveStep(index, -1)}><Text style={styles.move}>Up</Text></Pressable>
+                  <Pressable onPress={() => moveStep(index, 1)}><Text style={styles.move}>Down</Text></Pressable>
+                  <Pressable onPress={() => patch({ steps: value.steps.length === 1 ? value.steps : value.steps.filter((_, rowIndex) => rowIndex !== index) })}><Text style={styles.move}>Delete step</Text></Pressable>
+                </View>
+              </View>
+            </View>
+          ))}
+          <Button label="Add step" tone="ghost" onPress={() => patch({ steps: [...value.steps, { body: "", timerSeconds: null, clips: [] }] })} />
         </View>
-      ))}
-      <Button label="Add step" tone="ghost" onPress={() => patch({ steps: [...value.steps, { body: "", timerSeconds: null, clips: [] }] })} />
-        </>
       ) : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {review && !editing ? <MediaReview uri={review.uri} kind={review.kind} onCancel={() => { setReview(null); setQueue([]); }} onEdit={() => setEditing(review)} onUse={() => void uploadEdited(emptyMobileEdits())} /> : null}
@@ -434,10 +463,31 @@ export function RecipeEditor({
   );
 }
 
+function SectionHead({ icon, label, hint }: { icon: ReactNode; label: string; hint?: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8, paddingHorizontal: 2 }}>
+      {icon}
+      <Text style={{ color: colors.muted, fontSize: 11, fontWeight: "700", letterSpacing: 1.3, textTransform: "uppercase" }}>{label}</Text>
+      {hint ? <Text style={{ marginLeft: "auto", color: colors.muted, fontSize: 11, fontWeight: "700" }}>{hint}</Text> : null}
+    </View>
+  );
+}
+
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   return StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
-  content: { padding: 16, gap: 10, paddingBottom: 108 },
+  content: { padding: 16, gap: 16, paddingBottom: 108 },
+  stack: { gap: 16 },
+  panel: { backgroundColor: colors.card, borderRadius: 20, padding: 12, gap: 10 },
+  rowCard: { backgroundColor: colors.card, borderRadius: 18, padding: 12, gap: 8 },
+  stepCard: { backgroundColor: colors.card, borderRadius: 18, padding: 12, gap: 10 },
+  stepHead: { flexDirection: "row", alignItems: "center", gap: 8 },
+  stepNum: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: colors.accent },
+  stepNumText: { color: "#FFFFFF", fontWeight: "700", fontSize: 12 },
+  stepTitle: { fontFamily: fonts.display, fontSize: 22, color: colors.ink },
+  stepFoot: { gap: 8, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  hairline: { height: StyleSheet.hairlineWidth, backgroundColor: colors.line },
   title: { fontFamily: fonts.display, fontSize: 40, color: colors.ink },
   input: { backgroundColor: colors.chip, borderRadius: 14, padding: 12, color: colors.ink },
   area: { minHeight: 80, textAlignVertical: "top" },
@@ -471,7 +521,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   railFill: { height: 3, backgroundColor: colors.accent },
   navText: { color: colors.muted, fontWeight: "700", fontSize: 12 },
   navTextOn: { color: colors.ink },
-  importPill: { flex: 1, borderRadius: 999, backgroundColor: colors.chip, alignItems: "center", paddingVertical: 10 },
+  importPill: { flex: 1, borderRadius: 999, backgroundColor: colors.chip, alignItems: "center", justifyContent: "center", paddingVertical: 10, flexDirection: "row", gap: 6 },
   importText: { color: colors.ink, fontWeight: "700", fontSize: 13 },
   mediaAdd: { borderRadius: 18, backgroundColor: colors.chip, alignItems: "center", paddingVertical: 16 },
   mediaAddText: { color: colors.ink, fontWeight: "700" },
