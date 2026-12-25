@@ -25,6 +25,7 @@ type RecipeHit = {
   image: string;
   video: boolean;
   author: string;
+  username: string;
   minutes: number;
   tags: string[];
   notes?: string;
@@ -113,6 +114,7 @@ export default function SearchScreen() {
               style={styles.recipe}
               onPress={() => {
                 if (recipe.slug) router.push(`/recipe/${recipe.slug}`);
+                else if (recipe.username) router.push(`/user/${recipe.username}`);
               }}
             >
               <RecipeThumb uri={recipe.image} video={recipe.video} style={styles.thumb} />

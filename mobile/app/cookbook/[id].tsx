@@ -6,7 +6,7 @@ import { api, mediaUrl } from "../../src/api";
 import { BackButton, useScreenTop } from "../../src/back-button";
 import { useTheme, fonts } from "../../src/theme";
 
-type Saved = { kind: "recipe" | "post"; id: string; title: string; image: string; href: string; note: string };
+type Saved = { kind: "recipe" | "post"; id: string; title: string; image: string; href: string; note: string; username: string };
 
 export default function CollectionScreen() {
   const { colors } = useTheme();
@@ -36,7 +36,7 @@ export default function CollectionScreen() {
       <BackButton label="Cookbook" />
       <Text style={styles.title}>Collection</Text>
       {saved.map((item) => (
-        <Pressable key={`${item.kind}-${item.id}`} style={styles.card} onPress={() => item.href.startsWith("/recipes/") && router.push(`/recipe/${item.href.slice(9)}`)}>
+        <Pressable key={`${item.kind}-${item.id}`} style={styles.card} onPress={() => router.push(item.href.startsWith("/recipes/") ? `/recipe/${item.href.slice(9)}` : `/user/${item.username}`)}>
           <Image source={{ uri: mediaUrl(item.image) }} style={styles.image} contentFit="cover" />
           <Text style={styles.name}>{item.title}</Text>
           <TextInput

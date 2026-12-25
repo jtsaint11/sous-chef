@@ -336,7 +336,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
       setSteps(rows);
       setActiveStep(rows[0]?.id ?? null);
     }
-    setOrganized(source === "ai" ? "Organized with Sous Chef AI" : "Organized locally — add an API key to enable AI rewrite");
+    setOrganized(source === "ai" ? "Organized with Sous Chef AI" : "Organized locally");
     setError("");
   }
 
@@ -759,7 +759,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
         </button>
       </section>
 
-      <div className="sticky -bottom-6 z-30 -mx-4 flex items-center justify-between gap-3 border-t border-line bg-[#FAF8F5]/95 px-4 py-2 backdrop-blur md:bottom-0 md:mx-0 md:rounded-full md:border md:px-3">
+      <div className="sticky -bottom-6 z-30 -mx-4 flex items-center justify-between gap-3 border-t border-line bg-bg/95 px-4 py-2 backdrop-blur md:bottom-0 md:mx-0 md:rounded-full md:border md:px-3">
         <p className="min-w-0 text-xs font-semibold text-muted">
           {slides.length ? `${slides.length} media` : "No media"} · {namedIngredients.length} ingredients · {readySteps.length} steps
           {error ? <span className="mt-0.5 block text-terra">{error}</span> : null}

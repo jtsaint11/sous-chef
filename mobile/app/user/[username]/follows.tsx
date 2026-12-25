@@ -84,20 +84,20 @@ export default function FollowsScreen() {
 
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   return StyleSheet.create({
-  page: { flex: 1, backgroundColor: "#FAF9F6" },
+  page: { flex: 1, backgroundColor: colors.paper },
   content: { padding: 16, paddingBottom: 48 },
-  title: { fontFamily: fonts.display, fontSize: 36, color: "#1C1917" },
-  tabs: { flexDirection: "row", marginTop: 12, borderBottomWidth: 1, borderBottomColor: "#E7E3DA" },
+  title: { fontFamily: fonts.display, fontSize: 36, color: colors.ink },
+  tabs: { flexDirection: "row", marginTop: 12, borderBottomWidth: 1, borderBottomColor: colors.line },
   tab: { flex: 1, alignItems: "center", paddingVertical: 12 },
-  tabText: { color: "#878075", fontWeight: "600" },
-  tabOn: { color: "#1C1917" },
-  underline: { position: "absolute", left: "24%", right: "24%", bottom: 0, height: 2.5, borderTopLeftRadius: 99, borderTopRightRadius: 99, backgroundColor: "#D9531E" },
-  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: "#F0ECE4" },
+  tabText: { color: colors.muted, fontWeight: "600" },
+  tabOn: { color: colors.ink },
+  underline: { position: "absolute", left: "24%", right: "24%", bottom: 0, height: 2.5, borderTopLeftRadius: 99, borderTopRightRadius: 99, backgroundColor: colors.accent },
+  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line },
   person: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
-  name: { fontWeight: "600", color: "#1C1917" },
-  handle: { color: "#78716C", fontSize: 13 },
-  bio: { marginTop: 2, color: "#44403C", fontSize: 13 },
-  empty: { marginTop: 18, color: "#78716C" },
-  error: { marginTop: 12, color: "#D9531E" },
+  name: { fontWeight: "600", color: colors.ink },
+  handle: { color: colors.muted, fontSize: 13 },
+  bio: { marginTop: 2, color: colors.body, fontSize: 13 },
+  empty: { marginTop: 18, color: colors.muted },
+  error: { marginTop: 12, color: colors.accent },
   });
 }

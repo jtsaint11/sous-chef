@@ -216,7 +216,8 @@ function BiteViewer({
 
   async function remove() {
     if (!bite) return;
-    await fetch(`/api/bites/${bite.id}`, { method: "DELETE" });
+    const res = await fetch(`/api/bites/${bite.id}`, { method: "DELETE" });
+    if (!res.ok) return;
     onDeleted();
   }
 

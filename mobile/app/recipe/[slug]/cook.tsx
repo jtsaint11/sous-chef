@@ -2,6 +2,7 @@ import { useKeepAwake } from "expo-keep-awake";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../../src/api";
 import { BackButton, useScreenTop } from "../../../src/back-button";
 import { useTheme, fonts } from "../../../src/theme";
@@ -15,16 +16,19 @@ export default function CookScreen() {
   useKeepAwake();
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
+  const [error, setError] = useState("");
   const [index, setIndex] = useState(0);
   const top = useScreenTop();
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     api<{ recipe: Recipe }>(`/api/mobile/recipes/${slug}`)
       .then((data) => {
         setRecipe(data.recipe);
+        setError("");
         void prefetchRecipeClips(data.recipe);
       })
-      .catch(() => undefined);
+      .catch((err) => setError(err instanceof Error ? err.message : "That recipe is gone."));
   }, [slug]);
 
   useEffect(() => {
@@ -50,6 +54,7 @@ export default function CookScreen() {
         </View>
       </View>
       <View style={styles.body}>
+        {error ? <Text style={styles.item}>{error}</Text> : null}
         {index === 0 ? (
           <>
             <Text style={styles.kicker}>Before you start</Text>
@@ -68,7 +73,7 @@ export default function CookScreen() {
           </>
         )}
       </View>
-      <View style={styles.nav}>
+      <View style={[styles.nav, { paddingBottom: Math.max(16, insets.bottom) }]}>
         <Pressable onPress={() => setIndex((value) => Math.max(0, value - 1))}><Text style={styles.exit}>Back</Text></Pressable>
         <Pressable onPress={() => setIndex((value) => Math.min(last + 1, value + 1))}><Text style={styles.next}>{index > last ? "Done" : "Next"}</Text></Pressable>
       </View>
@@ -88,7 +93,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   kicker: { color: "#e0ae55", letterSpacing: 1.6, textTransform: "uppercase", fontSize: 12 },
   title: { color: "#f6efe6", fontFamily: fonts.display, fontSize: 36, marginTop: 8, lineHeight: 40 },
   item: { color: "#f6efe6", fontSize: 20, marginTop: 10 },
-  nav: { flexDirection: "row", justifyContent: "space-between", paddingBottom: 36 },
+  nav: { flexDirection: "row", justifyContent: "space-between" },
   next: { color: "#f6efe6", fontWeight: "700", fontSize: 18 },
   });
 }

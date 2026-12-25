@@ -2,7 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { MonitorIcon, MoonIcon, SunIcon } from "@/components/icons";
-import { applyAppearance, readAppearance, type Appearance } from "@/lib/appearance";
+import { applyAppearance, readAppearance, resolvedTheme, type Appearance } from "@/lib/appearance";
 
 const OPTIONS: { id: Appearance; label: string; icon: typeof SunIcon }[] = [
   { id: "light", label: "Light", icon: SunIcon },
@@ -39,10 +39,10 @@ export function AppearanceToggle({ compact = false }: { compact?: boolean }) {
   }
 
   if (compact) {
-    const next = mode === "dark" ? "light" : "dark";
+    const dark = resolvedTheme(mode) === "dark";
     return (
-      <button type="button" className="grid h-10 w-10 place-items-center text-ink" aria-label={mode === "dark" ? "Switch to light mode" : "Switch to dark mode"} onClick={() => choose(next)}>
-        {mode === "dark" ? <SunIcon size={20} /> : <MoonIcon size={20} />}
+      <button type="button" className="grid h-10 w-10 place-items-center text-ink" aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} onClick={() => choose(dark ? "light" : "dark")}>
+        {dark ? <SunIcon size={20} /> : <MoonIcon size={20} />}
       </button>
     );
   }

@@ -326,7 +326,7 @@ function PhotoAdjuster({
       }}
     >
       <div
-        className="w-full max-w-sm border border-line bg-[#FAF9F6] p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        className="w-full max-w-sm border border-line bg-bg p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between">
