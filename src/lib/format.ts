@@ -14,6 +14,20 @@ export function prettyDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric" });
 }
 
+export function dayLabel(iso: string) {
+  const date = new Date(iso);
+  const today = new Date();
+  const start = (value: Date) => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+  const diff = Math.round((start(today) - start(date)) / 86_400_000);
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Yesterday";
+  return date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+}
+
+export function clockTime(iso: string) {
+  return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+}
+
 export function minutesLabel(n: number) {
   if (n <= 0) return "0 min";
   if (n < 60) return `${n} min`;
