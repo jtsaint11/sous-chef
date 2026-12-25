@@ -420,7 +420,10 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
           <button
             key={id}
             type="button"
-            onClick={() => setSection(id)}
+            onClick={() => {
+              setMenu(null);
+              setSection(id);
+            }}
             className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold ${section === id ? "bg-ink text-paper" : "bg-chip text-ink"}`}
           >
             {label}
@@ -544,7 +547,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
           </div>
         </section>
       ) : null}
-      <button type="button" className="w-full rounded-full bg-chip py-3 text-sm font-semibold" onClick={() => setSection("ingredients")}>
+      <button type="button" className="w-full rounded-full bg-chip py-3 text-sm font-semibold" onClick={() => { setMenu(null); setSection("ingredients"); }}>
         Next: Ingredients
       </button>
       </div>
@@ -668,7 +671,9 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
                         patchIngredient(item.id, { name: event.target.value });
                         setMenu(`name:${item.id}`);
                       }}
-                      onFocus={() => setMenu(`name:${item.id}`)}
+                      onFocus={() => {
+                        if (item.name.trim()) setMenu(`name:${item.id}`);
+                      }}
                       onKeyDown={(event) => {
                         if (event.key !== "Enter" || !item.name.trim()) return;
                         event.preventDefault();
@@ -719,7 +724,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
         <button type="button" className="flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3.5 text-base font-semibold text-white" onClick={() => addIngredient({ amount: "", unit: "", name: "", note: "" }, true, false)}>
           <PlusIcon size={22} /> Add Ingredient
         </button>
-        <button type="button" className="w-full rounded-full bg-chip py-3 text-sm font-semibold" onClick={() => setSection("steps")}>
+        <button type="button" className="w-full rounded-full bg-chip py-3 text-sm font-semibold" onClick={() => { setMenu(null); setSection("steps"); }}>
           Next: Steps
         </button>
       </section>
@@ -802,7 +807,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
       </section>
 
       <div className="h-16" aria-hidden />
-      <div className="sticky -bottom-6 z-30 -mx-4 flex items-center justify-between gap-3 bg-bg/90 px-4 py-2 backdrop-blur md:bottom-0 md:mx-0 md:rounded-full md:px-3">
+      <div className="sticky -bottom-6 z-30 -mx-4 flex items-center justify-between gap-3 bg-bg px-4 py-2 after:absolute after:inset-x-0 after:top-full after:h-10 after:bg-bg md:bottom-0 md:mx-0 md:rounded-full md:px-3 md:after:hidden relative">
         <p className="min-w-0 text-xs font-semibold text-muted">
           {slides.length ? `${slides.length} media` : "No media"} · {namedIngredients.length} ingredients · {readySteps.length} steps
           {error ? <span className="mt-0.5 block text-terra">{error}</span> : null}
