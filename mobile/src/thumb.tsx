@@ -2,7 +2,7 @@ import * as VideoThumbnails from "expo-video-thumbnails";
 import { useEffect, useState } from "react";
 import { Image, type ImageStyle } from "expo-image";
 import type { StyleProp } from "react-native";
-import { mediaUrl } from "./api";
+import { mediaPath, mediaUrl, posterUrl } from "./api";
 import { useTheme } from "./theme";
 
 export function RecipeThumb({
@@ -16,7 +16,7 @@ export function RecipeThumb({
 }) {
   const { colors } = useTheme();
   const remote = mediaUrl(uri);
-  const poster = video && uri.startsWith("/api/media/") ? mediaUrl(`${uri}/poster`) : remote;
+  const poster = video && mediaPath(uri).startsWith("/api/media/") ? posterUrl(uri) || remote : remote;
   const [src, setSrc] = useState(poster);
   const [failed, setFailed] = useState(false);
 

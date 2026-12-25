@@ -13,6 +13,7 @@ import { List, MessageCircle, ListOrdered } from "lucide-react-native";
 import { LikeHat, likeHaptic } from "../../src/like-hat";
 import { SaveBook, saveHaptic } from "../../src/save-book";
 import { prefetchRecipeClips } from "../../src/video-cache";
+import { RemixAttribution, RemixButton, RemixList } from "../../src/remix";
 
 export default function RecipeScreen() {
   const { colors } = useTheme();
@@ -109,6 +110,7 @@ export default function RecipeScreen() {
       </ScrollView>
       <Text style={styles.headnote}>{recipe.description}</Text>
       <Text style={styles.meta}>{recipe.prep} min prep · {recipe.cook} min cook · {recipe.servings} servings</Text>
+      {recipe.parent ? <RemixAttribution slug={recipe.parent.slug} title={recipe.parent.title} username={recipe.parent.username} /> : null}
       <View style={styles.actions}>
         <Pressable accessibilityLabel={recipe.liked ? "Unlike" : "Like"} onPress={() => void like()} style={styles.like}>
           <LikeHat liked={recipe.liked} color={colors.ink} size={22} />
@@ -118,6 +120,7 @@ export default function RecipeScreen() {
           <SaveBook saved={Boolean(recipe.bookmarked)} color={colors.ink} size={22} />
         </Pressable>
         <Button label="Cook" onPress={() => router.push(`/recipe/${recipe.slug}/cook`)} />
+        <RemixButton slug={recipe.slug} />
         <SendButton targetType="recipe" targetId={recipe.id} />
       </View>
       {recipe.isAuthor ? <Button label="Edit recipe" tone="ghost" onPress={() => router.push(`/recipe/${recipe.slug}/edit`)} /> : (
@@ -151,6 +154,7 @@ export default function RecipeScreen() {
           </View>
         ))}
       </View>
+      <RemixList slug={recipe.slug} remixes={recipe.remixes ?? []} />
       <View style={styles.card}>
         <View style={styles.cardHead}>
           <MessageCircle size={18} color={colors.accent} strokeWidth={1.8} />

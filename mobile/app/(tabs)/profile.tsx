@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "../../src/api";
-import { ProfileGrid } from "../../src/profile-grid";
+import { ProfileLibrary } from "../../src/profile-library";
 import { useSession } from "../../src/session";
 import { useTheme, fonts } from "../../src/theme";
 import { useScreenTop } from "../../src/back-button";
@@ -13,7 +13,7 @@ type Profile = {
   username: string;
   bio: string;
   avatarUrl: string;
-  recipes: { id: string; slug: string; title: string; image: string; video?: boolean }[];
+  recipes: { id: string; slug: string; title: string; image: string; video?: boolean; remixed?: boolean }[];
   postCount?: number;
   recipeCount?: number;
   followerCount?: number;
@@ -62,7 +62,7 @@ export default function ProfileScreen() {
         <Button label="Edit profile" tone="ghost" onPress={() => router.push("/settings")} />
         <Button label="Settings" tone="ghost" onPress={() => router.push("/settings")} />
       </View>
-      <ProfileGrid recipes={profile?.recipes ?? []} />
+      <ProfileLibrary recipes={profile?.recipes ?? []} />
     </ScrollView>
   );
 }

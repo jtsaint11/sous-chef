@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "../../src/api";
-import { ProfileGrid } from "../../src/profile-grid";
+import { ProfileLibrary } from "../../src/profile-library";
 import { useTheme, fonts } from "../../src/theme";
 import { BackButton, useScreenTop } from "../../src/back-button";
 import { Avatar, Button } from "../../src/ui";
@@ -19,7 +19,7 @@ type Profile = {
   followerCount?: number;
   followers?: number;
   followingCount?: number;
-  recipes: { id: string; slug: string; title: string; image: string; video?: boolean }[];
+  recipes: { id: string; slug: string; title: string; image: string; video?: boolean; remixed?: boolean }[];
 };
 
 export default function UserScreen() {
@@ -91,7 +91,7 @@ export default function UserScreen() {
             <Button label={profile.blockedByMe ? "Unblock" : "Block"} tone="ghost" onPress={() => void block()} />
             <Button label="Report" tone="ghost" onPress={() => void report()} />
           </View>
-          <ProfileGrid recipes={profile.recipes} />
+          <ProfileLibrary recipes={profile.recipes} />
         </>
       ) : null}
     </ScrollView>

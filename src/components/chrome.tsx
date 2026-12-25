@@ -392,6 +392,25 @@ function RightRail({ rail, suggested }: { rail: Rail; suggested: DemoCook[] }) {
           ))}
         </ul>
       </section>
+      {rail.remixes.length ? (
+        <section className="border-t border-line pt-5">
+          <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Trending remixes</h2>
+          <ul className="mt-3 space-y-3">
+            {rail.remixes.map((item) => (
+              <li key={item.slug}>
+                <Link href={`/recipes/${item.slug}`} className="flex items-center gap-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={item.image} alt="" className="h-12 w-12 shrink-0 object-cover" />
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold">{item.title}</span>
+                    <span className="block truncate text-xs text-muted">@{item.username}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <section className="border-t border-line pt-5">
         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Citrus Week</p>
         <Link href="/challenge" className="mt-3 block">

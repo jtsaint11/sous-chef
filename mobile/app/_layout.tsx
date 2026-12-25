@@ -26,6 +26,7 @@ function ThemedStack() {
           <Stack.Screen name="recipe/[slug]" />
           <Stack.Screen name="recipe/[slug]/cook" options={{ statusBarStyle: "light" }} />
           <Stack.Screen name="recipe/[slug]/edit" />
+          <Stack.Screen name="recipe/[slug]/remix" />
           <Stack.Screen name="messages/[id]" />
           <Stack.Screen name="user/[username]" />
           <Stack.Screen name="user/[username]/follows" />

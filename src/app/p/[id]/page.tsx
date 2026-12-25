@@ -63,7 +63,13 @@ async function Dish({ params }: { params: Promise<{ id: string }> }) {
       <h1 className="mt-1 font-display text-4xl tracking-[-0.03em]">
         {post.recipeSlug ? <Link href={`/recipes/${post.recipeSlug}`}>{post.recipeTitle}</Link> : "A dish"}
       </h1>
-      {post.remixed && post.recipeSlug ? <p className="mt-1 text-sm text-olive">From a remixed recipe</p> : null}
+      {post.remixed && post.recipeSlug ? (
+        <p className="mt-2">
+          <Link href={`/recipes/${post.recipeSlug}`} className="inline-flex items-center rounded-full border border-line bg-chip px-3 py-1.5 text-sm">
+            From a remixed recipe
+          </Link>
+        </p>
+      ) : null}
       {post.notes ? <p className="mt-4 font-display text-xl italic leading-relaxed">{post.notes}</p> : <p className="mt-4 text-muted">No tweak notes on this one.</p>}
       <p className="mt-3 text-sm text-muted">{ago(post.createdAt)}</p>
       {canSubmit ? (

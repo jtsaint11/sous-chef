@@ -42,6 +42,9 @@ export type FeedItem = {
   recipeTitle: string | null;
   recipeSlug: string | null;
   remixed: boolean;
+  parentSlug: string | null;
+  parentTitle: string | null;
+  parentUsername: string | null;
   likeCount: number;
   commentCount: number;
   liked: boolean;
@@ -119,6 +122,16 @@ export type LineageNode = {
   username: string;
   displayName: string;
   tweaks: string[];
+};
+
+export type RemixCard = {
+  id: string;
+  slug: string;
+  title: string;
+  image: string;
+  imageAlt: string;
+  username: string;
+  displayName: string;
 };
 
 export type StorySlide = {

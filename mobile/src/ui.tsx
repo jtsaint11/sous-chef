@@ -4,7 +4,7 @@ import { Volume2, VolumeX } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import { mediaUrl } from "./api";
+import { mediaUrl, posterUrl } from "./api";
 import { setFeedMuted, useFeedMuted } from "./feed-sound";
 import { useTheme, fonts } from "./theme";
 import type { Slide } from "./types";
@@ -63,7 +63,7 @@ export function SlideView({ slide, active, sound = false }: { slide: Slide; acti
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   if (slide.kind === "video") {
-    const poster = slide.url.startsWith("/api/media/") ? mediaUrl(`${slide.url}/poster`) : "";
+    const poster = posterUrl(slide.url);
     return <VideoSlide uri={mediaUrl(slide.url)} poster={poster} active={active} sound={sound} />;
   }
   return <Image source={{ uri: mediaUrl(slide.url) }} style={styles.slide} contentFit="cover" />;
