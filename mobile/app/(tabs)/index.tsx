@@ -1,4 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
+import * as Haptics from "expo-haptics";
 import { Bell, MessageCircle, Search } from "lucide-react-native";
 import { SendButton } from "../../src/send";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -13,6 +14,7 @@ import { Avatar, SlideView, Wordmark } from "../../src/ui";
 import { BitesTray, type BiteTrayData } from "../../src/bites";
 import { LikeHat, likeHaptic } from "../../src/like-hat";
 import { SaveBook, saveHaptic } from "../../src/save-book";
+import { onHomeRefresh } from "../../src/home-refresh";
 
 function ago(iso?: string) {
   const { colors } = useTheme();
@@ -58,6 +60,8 @@ export default function HomeScreen() {
   const [items, setItems] = useState<FeedItem[]>([]);
   const [bites, setBites] = useState<BiteTrayData | null>(null);
   const [error, setError] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const list = useRef<FlatList<FeedItem>>(null);
 
   const load = useCallback(async () => {
     try {
@@ -77,9 +81,23 @@ export default function HomeScreen() {
     void load();
   }, [load]);
 
+  const refreshHome = useCallback(async () => {
+    list.current?.scrollToOffset({ offset: 0, animated: true });
+    void Haptics.selectionAsync();
+    setRefreshing(true);
+    try {
+      await load();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [load]);
+
+  useEffect(() => onHomeRefresh(() => void refreshHome()), [refreshHome]);
+
   useFocusEffect(
     useCallback(() => {
       if (user) void refreshUnreadCount();
+      list.current?.scrollToOffset({ offset: 0, animated: true });
       void load();
     }, [user, load]),
   );
@@ -93,9 +111,9 @@ export default function HomeScreen() {
               <Search size={22} color={ink} strokeWidth={1.7} />
             </Pressable>
           </View>
-          <View style={styles.brand}>
+          <Pressable accessibilityLabel="Refresh feed" onPress={() => void refreshHome()} style={styles.brand}>
             <Wordmark mark={26} textSize={25} />
-          </View>
+          </Pressable>
           <View style={[styles.side, styles.sideEnd]}>
             <Pressable
               accessibilityLabel="Notifications"
@@ -121,11 +139,12 @@ export default function HomeScreen() {
       </View>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <FlatList
+        ref={list}
         data={items}
         keyExtractor={(item) => `${item.kind}-${item.id}`}
         contentContainerStyle={styles.list}
         ItemSeparatorComponent={() => <View style={{ height: 16 }} />}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refreshHome()} />}
         ListHeaderComponent={<BitesTray tray={bites} signedIn={Boolean(user)} />}
         renderItem={({ item }) => <FeedCard item={item} signedIn={Boolean(user)} onChange={load} />}
       />

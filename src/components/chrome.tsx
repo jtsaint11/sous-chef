@@ -44,7 +44,15 @@ export function SiteChrome({
   void _kitchen;
   const path = usePathname();
   const params = useSearchParams();
+  const router = useRouter();
   const [menuPath, setMenuPath] = useState<string | null>(null);
+  function onHomeClick(event: { preventDefault: () => void }) {
+    if (path !== "/") return;
+    document.querySelector<HTMLElement>("[data-feed-scroll]")?.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    router.refresh();
+    if (params.get("feed") !== "following") event.preventDefault();
+  }
   const menu = menuPath === path;
   const profile = user ? `/u/${user.username}` : "/sign-in";
   const following = path === "/" && params.get("feed") === "following";
@@ -53,11 +61,11 @@ export function SiteChrome({
   return (
     <div className="lg:grid lg:grid-cols-[188px_minmax(0,1fr)] xl:mx-auto xl:max-w-[1120px] xl:grid-cols-[188px_560px_272px]">
       <aside className="sticky top-0 hidden h-screen flex-col border-r border-line bg-bg px-3 py-6 lg:flex">
-        <Link href="/" aria-label="Sous Chef" className="px-2">
+        <Link href="/" aria-label="Sous Chef" className="px-2" onClick={onHomeClick}>
           <Wordmark />
         </Link>
         <nav className="mt-8 grid gap-0.5 text-[15px]">
-          <RailLink href="/" active={path === "/"} icon={<HomeIcon size={22} />}>Home</RailLink>
+          <RailLink href="/" active={path === "/"} icon={<HomeIcon size={22} />} onClick={onHomeClick}>Home</RailLink>
           <RailLink href="/explore" active={path.startsWith("/explore")} icon={<SearchIcon size={22} />}>Explore</RailLink>
           <RailLink href="/new" active={path === "/new"} icon={<PlusIcon size={22} />}>Create</RailLink>
           <RailLink href="/cookbook" active={path.startsWith("/cookbook")} icon={<BookmarkIcon size={22} />}>Cookbook</RailLink>
@@ -89,7 +97,7 @@ export function SiteChrome({
       <div className="flex h-dvh min-w-0 flex-col lg:block lg:h-auto">
         <header className="sticky top-0 z-40 shrink-0 border-b border-line bg-bg/90 backdrop-blur-md lg:hidden">
           <div className="flex h-12 items-center justify-between gap-2 px-3">
-            <Link href="/" aria-label="Sous Chef" className="min-w-0">
+            <Link href="/" aria-label="Sous Chef" className="min-w-0" onClick={onHomeClick}>
               <Wordmark mark={26} />
             </Link>
             <div className="flex items-center">
@@ -114,7 +122,7 @@ export function SiteChrome({
             </div>
           ) : null}
         </header>
-        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-6 sm:pt-8 lg:overflow-visible lg:px-0 lg:py-8 lg:pb-16">{children}</div>
+        <div data-feed-scroll className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-6 sm:pt-8 lg:overflow-visible lg:px-0 lg:py-8 lg:pb-16">{children}</div>
       </div>
 
       <aside className="sticky top-0 hidden h-screen overflow-auto px-5 py-8 xl:block">
@@ -124,7 +132,7 @@ export function SiteChrome({
 
       <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-bg/92 backdrop-blur-md lg:hidden">
         <div className="grid h-16 grid-cols-5 items-center pb-[env(safe-area-inset-bottom)]">
-          <Tab href="/" label="Home" active={path === "/"}><HomeIcon size={22} /></Tab>
+          <Tab href="/" label="Home" active={path === "/"} onClick={onHomeClick}><HomeIcon size={22} /></Tab>
           <Tab href="/cookbook" label="Cookbook" active={path.startsWith("/cookbook")}><BookmarkIcon size={22} /></Tab>
           <Link href="/new" className="grid place-items-center gap-0.5 text-[10px] font-semibold text-ink" aria-label="Create" onClick={() => tap(8)}>
             <span className="grid h-8 w-8 place-items-center rounded-full bg-terra text-white">
@@ -143,7 +151,7 @@ export function SiteChrome({
           </Tab>
         </div>
       </nav>
-      {menu ? <MobileMenu user={user} profile={profile} path={path} messages={messages} unread={unread} onClose={() => setMenuPath(null)} /> : null}
+      {menu ? <MobileMenu user={user} profile={profile} path={path} messages={messages} unread={unread} onClose={() => setMenuPath(null)} onHomeClick={onHomeClick} /> : null}
       <RewardHost />
     </div>
   );
@@ -158,9 +166,17 @@ function FeedTab({ href, active, children }: { href: string; active: boolean; ch
   );
 }
 
-function Tab({ href, label, active, children }: { href: string; label: string; active: boolean; children: ReactNode }) {
+function Tab({ href, label, active, children, onClick }: { href: string; label: string; active: boolean; children: ReactNode; onClick?: (event: { preventDefault: () => void }) => void }) {
   return (
-    <Link href={href} onClick={() => tap(8)} aria-label={label} className={`grid h-full place-items-center gap-0.5 text-[10px] font-semibold ${active ? "text-ink" : "text-muted"}`}>
+    <Link
+      href={href}
+      onClick={(event) => {
+        tap(8);
+        onClick?.(event);
+      }}
+      aria-label={label}
+      className={`grid h-full place-items-center gap-0.5 text-[10px] font-semibold ${active ? "text-ink" : "text-muted"}`}
+    >
       {children}
       <span>{label}</span>
     </Link>
@@ -174,6 +190,7 @@ function MobileMenu({
   messages,
   unread,
   onClose,
+  onHomeClick,
 }: {
   user: SessionUser | null;
   profile: string;
@@ -181,6 +198,7 @@ function MobileMenu({
   messages: number;
   unread: number;
   onClose: () => void;
+  onHomeClick: (event: { preventDefault: () => void }) => void;
 }) {
   useEffect(() => {
     const previous = document.body.style.overflow;
@@ -199,7 +217,7 @@ function MobileMenu({
         }}
       >
         <div className="flex items-center justify-between">
-          <Link href="/" aria-label="Sous Chef">
+          <Link href="/" aria-label="Sous Chef" onClick={onHomeClick}>
             <Wordmark mark={26} />
           </Link>
           <button type="button" data-keep-open className="grid h-10 w-10 place-items-center" aria-label="Close" onClick={onClose}>
@@ -226,7 +244,7 @@ function MobileMenu({
           </div>
         )}
         <nav className="mt-3 grid text-[15px]">
-          <RailLink href="/" active={path === "/"} icon={<HomeIcon size={22} />}>Home</RailLink>
+          <RailLink href="/" active={path === "/"} icon={<HomeIcon size={22} />} onClick={onHomeClick}>Home</RailLink>
           <RailLink href="/explore" active={path.startsWith("/explore")} icon={<SearchIcon size={22} />}>Explore</RailLink>
           <RailLink href="/new" active={path === "/new"} icon={<PlusIcon size={22} />}>Create</RailLink>
           <RailLink href="/cookbook" active={path.startsWith("/cookbook")} icon={<BookmarkIcon size={22} />}>Cookbook</RailLink>
@@ -260,9 +278,9 @@ function MobileMenu({
   );
 }
 
-function RailLink({ href, active, icon, children }: { href: string; active: boolean; icon: ReactNode; children: ReactNode }) {
+function RailLink({ href, active, icon, children, onClick }: { href: string; active: boolean; icon: ReactNode; children: ReactNode; onClick?: (event: { preventDefault: () => void }) => void }) {
   return (
-    <Link href={href} className={`flex items-center gap-3 rounded-lg px-2 py-2.5 ${active ? "font-semibold text-ink" : "text-muted hover:text-ink"}`}>
+    <Link href={href} onClick={onClick} className={`flex items-center gap-3 rounded-lg px-2 py-2.5 ${active ? "font-semibold text-ink" : "text-muted hover:text-ink"}`}>
       <span className="grid w-6 place-items-center">{icon}</span>
       <span className="flex min-w-0 flex-1 items-center">{children}</span>
     </Link>
