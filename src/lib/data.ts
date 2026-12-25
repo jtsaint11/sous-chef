@@ -96,6 +96,51 @@ function mapFeed(row: Record<string, unknown>): FeedItem {
   };
 }
 
+async function withStepMedia<T extends { kind: "post" | "recipe"; id: string; image: string; imageAlt: string; media: { url: string; kind: "image" | "video"; alt: string }[] }>(items: T[]) {
+  const recipeIds = items.filter((item) => item.kind === "recipe").map((item) => item.id);
+  if (!recipeIds.length) return items;
+  const rows = await sql<Record<string, unknown>>(
+    `select s.recipe_id, s.position as step_position, coalesce(c.position, 1) as clip_position,
+        coalesce(c.video_url, s.video_url) as url, coalesce(c.kind, 'video') as kind
+     from steps s
+     left join step_clips c on c.step_id = s.id
+     where s.recipe_id = any($1::text[])
+       and coalesce(c.video_url, s.video_url, '') <> ''
+     order by s.position, coalesce(c.position, 1)`,
+    [recipeIds],
+  );
+  const extra = new Map<string, { url: string; kind: "image" | "video"; alt: string }[]>();
+  for (const row of rows) {
+    const id = String(row.recipe_id);
+    const list = extra.get(id) ?? [];
+    list.push({
+      url: String(row.url),
+      kind: row.kind === "image" ? "image" : "video",
+      alt: "",
+    });
+    extra.set(id, list);
+  }
+  return items.map((item) => {
+    if (item.kind !== "recipe") return item;
+    const media = [...item.media];
+    const seen = new Set(media.map((slide) => slide.url));
+    if (item.image && !seen.has(item.image)) {
+      media.unshift({
+        url: item.image,
+        kind: /\.(mp4|mov|m4v|webm|3gp)(\?|$)/i.test(item.image) ? "video" : "image",
+        alt: item.imageAlt,
+      });
+      seen.add(item.image);
+    }
+    for (const clip of extra.get(item.id) ?? []) {
+      if (!clip.url || seen.has(clip.url)) continue;
+      seen.add(clip.url);
+      media.push(clip);
+    }
+    return { ...item, media };
+  });
+}
+
 export async function getFeed(mode: "foryou" | "following" | "explore", viewerId: string, limit = 30) {
   await prepareDb();
   const viewer = viewerId || "";
@@ -194,7 +239,7 @@ export async function getFeed(mode: "foryou" | "following" | "explore", viewerId
     limit $2`,
     [viewer, mode === "foryou" ? Math.max(limit, 48) : limit],
   );
-  const mapped = await attachGallery(rows.map(mapFeed));
+  const mapped = await withStepMedia(await attachGallery(rows.map(mapFeed)));
   if (mode !== "foryou" || !viewer) {
     return mapped.slice(0, limit).map((item) => ({ ...item, tags: item.tags.slice(0, 3) }));
   }

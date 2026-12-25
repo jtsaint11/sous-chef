@@ -10,7 +10,8 @@ export async function attachGallery<T extends { kind: "post" | "recipe"; id: str
     `select target_type, target_id, position, url, kind, alt
      from gallery
      where target_id = any($1::text[])
-     order by position`,
+       and target_type in ('post', 'recipe')
+     order by target_type, position`,
     [ids],
   );
   const grouped = new Map<string, Slide[]>();
