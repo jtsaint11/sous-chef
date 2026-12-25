@@ -1,7 +1,12 @@
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef } from "react";
 import { Animated } from "react-native";
-import Svg, { Path, Rect } from "react-native-svg";
+import Svg, { Path } from "react-native-svg";
+
+const OPEN_BOOK_LEFT =
+  "M11.15 6.55C9.4 5.05 7.15 4.45 4.15 4.55C3.45 4.57 2.9 5.12 2.9 5.82V16.85C2.9 17.55 3.45 18.1 4.15 18.12C7.05 18.22 9.35 18.85 11.15 20.35Z";
+const OPEN_BOOK_RIGHT =
+  "M12.85 6.55C14.6 5.05 16.85 4.45 19.85 4.55C20.55 4.57 21.1 5.12 21.1 5.82V16.85C21.1 17.55 20.55 18.1 19.85 18.12C16.95 18.22 14.65 18.85 12.85 20.35Z";
 
 export function saveHaptic(saved: boolean) {
   if (!saved) {
@@ -40,9 +45,9 @@ export function SaveBook({ saved, color, size = 20 }: { saved: boolean; color: s
   return (
     <Animated.View style={{ transform: [{ scale }] }}>
       <Svg width={size} height={size} viewBox="0 0 24 24">
-        <Rect x="5" y="3.25" width="14" height="17.5" rx="1.7" fill={saved ? paint : "none"} stroke={paint} strokeWidth="1.75" />
-        <Path d="M8.15 3.4v17.2" stroke={saved ? "#FAF9F6" : paint} strokeWidth="1.5" strokeLinecap="round" />
-        <Path d="M14.1 3.35v4.7l1.55-1.15 1.55 1.15V3.35" fill={saved ? "#FAF9F6" : "none"} stroke={saved ? "#FAF9F6" : paint} strokeWidth="1.4" strokeLinejoin="round" />
+        <Path d={OPEN_BOOK_LEFT} fill={saved ? paint : "none"} stroke={paint} strokeWidth="1.85" strokeLinejoin="round" strokeLinecap="round" />
+        <Path d={OPEN_BOOK_RIGHT} fill={saved ? paint : "none"} stroke={paint} strokeWidth="1.85" strokeLinejoin="round" strokeLinecap="round" />
+        <Path d="M12 6.7v13.4" stroke={saved ? "#FFF8F2" : paint} strokeWidth="1.7" strokeLinecap="round" />
       </Svg>
     </Animated.View>
   );

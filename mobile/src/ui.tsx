@@ -36,7 +36,12 @@ export function Wordmark({ mark = 28, textSize = 20 }: { mark?: number; textSize
   );
 }
 
-export function Avatar({ name, uri, size = 36 }: { name: string; uri?: string; size?: number }) {
+const CHEF_HAT = "M20 24C19 18 21 12 25 11C24.5 6 29 4 32 6.5C35 4 39.5 6 39 11C43 12 45 18 44 24Z";
+const CHEF_BAND = "M21 23.2h22a1.7 1.7 0 0 1 0 3.4h-22a1.7 1.7 0 0 1 0-3.4z";
+const CHEF_HEAD = "M32 41.9a6.4 6.4 0 1 0 0-12.8 6.4 6.4 0 0 0 0 12.8z";
+const CHEF_SHOULDERS = "M17 56c1.8-7.4 6.8-10.6 15-10.6s13.2 3.2 15 10.6z";
+
+export function Avatar({ uri, size = 36 }: { name: string; uri?: string; size?: number }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   if (uri) {
@@ -44,7 +49,12 @@ export function Avatar({ name, uri, size = 36 }: { name: string; uri?: string; s
   }
   return (
     <View style={[styles.fallback, { width: size, height: size, borderRadius: size / 2 }]}>
-      <Text style={styles.letter}>{name.trim().charAt(0).toUpperCase() || "C"}</Text>
+      <Svg width={size} height={size} viewBox="0 0 64 64">
+        <Path d={CHEF_HAT} fill={colors.muted} />
+        <Path d={CHEF_BAND} fill={colors.muted} />
+        <Path d={CHEF_HEAD} fill={colors.muted} />
+        <Path d={CHEF_SHOULDERS} fill={colors.muted} />
+      </Svg>
     </View>
   );
 }
@@ -137,8 +147,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   return StyleSheet.create({
   wordmark: { flexDirection: "row", alignItems: "flex-end", gap: 6 },
   word: { fontFamily: fonts.display, fontSize: 20, color: colors.ink, letterSpacing: -0.6, includeFontPadding: false },
-  fallback: { backgroundColor: "#3d342c", alignItems: "center", justifyContent: "center" },
-  letter: { color: colors.white, fontFamily: fonts.display, fontSize: 16 },
+  fallback: { backgroundColor: colors.chip, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   slide: { width: "100%", aspectRatio: 4 / 5, backgroundColor: colors.chip },
   poster: { position: "absolute", left: 0, right: 0, top: 0 },
   button: { backgroundColor: colors.button, paddingHorizontal: 16, paddingVertical: 12, alignItems: "center" },
