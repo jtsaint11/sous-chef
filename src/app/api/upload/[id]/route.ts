@@ -7,7 +7,7 @@ import { toBytes } from "@/lib/bytes";
 import { asNum } from "@/lib/format";
 import { assertSameOrigin, HttpError, jsonError } from "@/lib/http";
 import { CHUNK_MAX, sniffMedia } from "@/lib/media-type";
-import { ensurePoster } from "@/lib/poster";
+import { ensurePlayable, ensurePoster } from "@/lib/poster";
 import { bakeVideo, posterAt } from "@/lib/media-edit";
 import { parseEdits } from "@/lib/media-edits";
 
@@ -95,6 +95,7 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
       if (poster) await sql(`update media set poster = $2 where id = $1`, [mediaId, poster]);
     }
     await ensurePoster(mediaId);
+    await ensurePlayable(mediaId);
     return NextResponse.json({ id: mediaId, url: `/api/media/${mediaId}`, mime: storedMime });
   } catch (error) {
     return jsonError(error);
