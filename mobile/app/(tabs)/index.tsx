@@ -1,16 +1,16 @@
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useIsFocused, useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { Bell, MessageCircle, Search } from "lucide-react-native";
 import { SendButton } from "../../src/send";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { AppState, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { api } from "../../src/api";
 import { refreshUnreadCount, useUnreadCount } from "../../src/notifications";
 import { useSession } from "../../src/session";
 import { useTheme, fonts } from "../../src/theme";
 import type { FeedItem, Slide } from "../../src/types";
 import { useScreenTop } from "../../src/back-button";
-import { Avatar, SlideView, Wordmark } from "../../src/ui";
+import { Avatar, FeedMuteButton, SlideView, Wordmark } from "../../src/ui";
 import { BitesTray, type BiteTrayData } from "../../src/bites";
 import { LikeHat, likeHaptic } from "../../src/like-hat";
 import { SaveBook, saveHaptic } from "../../src/save-book";
@@ -56,6 +56,20 @@ export default function HomeScreen() {
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const list = useRef<FlatList<FeedItem>>(null);
+  const focused = useIsFocused();
+  const [appActive, setAppActive] = useState(AppState.currentState === "active");
+  const [visibleKey, setVisibleKey] = useState<string | null>(null);
+  const viewability = useRef({ itemVisiblePercentThreshold: 60, minimumViewTime: 80 }).current;
+  const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: { isViewable: boolean; item: FeedItem }[] }) => {
+    const visible = viewableItems.filter((token) => token.isViewable && token.item);
+    const pick = visible[Math.floor((visible.length - 1) / 2)] ?? visible[0];
+    setVisibleKey(pick?.item ? `${pick.item.kind}-${pick.item.id}` : null);
+  }).current;
+
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => setAppActive(state === "active"));
+    return () => sub.remove();
+  }, []);
 
   const request = useRef(0);
   const load = useCallback(async () => {
@@ -148,13 +162,22 @@ export default function HomeScreen() {
         maxToRenderPerBatch={4}
         windowSize={7}
         removeClippedSubviews
-        renderItem={({ item }) => <FeedCard item={item} signedIn={Boolean(user)} onChange={load} />}
+        viewabilityConfig={viewability}
+        onViewableItemsChanged={onViewableItemsChanged}
+        renderItem={({ item }) => (
+          <FeedCard
+            item={item}
+            signedIn={Boolean(user)}
+            onChange={load}
+            playing={focused && appActive && visibleKey === `${item.kind}-${item.id}`}
+          />
+        )}
       />
     </View>
   );
 }
 
-const FeedCard = memo(function FeedCard({ item, signedIn, onChange }: { item: FeedItem; signedIn: boolean; onChange: () => Promise<void> }) {
+const FeedCard = memo(function FeedCard({ item, signedIn, onChange, playing }: { item: FeedItem; signedIn: boolean; onChange: () => Promise<void>; playing: boolean }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   const ink = colors.ink;
@@ -227,20 +250,23 @@ const FeedCard = memo(function FeedCard({ item, signedIn, onChange }: { item: Fe
         </View>
         {kicker(item.tags) ? <Text style={styles.kicker}>{kicker(item.tags)}</Text> : null}
       </Pressable>
-      <Pressable onPress={onPhoto}>
-        <ScrollView
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          onMomentumScrollEnd={(event) => setIndex(Math.round(event.nativeEvent.contentOffset.x / cardWidth))}
-        >
-          {slides.map((slide, slideIndex) => (
-            <View key={`${slide.url}-${slideIndex}`} style={{ width: cardWidth }}>
-              <SlideView slide={slide} active={slideIndex === index} />
-            </View>
-          ))}
-        </ScrollView>
-      </Pressable>
+      <View>
+        <Pressable onPress={onPhoto}>
+          <ScrollView
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={(event) => setIndex(Math.round(event.nativeEvent.contentOffset.x / cardWidth))}
+          >
+            {slides.map((slide, slideIndex) => (
+              <View key={`${slide.url}-${slideIndex}`} style={{ width: cardWidth }}>
+                <SlideView slide={slide} active={playing && slideIndex === index} sound />
+              </View>
+            ))}
+          </ScrollView>
+        </Pressable>
+        {slides[index]?.kind === "video" ? <FeedMuteButton /> : null}
+      </View>
       <View style={styles.body}>
         <Pressable onPress={() => router.push(detailHref)}>
           <Text style={styles.title}>{item.title}</Text>

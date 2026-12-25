@@ -1,9 +1,11 @@
 import { Image } from "expo-image";
 import { useVideoPlayer, VideoView } from "expo-video";
+import { Volume2, VolumeX } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { mediaUrl } from "./api";
+import { setFeedMuted, useFeedMuted } from "./feed-sound";
 import { useTheme, fonts } from "./theme";
 import type { Slide } from "./types";
 
@@ -47,41 +49,79 @@ export function Avatar({ name, uri, size = 36 }: { name: string; uri?: string; s
   );
 }
 
-export function SlideView({ slide, active }: { slide: Slide; active: boolean }) {
+export function SlideView({ slide, active, sound = false }: { slide: Slide; active: boolean; sound?: boolean }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   if (slide.kind === "video") {
     const poster = slide.url.startsWith("/api/media/") ? mediaUrl(`${slide.url}/poster`) : "";
-    return <VideoSlide uri={mediaUrl(slide.url)} poster={poster} active={active} />;
+    return <VideoSlide uri={mediaUrl(slide.url)} poster={poster} active={active} sound={sound} />;
   }
   return <Image source={{ uri: mediaUrl(slide.url) }} style={styles.slide} contentFit="cover" />;
 }
 
-function VideoSlide({ uri, poster, active }: { uri: string; poster: string; active: boolean }) {
+function VideoSlide({ uri, poster, active, sound }: { uri: string; poster: string; active: boolean; sound: boolean }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
+  const muted = useFeedMuted();
   const player = useVideoPlayer(uri, (instance) => {
     instance.loop = true;
     instance.muted = true;
   });
-  const [ready, setReady] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    player.muted = sound ? muted : true;
+  }, [muted, player, sound]);
   useEffect(() => {
     if (active) player.play();
     else player.pause();
   }, [active, player]);
   useEffect(() => {
-    const sub = player.addListener("statusChange", ({ status }) => {
-      if (status === "readyToPlay") setReady(true);
+    const status = player.addListener("statusChange", ({ status: next }) => {
+      if (next !== "readyToPlay") setPlaying(false);
     });
-    return () => sub.remove();
+    const play = player.addListener("playingChange", ({ isPlaying }) => {
+      setPlaying(isPlaying);
+    });
+    return () => {
+      status.remove();
+      play.remove();
+    };
   }, [player]);
   return (
     <View style={styles.slide}>
       <VideoView player={player} style={styles.slide} contentFit="cover" nativeControls={false} />
-      {ready || !poster ? null : <Image source={{ uri: poster }} style={[styles.slide, styles.poster]} contentFit="cover" />}
+      {playing || !poster ? null : <Image source={{ uri: poster }} style={[styles.slide, styles.poster]} contentFit="cover" />}
     </View>
   );
 }
+
+export function FeedMuteButton() {
+  const muted = useFeedMuted();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={muted ? "Unmute" : "Mute"}
+      onPress={() => setFeedMuted(!muted)}
+      style={muteStyles.pill}
+    >
+      {muted ? <VolumeX size={16} color="#FFFFFF" /> : <Volume2 size={16} color="#FFFFFF" />}
+    </Pressable>
+  );
+}
+
+const muteStyles = StyleSheet.create({
+  pill: {
+    position: "absolute",
+    right: 12,
+    bottom: 12,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(0,0,0,0.55)",
+  },
+});
 
 export function Button({ label, onPress, tone = "ink" }: { label: string; onPress: () => void; tone?: "ink" | "ghost" | "accent" }) {
   const { colors } = useTheme();

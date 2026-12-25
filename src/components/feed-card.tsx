@@ -44,6 +44,8 @@ export function FeedCard({ item, signedIn }: { item: FeedItem; signedIn: boolean
   const lastTap = useRef(0);
   const navTimer = useRef(0);
   const card = useRef<HTMLElement>(null);
+  const [inView, setInView] = useState(false);
+  const [pageVisible, setPageVisible] = useState(true);
 
   function signIn() {
     router.push(`/sign-in?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
@@ -84,21 +86,30 @@ export function FeedCard({ item, signedIn }: { item: FeedItem; signedIn: boolean
   }
 
   useEffect(() => {
-    if (!signedIn) return;
     const node = card.current;
     if (!node) return;
     let started = 0;
     const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) started = performance.now();
+      const visible = Boolean(entry?.isIntersecting && entry.intersectionRatio >= 0.6);
+      setInView(visible);
+      if (!signedIn) return;
+      if (visible) started = performance.now();
       else if (started) {
         const dwell = Math.round(performance.now() - started);
         started = 0;
         if (dwell > 700) void act({ type: "view", targetType: item.kind, targetId: item.id, dwellMs: dwell }).catch(() => undefined);
       }
-    }, { threshold: 0.65 });
+    }, { threshold: [0, 0.6, 1] });
     observer.observe(node);
     return () => observer.disconnect();
   }, [item.id, item.kind, signedIn]);
+
+  useEffect(() => {
+    const sync = () => setPageVisible(document.visibilityState === "visible");
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, []);
 
   return (
     <article ref={card} className="mb-4 overflow-hidden rounded-2xl border border-line bg-paper">
@@ -117,7 +128,7 @@ export function FeedCard({ item, signedIn }: { item: FeedItem; signedIn: boolean
         ) : null}
       </header>
       <div className="relative" onClick={onPhotoTap}>
-        <Carousel slides={item.media.length ? item.media : [{ url: item.image, kind: "image", alt: item.imageAlt }]} label={item.title} />
+        <Carousel slides={item.media.length ? item.media : [{ url: item.image, kind: "image", alt: item.imageAlt }]} label={item.title} playing={inView && pageVisible} />
       </div>
       <div className="px-4 pb-4 pt-3.5">
         <h2 className="mb-1.5 font-display text-[24px] leading-tight text-ink">
