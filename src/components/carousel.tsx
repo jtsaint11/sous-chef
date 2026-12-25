@@ -40,7 +40,7 @@ export function Carousel({ slides, label, playing }: { slides: Slide[]; label: s
 
   if (!media.length) return null;
   return (
-    <div className="relative">
+    <div className="group relative">
       <div
         ref={scroller}
         className="flex snap-x snap-mandatory overflow-x-auto scroll-smooth no-scrollbar"
@@ -63,12 +63,12 @@ export function Carousel({ slides, label, playing }: { slides: Slide[]; label: s
       {media.length > 1 ? (
         <>
           <p className="nums pointer-events-none absolute right-3 top-3 rounded-full bg-black/55 px-2 py-0.5 text-[11px] text-white">
-            {index + 1} / {media.length}
+            {index + 1}/{media.length}
           </p>
-          <button type="button" aria-label="Previous slide" className="absolute left-3 top-1/2 hidden h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-white/80 text-ink shadow-sm backdrop-blur-md md:grid" onClick={(event) => { event.stopPropagation(); go(Math.max(0, index - 1)); }}>
+          <button type="button" aria-label="Previous slide" className="absolute left-3 top-1/2 hidden h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-white/80 text-ink opacity-0 shadow-sm backdrop-blur-md transition-opacity group-hover:opacity-100 md:grid" onClick={(event) => { event.stopPropagation(); go(Math.max(0, index - 1)); }}>
             <ChevronIcon dir="left" size={18} />
           </button>
-          <button type="button" aria-label="Next slide" className="absolute right-3 top-1/2 hidden h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-white/80 text-ink shadow-sm backdrop-blur-md md:grid" onClick={(event) => { event.stopPropagation(); go(Math.min(media.length - 1, index + 1)); }}>
+          <button type="button" aria-label="Next slide" className="absolute right-3 top-1/2 hidden h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-white/80 text-ink opacity-0 shadow-sm backdrop-blur-md transition-opacity group-hover:opacity-100 md:grid" onClick={(event) => { event.stopPropagation(); go(Math.min(media.length - 1, index + 1)); }}>
             <ChevronIcon dir="right" size={18} />
           </button>
         </>
@@ -76,7 +76,7 @@ export function Carousel({ slides, label, playing }: { slides: Slide[]; label: s
       {media.length > 1 ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center gap-1">
           {media.map((slide, dot) => (
-            <span key={`${slide.url}-dot`} className={`h-1.5 rounded-full bg-white ${dot === index ? "w-1.5" : "w-1.5 opacity-50"}`} />
+            <span key={`${slide.url}-dot`} className={`h-1.5 w-1.5 rounded-full ${dot === index ? "bg-[#E85D04]" : "bg-white/45"}`} />
           ))}
         </div>
       ) : null}

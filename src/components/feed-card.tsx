@@ -128,7 +128,7 @@ export function FeedCard({ item, signedIn }: { item: FeedItem; signedIn: boolean
         ) : null}
       </header>
       <div className="relative" onClick={onPhotoTap}>
-        <Carousel slides={item.media.length ? item.media : [{ url: item.image, kind: "image", alt: item.imageAlt }]} label={item.title} playing={inView && pageVisible} />
+        <Carousel slides={item.media?.length ? item.media : [{ url: item.image, kind: "image", alt: item.imageAlt }]} label={item.title} playing={inView && pageVisible} />
       </div>
       <div className="px-4 pb-4 pt-3.5">
         <h2 className="mb-1.5 font-display text-[24px] leading-tight text-ink">

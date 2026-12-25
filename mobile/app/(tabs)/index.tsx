@@ -251,20 +251,37 @@ const FeedCard = memo(function FeedCard({ item, signedIn, onChange, playing }: {
         {kicker(item.tags) ? <Text style={styles.kicker}>{kicker(item.tags)}</Text> : null}
       </Pressable>
       <View>
-        <Pressable onPress={onPhoto}>
-          <ScrollView
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            onMomentumScrollEnd={(event) => setIndex(Math.round(event.nativeEvent.contentOffset.x / cardWidth))}
-          >
-            {slides.map((slide, slideIndex) => (
-              <View key={`${slide.url}-${slideIndex}`} style={{ width: cardWidth }}>
-                <SlideView slide={slide} active={playing && slideIndex === index} sound />
-              </View>
+        <ScrollView
+          horizontal
+          pagingEnabled
+          nestedScrollEnabled
+          directionalLockEnabled
+          decelerationRate="fast"
+          showsHorizontalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onScroll={(event) => {
+            const next = Math.round(event.nativeEvent.contentOffset.x / Math.max(1, cardWidth));
+            setIndex((current) => (current === next ? current : next));
+          }}
+        >
+          {slides.map((slide, slideIndex) => (
+            <Pressable key={`${slide.url}-${slideIndex}`} onPress={onPhoto} style={{ width: cardWidth }}>
+              <SlideView slide={slide} active={playing && slideIndex === index} sound />
+            </Pressable>
+          ))}
+        </ScrollView>
+        {slides.length > 1 ? (
+          <View pointerEvents="none" style={styles.counter}>
+            <Text style={styles.counterText}>{index + 1}/{slides.length}</Text>
+          </View>
+        ) : null}
+        {slides.length > 1 ? (
+          <View pointerEvents="none" style={styles.dots}>
+            {slides.map((slide, dot) => (
+              <View key={`${slide.url}-dot`} style={[styles.dotSlide, dot === index ? styles.dotOn : null]} />
             ))}
-          </ScrollView>
-        </Pressable>
+          </View>
+        ) : null}
         {slides[index]?.kind === "video" ? <FeedMuteButton /> : null}
       </View>
       <View style={styles.body}>
@@ -332,5 +349,10 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   action: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   countAction: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 6 },
   count: { color: colors.ink, fontSize: 13, fontWeight: "600" },
+  counter: { position: "absolute", top: 12, right: 12, borderRadius: 999, backgroundColor: "rgba(0,0,0,0.55)", paddingHorizontal: 8, paddingVertical: 3 },
+  counterText: { color: "#FFFFFF", fontSize: 11, fontWeight: "600" },
+  dots: { position: "absolute", left: 0, right: 0, bottom: 12, flexDirection: "row", justifyContent: "center", gap: 5 },
+  dotSlide: { width: 6, height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.45)" },
+  dotOn: { backgroundColor: "#E85D04" },
   });
 }
