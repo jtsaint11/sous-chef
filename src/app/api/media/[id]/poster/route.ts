@@ -11,8 +11,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     headers: {
       "content-type": "image/jpeg",
       "content-length": String(poster.byteLength),
-      "cache-control": "public, max-age=31536000, immutable",
-      etag: `"${id}-poster"`,
+      "cache-control": "public, max-age=300, must-revalidate",
+      etag: `"${id}-poster-${poster.byteLength}"`,
       "x-content-type-options": "nosniff",
     },
   });

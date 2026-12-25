@@ -73,7 +73,8 @@ async function transcode(video: Uint8Array, mime: string) {
   const output = join(dir, "play.mp4");
   try {
     await writeFile(input, video);
-    const filters = [await videoFilter(bin, input), "scale='min(1280,iw)':-2,format=yuv420p"];
+    const hdr = await isHdr(bin, input);
+    const filters = hdr ? [await videoFilter(bin, input)] : [await videoFilter(bin, input), "scale='min(1280,iw)':-2,format=yuv420p"];
     for (const filter of filters) {
       try {
         await exec(
@@ -104,7 +105,8 @@ async function frameFromVideo(video: Uint8Array, mime: string) {
   const output = join(dir, "poster.jpg");
   try {
     await writeFile(input, video);
-    const filters = [await videoFilter(bin, input, 720), "scale=720:-2"];
+    const hdr = await isHdr(bin, input);
+    const filters = hdr ? [await videoFilter(bin, input, 720)] : [await videoFilter(bin, input, 720), "scale=720:-2"];
     for (const filter of filters) {
       try {
         await exec(bin, ["-y", "-ss", "0.1", "-i", input, "-frames:v", "1", "-update", "1", "-vf", filter, "-q:v", "4", output], {
@@ -134,27 +136,20 @@ async function videoFilter(bin: string, input: string, width = 1280) {
 
 async function isHdr(bin: string, input: string) {
   try {
-    const { stdout } = await exec(bin.replace(/ffmpeg$/, "ffprobe") === bin ? "ffprobe" : bin.replace(/ffmpeg$/, "ffprobe"), [
-      "-v",
-      "error",
-      "-select_streams",
-      "v:0",
-      "-show_entries",
-      "stream=color_transfer,color_primaries,pix_fmt,codec_name",
-      "-of",
-      "csv=p=0",
-      input,
-    ]);
-    return /arib-std-b67|smpte2084|bt2020|yuv420p10|hevc|hvc1/i.test(stdout);
-  } catch {
-    return /hvc1|hev1|dvh1|dvhe/.test(input) ? false : await fileLooksHdr(input);
+    await exec(bin, ["-hide_banner", "-i", input], { timeout: 20_000 });
+  } catch (error) {
+    const stderr = error && typeof error === "object" && "stderr" in error ? String(error.stderr) : "";
+    if (/arib-std-b67|smpte2084|bt2020|yuv420p10|Video:\s*hevc|hvc1|dvh1|dvhe/i.test(stderr)) return true;
+    if (/Video:\s*h264|Video:\s*vp9|Video:\s*av1/i.test(stderr)) return false;
   }
+  return fileLooksHdr(input);
 }
 
 async function fileLooksHdr(input: string) {
   const bytes = await readFile(input);
-  const text = bytes.subarray(0, Math.min(bytes.byteLength, 2_000_000)).toString("latin1");
-  return /hvc1|hev1|dvh1|dvhe|bt2020/.test(text);
+  const head = bytes.subarray(0, Math.min(bytes.byteLength, 2_000_000)).toString("latin1");
+  const tail = bytes.subarray(Math.max(0, bytes.byteLength - 4_000_000)).toString("latin1");
+  return /hvc1|hev1|dvh1|dvhe|bt2020/.test(head) || /hvc1|hev1|dvh1|dvhe|bt2020/.test(tail);
 }
 
 function playableMp4(mime: string, bytes: Uint8Array) {
@@ -163,8 +158,9 @@ function playableMp4(mime: string, bytes: Uint8Array) {
   const moov = indexOfAtom(bytes, "moov");
   const mdat = indexOfAtom(bytes, "mdat");
   if (moov < 0 || mdat < 0 || moov > mdat) return false;
-  const sample = Buffer.from(bytes.subarray(0, Math.min(bytes.byteLength, 4_000_000))).toString("latin1");
-  return !/hvc1|hev1|dvh1|dvhe/.test(sample) && head.includes("ftyp");
+  const headSample = Buffer.from(bytes.subarray(0, Math.min(bytes.byteLength, 2_000_000))).toString("latin1");
+  const tailSample = Buffer.from(bytes.subarray(Math.max(0, bytes.byteLength - 4_000_000))).toString("latin1");
+  return !/hvc1|hev1|dvh1|dvhe/.test(headSample) && !/hvc1|hev1|dvh1|dvhe/.test(tailSample) && head.includes("ftyp");
 }
 
 function indexOfAtom(bytes: Uint8Array, atom: string) {

@@ -1,6 +1,7 @@
 import { one, sql } from "./db";
 import { asFlag, asIso, asNum } from "./format";
 import type { Signals } from "./rank";
+import { bustMedia } from "./media-url";
 import type { Slide } from "./types";
 
 export async function attachGallery<T extends { kind: "post" | "recipe"; id: string; image: string; imageAlt: string }>(items: T[]) {
@@ -19,7 +20,7 @@ export async function attachGallery<T extends { kind: "post" | "recipe"; id: str
     const key = `${row.target_type}:${row.target_id}`;
     const list = grouped.get(key) ?? [];
     list.push({
-      url: String(row.url),
+      url: bustMedia(String(row.url)),
       kind: row.kind === "video" ? "video" : "image",
       alt: String(row.alt ?? ""),
     });
@@ -33,7 +34,7 @@ export async function attachGallery<T extends { kind: "post" | "recipe"; id: str
 
 function fallback(item: { image: string; imageAlt: string }): Slide[] {
   if (!item.image) return [];
-  return [{ url: item.image, kind: item.image.endsWith(".mp4") ? "video" : "image", alt: item.imageAlt }];
+  return [{ url: bustMedia(item.image), kind: item.image.endsWith(".mp4") ? "video" : "image", alt: item.imageAlt }];
 }
 
 export async function loadSignals(viewerId: string): Promise<Signals> {
