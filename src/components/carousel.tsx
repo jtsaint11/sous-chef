@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronIcon, VolumeIcon, VolumeOffIcon } from "@/components/icons";
+import { setFeedMuted, useFeedMuted } from "@/lib/feed-sound";
 import { tap } from "@/lib/haptics";
 import { posterPath } from "@/lib/media-url";
 import type { Slide } from "@/lib/types";
 
-export function Carousel({ slides, label }: { slides: Slide[]; label: string }) {
+export function Carousel({ slides, label, playing }: { slides: Slide[]; label: string; playing?: boolean }) {
   const scroller = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const media = slides.length ? slides : [];
@@ -52,7 +53,7 @@ export function Carousel({ slides, label }: { slides: Slide[]; label: string }) 
       >
         {media.map((slide, slideIndex) => (
           <div key={`${slide.url}-${slideIndex}`} data-slide className="relative w-full shrink-0 snap-start snap-always">
-            {slide.kind === "video" ? <FeedVideo src={slide.url} active={index === slideIndex} label={slide.alt || label} /> : (
+            {slide.kind === "video" ? <FeedVideo src={slide.url} active={index === slideIndex && (playing ?? true)} gated={playing !== undefined} label={slide.alt || label} /> : (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={slide.url} alt={slide.alt || label} className="aspect-[4/5] w-full object-cover md:aspect-square" />
             )}
@@ -83,51 +84,70 @@ export function Carousel({ slides, label }: { slides: Slide[]; label: string }) 
   );
 }
 
-function FeedVideo({ src, active, label }: { src: string; active: boolean; label: string }) {
+function FeedVideo({ src, active, gated, label }: { src: string; active: boolean; gated: boolean; label: string }) {
   const ref = useRef<HTMLVideoElement>(null);
-  const [muted, setMuted] = useState(true);
+  const muted = useFeedMuted();
   const [progress, setProgress] = useState(0);
+  const [ready, setReady] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const poster = posterPath(src);
 
   useEffect(() => {
     const node = box.current;
     const video = ref.current;
     if (!node || !video) return;
+    const sync = (visible: boolean) => {
+      const allowed = visible && active && document.visibilityState === "visible";
+      if (allowed) void video.play().catch(() => undefined);
+      else video.pause();
+    };
+    const onVisibility = () => sync(gated ? active : node.getBoundingClientRect().bottom > 0 && node.getBoundingClientRect().top < window.innerHeight);
+    document.addEventListener("visibilitychange", onVisibility);
+    if (gated) {
+      sync(active);
+      return () => document.removeEventListener("visibilitychange", onVisibility);
+    }
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && active) void video.play().catch(() => undefined);
-        else video.pause();
-      },
+      ([entry]) => sync(Boolean(entry?.isIntersecting)),
       { threshold: 0.6 },
     );
     observer.observe(node);
-    return () => observer.disconnect();
-  }, [active]);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [active, gated]);
 
   return (
     <div ref={box} className="relative bg-black">
       <video
         ref={ref}
         src={src}
-        poster={posterPath(src) || undefined}
+        poster={poster || undefined}
         muted={muted}
         loop
         playsInline
         preload={active ? "auto" : "metadata"}
         aria-label={label}
         className="aspect-[4/5] w-full object-cover md:aspect-square"
+        onPlaying={() => setReady(true)}
+        onWaiting={() => setReady(false)}
         onTimeUpdate={(event) => {
           const video = event.currentTarget;
           if (video.duration) setProgress(video.currentTime / video.duration);
         }}
       />
+      {poster && !ready ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={poster} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />
+      ) : null}
       <button
         type="button"
-        aria-label={muted ? "Sound off" : "Sound on"}
-        className="absolute bottom-3 right-3 grid h-8 w-8 place-items-center rounded-full bg-black/55 text-white"
+        aria-label={muted ? "Unmute" : "Mute"}
+        className="absolute bottom-3 right-3 z-10 grid h-9 w-9 place-items-center rounded-full bg-black/55 text-white"
         onClick={(event) => {
           event.stopPropagation();
-          setMuted((value) => !value);
+          setFeedMuted(!muted);
           tap(8);
         }}
       >
