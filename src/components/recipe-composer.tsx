@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { DictatePanel } from "@/components/dictate";
+import { NotesPanel } from "@/components/notes-panel";
 import { CitrusIcon, PlayIcon, PlusIcon } from "@/components/icons";
 import { posterPath } from "@/lib/media-url";
 import { isVideoFile } from "@/lib/media-type";
@@ -189,8 +190,6 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
   const [steps, setSteps] = useState<StepRow[]>(() => stepRowsFrom(draft.steps, "step"));
   const [activeStep, setActiveStep] = useState<string | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
-  const [pasteOpen, setPasteOpen] = useState(false);
-  const [notes, setNotes] = useState("");
   const [customTime, setCustomTime] = useState<"prep" | "cook" | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -306,29 +305,26 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
     );
   }
 
-  function applyNotes() {
-    const parsed = parseNotes(notes);
-    if (!parsed.ingredients.length && !parsed.steps.length) {
-      setError("Couldn't find ingredients or steps in those notes.");
-      return;
-    }
-    setError("");
-    if (parsed.ingredients.length) {
-      setIngredients(parsed.ingredients.map((item) => ({ ...item, id: nextId("ing") })));
-    }
-    if (parsed.steps.length) {
-      setSteps(parsed.steps.map((step) => ({ ...step, clips: [], id: nextId("step") })));
-    }
-    setPasteOpen(false);
-  }
+  const [undoDraft, setUndoDraft] = useState<null | {
+    title: string;
+    description: string;
+    prep: number;
+    cook: number;
+    servings: number;
+    difficulty: Difficulty;
+    tags: string[];
+    ingredients: IngredientRow[];
+    steps: StepRow[];
+  }>(null);
 
-  function applyOrganized(recipe: OrganizedRecipe, source: "ai" | "local", difficulty?: Difficulty) {
-    if (recipe.title) setTitle(recipe.title);
+  function applyOrganized(recipe: OrganizedRecipe, source: "ai" | "local", nextDifficulty?: Difficulty) {
+    setUndoDraft({ title, description, prep, cook, servings, difficulty, tags, ingredients, steps });
+    if (recipe.title && recipe.title !== "Untitled recipe") setTitle(recipe.title);
     if (recipe.description) setDescription(recipe.description);
     setPrep(recipe.prep);
     setCook(recipe.cook);
     setServings(recipe.servings);
-    if (difficulty) setDifficulty(difficulty);
+    if (nextDifficulty) setDifficulty(nextDifficulty);
     if (recipe.tags.length) setTags(recipe.tags);
     if (recipe.ingredients.length) setIngredients(recipe.ingredients.map((item) => ({ ...item, id: nextId("ing") })));
     if (recipe.steps.length) {
@@ -336,8 +332,25 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
       setSteps(rows);
       setActiveStep(rows[0]?.id ?? null);
     }
-    setOrganized(source === "ai" ? "Organized with Sous Chef AI" : "Organized locally");
+    const ingredientCount = recipe.ingredients.length;
+    const stepCount = recipe.steps.length;
+    setOrganized(`Organized: ${recipe.title || "recipe"}, ${ingredientCount} ingredients, ${stepCount} steps${source === "ai" ? "" : ""}`);
     setError("");
+  }
+
+  function undoOrganized() {
+    if (!undoDraft) return;
+    setTitle(undoDraft.title);
+    setDescription(undoDraft.description);
+    setPrep(undoDraft.prep);
+    setCook(undoDraft.cook);
+    setServings(undoDraft.servings);
+    setDifficulty(undoDraft.difficulty);
+    setTags(undoDraft.tags);
+    setIngredients(undoDraft.ingredients);
+    setSteps(undoDraft.steps);
+    setUndoDraft(null);
+    setOrganized("");
   }
 
   const namedIngredients = ingredients.filter((item) => item.name.trim());
@@ -404,26 +417,17 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
       )}
 
       <DictatePanel onOrganize={applyOrganized} />
-      {organized ? <p className="rounded-2xl bg-white px-4 py-3 text-sm shadow-sm">{organized}</p> : null}
-
-      <div>
-        <button type="button" className="text-sm font-semibold text-terra" onClick={() => setPasteOpen((open) => !open)}>
-          {pasteOpen ? "Hide notes" : "Paste messy notes"}
-        </button>
-        {pasteOpen ? (
-          <div className="mt-2 space-y-2 rounded-3xl bg-white p-3">
-            <textarea
-              className="field min-h-32"
-              placeholder={"2 tbsp olive oil\n3 cloves garlic, minced\n\nHeat the skillet 2 minutes\nSear 8 min"}
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-            />
-            <button type="button" className="btn btn-ghost" onClick={applyNotes}>
-              Turn into a recipe
+      <NotesPanel onOrganize={(recipe, source) => applyOrganized(recipe, source, recipe.difficulty)} />
+      {organized ? (
+        <p className="flex items-center justify-between gap-3 rounded-2xl bg-chip px-4 py-3 text-sm text-ink">
+          <span>{organized}</span>
+          {undoDraft ? (
+            <button type="button" className="font-semibold text-terra" onClick={undoOrganized}>
+              Undo
             </button>
-          </div>
-        ) : null}
-      </div>
+          ) : null}
+        </p>
+      ) : null}
 
       <label className="block text-sm font-semibold" htmlFor="recipe-title">
         Title
@@ -1001,94 +1005,4 @@ function timerSeconds(step: StepRow) {
   const seconds = Number(step.seconds || 0);
   if (!Number.isFinite(minutes) || !Number.isFinite(seconds)) return null;
   return Math.round(minutes) * 60 + Math.round(seconds);
-}
-
-const UNIT_WORDS: Record<string, string> = {
-  teaspoon: "tsp",
-  teaspoons: "tsp",
-  tablespoon: "tbsp",
-  tablespoons: "tbsp",
-  cup: "cup",
-  cups: "cup",
-  ounce: "oz",
-  ounces: "oz",
-  pound: "lb",
-  pounds: "lb",
-  lbs: "lb",
-  gram: "g",
-  grams: "g",
-  clove: "cloves",
-  cloves: "cloves",
-  slice: "slice",
-  slices: "slice",
-  bunch: "bunch",
-  bunches: "bunch",
-  pinch: "pinch",
-  pinches: "pinch",
-};
-const PREP_WORDS = new Set(PREPS);
-const VERB = /^(heat|preheat|sear|saut[eé]|stir|toss|bake|roast|simmer|rest|garnish|chop|mix|whisk|add|cook|serve|season|pat|slice|drain|reduce|combine|finish|let|bring|pour|cover|remove|transfer|sprinkle|fold|taste|prep|brown|deglaze|broil|grill|boil|blanch|marinate|spread|arrange|plate|whisk)\b/i;
-
-function parseNotes(raw: string) {
-  const ingredients: Omit<IngredientRow, "id">[] = [];
-  const steps: Omit<StepRow, "id">[] = [];
-  let mode: "auto" | "ingredients" | "steps" = "auto";
-  for (const line of raw.split(/\r?\n/)) {
-    const text = line.replace(/^[-*•]\s*/, "").trim();
-    if (!text) continue;
-    if (/^ingredients?\b[:]?$/i.test(text)) {
-      mode = "ingredients";
-      continue;
-    }
-    if (/^(steps?|method|directions?)\b[:]?$/i.test(text)) {
-      mode = "steps";
-      continue;
-    }
-    const numbered = text.match(/^(?:step\s*)?\d+[.)]\s+(.+)$/i);
-    const body = numbered?.[1] ?? text;
-    const looksLikeStep = mode === "steps" || Boolean(numbered) || VERB.test(body);
-    if (looksLikeStep) {
-      steps.push({ body, minutes: timerOf(body), seconds: "", clips: [] });
-      mode = "steps";
-      continue;
-    }
-    const ingredient = parseIngredient(text);
-    if (ingredient) {
-      ingredients.push(ingredient);
-      if (mode === "auto") mode = "ingredients";
-      continue;
-    }
-    steps.push({ body: text, minutes: timerOf(text), seconds: "", clips: [] });
-    mode = "steps";
-  }
-  return { ingredients, steps };
-}
-
-function parseIngredient(text: string): Omit<IngredientRow, "id"> | null {
-  const taste = text.match(/^(.+?)\s+to taste$/i);
-  if (taste && !/^\d/.test(taste[1])) return { amount: "", unit: "to taste", name: taste[1].trim(), note: "" };
-  const amountMatch = text.match(/^((?:\d+\s+)?\d+\/\d+|\d+(?:\.\d+)?|[¼½¾⅓⅔]|1½)\s+(.+)$/);
-  if (!amountMatch) return null;
-  const amount = amountMatch[1];
-  let rest = amountMatch[2];
-  let unit = "";
-  const unitMatch = rest.match(/^([a-zA-Z]+)\s+(.+)$/);
-  if (unitMatch) {
-    const mapped = UNIT_WORDS[unitMatch[1].toLowerCase()] ?? (UNITS.includes(unitMatch[1].toLowerCase()) ? unitMatch[1].toLowerCase() : "");
-    if (mapped) {
-      unit = mapped;
-      rest = unitMatch[2];
-    }
-  }
-  rest = rest.replace(/^of\s+/i, "");
-  const bits = rest.split(",").map((bit) => bit.trim()).filter(Boolean);
-  const note = bits[1] && PREP_WORDS.has(bits[1].toLowerCase()) ? bits[1].toLowerCase() : "";
-  const name = (bits[0] ?? "").replace(/\s+to taste$/i, "").trim();
-  if (!name) return null;
-  return { amount, unit: /to taste/i.test(rest) ? "to taste" : unit, name, note };
-}
-
-function timerOf(text: string) {
-  const match = text.match(/(\d+)\s*-?\s*(?:minutes|minute|mins|min|m)\b/i);
-  return match ? match[1] : "";
 }

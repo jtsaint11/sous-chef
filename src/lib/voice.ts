@@ -1,24 +1,27 @@
 import { organizeSpeech, type OrganizedRecipe, type SpokenIngredient, type SpokenStep } from "@/lib/dictate";
+import { organizeNotes } from "@/lib/recipe-parse";
 
-export type VoiceDraft = OrganizedRecipe & { difficulty?: "easy" | "medium" | "chef" };
+export type VoiceDraft = OrganizedRecipe & { difficulty?: "easy" | "medium" | "chef"; cuisine?: string };
 
-const SYSTEM = `You are an experienced culinary editor. Rewrite a cook's spoken dictation into one clean recipe. Return only JSON with this shape:
-{"title":"string","description":"string","prepMinutes":0,"cookMinutes":0,"servings":4,"difficulty":"easy","tags":["weeknight"],"ingredients":[{"amount":"1","unit":"lb","name":"shrimp","prep":""}],"steps":[{"body":"Sear the shrimp until pink.","timerMinutes":3}]}
+const SYSTEM = `You organize pasted kitchen notes or a copied recipe into one clean recipe. Return only JSON:
+{"title":"string","description":"string","prepMinutes":0,"cookMinutes":0,"servings":4,"difficulty":"easy","cuisine":"","tags":["weeknight"],"ingredients":[{"amount":"1","unit":"lb","name":"shrimp","prep":""}],"steps":[{"body":"Sear the shrimp until pink.","timerMinutes":3}]}
 Rules:
-- Extract every ingredient mentioned anywhere, including ones named only in the middle of a step.
-- Deduplicate ingredients.
-- Leave amount and unit as empty strings when the cook was vague, such as some, a splash, or a squeeze. Use a real amount when they gave one, including a couple of tablespoons.
-- Units must be short: tsp, tbsp, cup, oz, lb, cloves, whole, pinch, g, ml, slice, bunch, or empty.
-- prep is a short style such as minced, or empty.
-- Rewrite steps. Remove filler such as um, like, okay so, and you know. Split run-on speech into short instructions that start with a verb. Keep heat, technique, and doneness.
-- timerMinutes is a number only when the cook named a duration, otherwise null.
-- description is one or two crisp sentences.
-- difficulty is easy, medium, or chef.
-- tags are lowercase words, at most 8.
+- Ignore blog preambles, ads, Jump to Recipe, nutrition tables, copyright footers, and emoji.
+- Extract a clean dish title and a 1-2 sentence description when present or clearly implied.
+- Convert times such as 1 hr 15 min to minutes. Detect servings, difficulty, and cuisine when mentioned.
+- difficulty is easy, medium, or chef. Treat hard as chef.
+- Parse every ingredient into its own row. Never drop an ingredient or mash two items into one row.
+- Keep Unicode fractions, mixed numbers, and ranges as written amounts. Keep parenthetical notes in prep.
+- If a section header says For the glaze, append (for glaze) to those ingredient names.
+- Normalize units to tsp, tbsp, cup, oz, lb, g, ml, cloves, pinch, bunch, slice, can, or empty. Plain counts such as 2 large eggs use amount 2, empty unit, name large eggs.
+- Expand shorthand: s&p is salt and black pepper, evoo is extra-virgin olive oil, 2lb chuck is 2 lb beef chuck roast.
+- Split dense instructions into ordered steps. Strip Step 1 and 1. prefixes. Keep temperatures, times, and doneness. Do not invent ingredients.
+- tags are lowercase, at most 8. cuisine is a short lowercase word or empty.
 - No markdown.`;
 
 export async function parseVoice(transcript: string): Promise<{ recipe: VoiceDraft; source: "ai" | "local" }> {
-  const local = organizeSpeech(transcript);
+  const notes = organizeNotes(transcript);
+  const local = notes.ingredients.length && notes.steps.length ? notes : organizeSpeech(transcript);
   try {
     const raw = await askModel(transcript);
     const recipe = raw ? sanitize(raw) : null;
@@ -67,7 +70,10 @@ function sanitize(raw: unknown): VoiceDraft | null {
   const ingredients = ingredientsOf(body.ingredients);
   const steps = stepsOf(body.steps);
   if (!ingredients.length || !steps.length) return null;
-  const difficulty = body.difficulty === "medium" || body.difficulty === "chef" ? body.difficulty : "easy";
+  const difficulty = body.difficulty === "medium" ? "medium" : body.difficulty === "chef" || body.difficulty === "hard" ? "chef" : "easy";
+  const cuisine = clip(body.cuisine, 24).toLowerCase();
+  const tags = tagsOf(body.tags);
+  if (cuisine && !tags.includes(cuisine) && tags.length < 8) tags.unshift(cuisine);
   return {
     title,
     description: clip(body.description, 400),
@@ -75,7 +81,8 @@ function sanitize(raw: unknown): VoiceDraft | null {
     cook: num(body.cookMinutes, 0, 1440),
     servings: num(body.servings, 1, 50) || 4,
     difficulty,
-    tags: tagsOf(body.tags),
+    cuisine,
+    tags,
     ingredients,
     steps,
   };

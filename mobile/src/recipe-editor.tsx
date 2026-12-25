@@ -11,6 +11,7 @@ import { clipsOf } from "./types";
 import { Button } from "./ui";
 import { MediaEditor, MediaReview, emptyMobileEdits, type MobileEdits } from "./media-editor";
 import { DictateCard } from "./dictate";
+import { NotesCard } from "./notes-card";
 
 type Ingredient = { amount: string; unit: string; name: string; note: string };
 type StepDraft = { body: string; timerSeconds: number | null; clips: { url: string; kind: "image" | "video" }[] };
@@ -108,6 +109,31 @@ export function RecipeEditor({
   const [editing, setEditing] = useState<{ uri: string; kind: "image" | "video" } | null>(null);
   const [queue, setQueue] = useState<{ uri: string; kind: "image" | "video" }[]>([]);
   const [progress, setProgress] = useState(0);
+  const [undo, setUndo] = useState<RecipeEditorValue | null>(null);
+  const [organized, setOrganized] = useState("");
+
+  function applyRecipe(recipe: { title: string; description: string; prep: number; cook: number; servings: number; difficulty?: "easy" | "medium" | "chef"; tags: string[]; ingredients: Ingredient[]; steps: { body: string; minutes: string }[] }) {
+    setUndo(value);
+    onChange({
+      ...value,
+      title: recipe.title && recipe.title !== "Untitled recipe" ? recipe.title : value.title,
+      description: recipe.description || value.description,
+      prepMinutes: String(recipe.prep || value.prepMinutes),
+      cookMinutes: String(recipe.cook || value.cookMinutes),
+      servings: String(recipe.servings || value.servings),
+      difficulty: recipe.difficulty === "medium" || recipe.difficulty === "chef" ? recipe.difficulty : value.difficulty,
+      tags: recipe.tags.length ? recipe.tags.join(", ") : value.tags,
+      ingredients: recipe.ingredients.length ? recipe.ingredients : value.ingredients,
+      steps: recipe.steps.length
+        ? recipe.steps.map((step) => ({
+            body: step.body,
+            timerSeconds: step.minutes ? Number(step.minutes) * 60 : null,
+            clips: [],
+          }))
+        : value.steps,
+    });
+    setOrganized(`Organized: ${recipe.title || "recipe"}, ${recipe.ingredients.length} ingredients, ${recipe.steps.length} steps`);
+  }
 
   function patch(next: Partial<RecipeEditorValue>) {
     onChange({ ...value, ...next });
@@ -200,28 +226,27 @@ export function RecipeEditor({
       {showBack ? <BackButton label="Cancel" /> : null}
       <Text style={styles.title}>{heading}</Text>
       {heading === "New recipe" ? (
-        <DictateCard
-          onOrganize={(recipe) => {
-            onChange({
-              ...value,
-              title: recipe.title,
-              description: recipe.description,
-              prepMinutes: String(recipe.prep || 15),
-              cookMinutes: String(recipe.cook || 0),
-              servings: String(recipe.servings || 4),
-              difficulty: recipe.difficulty === "medium" || recipe.difficulty === "chef" ? recipe.difficulty : value.difficulty,
-              tags: recipe.tags.length ? recipe.tags.join(", ") : value.tags,
-              ingredients: recipe.ingredients.length ? recipe.ingredients : value.ingredients,
-              steps: recipe.steps.length
-                ? recipe.steps.map((step) => ({
-                    body: step.body,
-                    timerSeconds: step.minutes ? Number(step.minutes) * 60 : null,
-                    clips: [],
-                  }))
-                : value.steps,
-            });
-          }}
-        />
+        <>
+          <DictateCard onOrganize={(recipe) => applyRecipe(recipe)} />
+          <NotesCard onOrganize={(recipe) => applyRecipe(recipe)} />
+          {organized ? (
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+              <Text style={{ flex: 1, color: colors.ink }}>{organized}</Text>
+              {undo ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    onChange(undo);
+                    setUndo(null);
+                    setOrganized("");
+                  }}
+                >
+                  <Text style={{ color: colors.accent, fontWeight: "700" }}>Undo</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+        </>
       ) : null}
       <TextInput style={styles.input} placeholder="Title" placeholderTextColor={colors.muted} value={value.title} onChangeText={(title) => patch({ title })} />
       <TextInput style={[styles.input, styles.area]} multiline placeholder="Story" placeholderTextColor={colors.muted} value={value.description} onChangeText={(description) => patch({ description })} />
