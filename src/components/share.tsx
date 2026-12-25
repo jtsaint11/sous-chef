@@ -25,6 +25,11 @@ export function SaveButton({
 }) {
   const [open, setOpen] = useState(false);
   const [on, setOn] = useState(saved);
+  const [seenSaved, setSeenSaved] = useState(saved);
+  if (seenSaved !== saved) {
+    setSeenSaved(saved);
+    setOn(saved);
+  }
   const [pop, setPop] = useState(false);
   const router = useRouter();
 
@@ -168,6 +173,7 @@ function SendSheet({ targetType, targetId, onClose }: { targetType: "post" | "re
   const [picked, setPicked] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     void fetch("/api/cooks")
@@ -180,10 +186,14 @@ function SendSheet({ targetType, targetId, onClose }: { targetType: "post" | "re
 
   async function send() {
     if (!picked.length) return;
-    await act({ type: "send", usernames: picked, body: note, shareType: targetType, shareId: targetId });
-    setSent(true);
-    tap(8);
-    window.setTimeout(onClose, 700);
+    try {
+      await act({ type: "send", usernames: picked, body: note, shareType: targetType, shareId: targetId });
+      setSent(true);
+      tap(8);
+      window.setTimeout(onClose, 700);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send that.");
+    }
   }
 
   return createPortal(
@@ -210,6 +220,7 @@ function SendSheet({ targetType, targetId, onClose }: { targetType: "post" | "re
           ))}
         </ul>
         <textarea className="field mt-3 min-h-16" maxLength={500} placeholder="We have to make this tonight" value={note} onChange={(event) => setNote(event.target.value)} />
+        {error ? <p className="mt-2 text-sm text-terra">{error}</p> : null}
         <button type="button" className="btn btn-primary mt-3 w-full" disabled={!picked.length || sent} onClick={() => void send()}>
           {sent ? "Sent" : "Send"}
         </button>

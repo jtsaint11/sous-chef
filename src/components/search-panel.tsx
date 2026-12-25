@@ -163,7 +163,8 @@ function PeopleList({ people, onFollow }: { people: SearchPerson[]; onFollow: (u
                 className="btn btn-ghost"
                 onClick={() => {
                   const next = !person.following;
-                  void act({ type: next ? "follow" : "unfollow", username: person.username }).then(() => onFollow(person.username, next));
+                  onFollow(person.username, next);
+                  void act({ type: next ? "follow" : "unfollow", username: person.username }).catch(() => onFollow(person.username, !next));
                 }}
               >
                 {person.following ? "Following" : "Follow"}

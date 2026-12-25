@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { Bell, MessageCircle, Search } from "lucide-react-native";
 import { SendButton } from "../../src/send";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { api } from "../../src/api";
 import { refreshUnreadCount, useUnreadCount } from "../../src/notifications";
@@ -17,8 +17,6 @@ import { SaveBook, saveHaptic } from "../../src/save-book";
 import { onHomeRefresh } from "../../src/home-refresh";
 
 function ago(iso?: string) {
-  const { colors } = useTheme();
-  const styles = makeStyles(colors);
   if (!iso) return "";
   const diff = Date.now() - new Date(iso).getTime();
   const minutes = Math.round(diff / 60000);
@@ -32,14 +30,10 @@ function ago(iso?: string) {
 }
 
 function kicker(tags?: string[]) {
-  const { colors } = useTheme();
-  const styles = makeStyles(colors);
   return (tags ?? []).slice(0, 2).map((tag) => tag.replace(/-/g, " ").toUpperCase()).join(" · ");
 }
 
 function metaLine(item: FeedItem) {
-  const { colors } = useTheme();
-  const styles = makeStyles(colors);
   const parts = [
     item.prepMinutes ? `${item.prepMinutes}m prep` : null,
     item.cookMinutes ? `${item.cookMinutes}m cook` : null,
@@ -63,16 +57,21 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const list = useRef<FlatList<FeedItem>>(null);
 
+  const request = useRef(0);
   const load = useCallback(async () => {
+    const ticket = ++request.current;
+    const wanted = tab;
     try {
       const [data, tray] = await Promise.all([
-        api<{ items: FeedItem[] }>(`/api/mobile/feed?tab=${tab}`),
+        api<{ items: FeedItem[] }>(`/api/mobile/feed?tab=${wanted}`),
         api<BiteTrayData>("/api/mobile/bites"),
       ]);
+      if (ticket !== request.current) return;
       setItems(data.items);
       setBites(tray);
       setError("");
     } catch (err) {
+      if (ticket !== request.current) return;
       setError(err instanceof Error ? err.message : "Could not load the feed.");
     }
   }, [tab]);
@@ -97,7 +96,6 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       if (user) void refreshUnreadCount();
-      list.current?.scrollToOffset({ offset: 0, animated: true });
       void load();
     }, [user, load]),
   );
@@ -146,13 +144,17 @@ export default function HomeScreen() {
         ItemSeparatorComponent={() => <View style={{ height: 16 }} />}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refreshHome()} />}
         ListHeaderComponent={<BitesTray tray={bites} signedIn={Boolean(user)} />}
+        initialNumToRender={4}
+        maxToRenderPerBatch={4}
+        windowSize={7}
+        removeClippedSubviews
         renderItem={({ item }) => <FeedCard item={item} signedIn={Boolean(user)} onChange={load} />}
       />
     </View>
   );
 }
 
-function FeedCard({ item, signedIn, onChange }: { item: FeedItem; signedIn: boolean; onChange: () => Promise<void> }) {
+const FeedCard = memo(function FeedCard({ item, signedIn, onChange }: { item: FeedItem; signedIn: boolean; onChange: () => Promise<void> }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   const ink = colors.ink;
@@ -164,6 +166,11 @@ function FeedCard({ item, signedIn, onChange }: { item: FeedItem; signedIn: bool
   const [likes, setLikes] = useState(item.likeCount);
   const [saved, setSaved] = useState(item.bookmarked);
   const lastTap = useRef(0);
+  useEffect(() => {
+    setLiked(item.liked);
+    setLikes(item.likeCount);
+    setSaved(item.bookmarked);
+  }, [item.bookmarked, item.likeCount, item.liked]);
   const slides: Slide[] = item.media.length ? item.media : [{ url: item.image, kind: "image" }];
   const recipeHref = item.recipeSlug ? `/recipe/${item.recipeSlug}` : `/user/${item.username}`;
   const detailHref = item.kind === "recipe" && item.recipeSlug ? `/recipe/${item.recipeSlug}` : item.recipeSlug ? `/recipe/${item.recipeSlug}` : `/user/${item.username}`;
@@ -171,19 +178,30 @@ function FeedCard({ item, signedIn, onChange }: { item: FeedItem; signedIn: bool
   async function like(force?: boolean) {
     if (!signedIn) return;
     const on = force ?? !liked;
+    const previousLiked = liked;
+    const previousLikes = likes;
     setLiked(on);
     setLikes((count) => Math.max(0, count + (on === liked ? 0 : on ? 1 : -1)));
     likeHaptic(on);
-    await api("/api/mobile/like", { method: "POST", body: JSON.stringify({ targetType: item.kind, targetId: item.id, on }) });
-    await onChange();
+    try {
+      await api("/api/mobile/like", { method: "POST", body: JSON.stringify({ targetType: item.kind, targetId: item.id, on }) });
+    } catch {
+      setLiked(previousLiked);
+      setLikes(previousLikes);
+    }
   }
 
   async function save() {
     if (!signedIn) return;
     const on = !saved;
+    const previous = saved;
     setSaved(on);
     saveHaptic(on);
-    await api("/api/mobile/save", { method: "POST", body: JSON.stringify({ targetType: item.kind, targetId: item.id, on }) });
+    try {
+      await api("/api/mobile/save", { method: "POST", body: JSON.stringify({ targetType: item.kind, targetId: item.id, on }) });
+    } catch {
+      setSaved(previous);
+    }
   }
 
   function onPhoto() {
@@ -253,7 +271,7 @@ function FeedCard({ item, signedIn, onChange }: { item: FeedItem; signedIn: bool
       </View>
     </View>
   );
-}
+});
 
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   return StyleSheet.create({
@@ -285,8 +303,8 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   cook: { backgroundColor: colors.button, paddingVertical: 7, paddingHorizontal: 14, borderRadius: 8 },
   cookText: { color: colors.buttonText, fontSize: 12.5, fontWeight: "600" },
   actions: { flexDirection: "row", alignItems: "center", gap: 4, borderTopWidth: 1, borderTopColor: colors.line, paddingHorizontal: 8, paddingVertical: 4 },
-  action: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
-  countAction: { minHeight: 36, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 6 },
+  action: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  countAction: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 6 },
   count: { color: colors.ink, fontSize: 13, fontWeight: "600" },
   });
 }

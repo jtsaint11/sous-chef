@@ -8,7 +8,7 @@ import { Button } from "../../src/ui";
 import { Image } from "expo-image";
 
 type Collection = { id: string; name: string; count: number; covers: string[] };
-type Saved = { kind: string; id: string; title: string; image: string; href: string; note: string };
+type Saved = { kind: string; id: string; title: string; image: string; href: string; note: string; username: string };
 type OwnRecipe = { id: string; slug: string; title: string; image: string; video: boolean };
 
 export default function CookbookScreen() {
@@ -65,7 +65,7 @@ export default function CookbookScreen() {
       <Text style={styles.section}>Saved</Text>
       <View style={styles.grid}>
         {saved.map((item) => (
-          <Pressable key={`${item.kind}-${item.id}`} style={styles.tile} onPress={() => router.push(item.href.startsWith("/recipes/") ? `/recipe/${item.href.slice(9)}` : `/user`)}>
+          <Pressable key={`${item.kind}-${item.id}`} style={styles.tile} onPress={() => router.push(item.href.startsWith("/recipes/") ? `/recipe/${item.href.slice(9)}` : `/user/${item.username}`)}>
             <Image source={{ uri: mediaUrl(item.image) }} style={styles.image} contentFit="cover" />
             <Text numberOfLines={2} style={styles.tileTitle}>{item.title}</Text>
           </Pressable>

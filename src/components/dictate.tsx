@@ -26,7 +26,6 @@ export function DictatePanel({ onOrganize }: { onOrganize: (recipe: OrganizedRec
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [interim, setInterim] = useState("");
-  const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const recognition = useRef<SpeechRecognitionLike | null>(null);
@@ -104,18 +103,16 @@ export function DictatePanel({ onOrganize }: { onOrganize: (recipe: OrganizedRec
       const recipe = res.ok && data.recipe?.title ? data.recipe : organizeSpeech(spoken);
       const source = res.ok && data.source === "ai" ? "ai" : "local";
       onOrganize(recipe, source, source === "ai" ? data.recipe?.difficulty : undefined);
-      setNote(source === "ai" ? "Organized with Sous Chef AI" : "Organized locally — add an API key to enable AI rewrite");
     } catch {
       const recipe = organizeSpeech(spoken);
       onOrganize(recipe, "local");
-      setNote("Organized locally — add an API key to enable AI rewrite");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <section className="overflow-hidden rounded-[1.75rem] border border-line bg-white shadow-[0_12px_32px_rgba(70,40,20,0.06)]">
+    <section className="overflow-hidden rounded-[1.75rem] border border-line bg-paper shadow-[0_12px_32px_rgba(70,40,20,0.06)]">
       <button type="button" className="flex w-full items-center gap-3 px-4 py-3 text-left" onClick={() => setOpen((value) => !value)}>
         <span className="grid h-11 w-11 place-items-center rounded-full bg-[#1A1715] text-white">
           <MicIcon size={20} />
@@ -157,7 +154,6 @@ export function DictatePanel({ onOrganize }: { onOrganize: (recipe: OrganizedRec
           <button type="button" className="btn btn-olive" disabled={busy} onClick={() => void organize()}>
             {busy ? "Organizing..." : "Organize into recipe"}
           </button>
-          {note ? <p className="rounded-2xl bg-[#F6F1EA] px-3 py-2 text-sm">{note}</p> : null}
           {error ? <p className="text-sm text-terra">{error}</p> : null}
         </div>
       ) : null}

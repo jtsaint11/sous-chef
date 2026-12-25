@@ -23,8 +23,6 @@ type Note = {
 };
 
 function ago(iso: string) {
-  const { colors } = useTheme();
-  const styles = makeStyles(colors);
   const diff = Date.now() - new Date(iso).getTime();
   const minutes = Math.round(diff / 60000);
   if (minutes < 1) return "just now";

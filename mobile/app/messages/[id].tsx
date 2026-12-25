@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { api, mediaUrl } from "../../src/api";
 import { useTheme, fonts } from "../../src/theme";
 import { BackButton, useScreenTop } from "../../src/back-button";
@@ -37,10 +37,11 @@ export default function ThreadScreen() {
 
   function openShare(share: Share) {
     if (share.href.startsWith("/recipes/")) router.push(`/recipe/${share.href.slice("/recipes/".length)}`);
+    else if (share.href.startsWith("/u/")) router.push(`/user/${share.href.slice(3)}`);
   }
 
   return (
-    <View style={[styles.page, { paddingTop: top }]}>
+    <KeyboardAvoidingView style={[styles.page, { paddingTop: top }]} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <BackButton label="Messages" />
       <Text style={styles.title}>{thread?.displayName ?? "Conversation"}</Text>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 8, paddingBottom: 16 }}>
@@ -61,7 +62,7 @@ export default function ThreadScreen() {
       </ScrollView>
       <TextInput style={styles.input} placeholder="Write a message" placeholderTextColor={colors.muted} value={body} onChangeText={setBody} />
       <Button label="Send" onPress={() => void send()} />
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

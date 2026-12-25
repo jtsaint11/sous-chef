@@ -33,6 +33,14 @@ export function FeedCard({ item, signedIn }: { item: FeedItem; signedIn: boolean
   const [likes, setLikes] = useState(item.likeCount);
   const [pop, setPop] = useState(false);
   const [saved, setSaved] = useState(item.bookmarked);
+  const stamp = `${item.liked}:${item.likeCount}:${item.bookmarked}`;
+  const [seen, setSeen] = useState(stamp);
+  if (seen !== stamp) {
+    setSeen(stamp);
+    setLiked(item.liked);
+    setLikes(item.likeCount);
+    setSaved(item.bookmarked);
+  }
   const lastTap = useRef(0);
   const navTimer = useRef(0);
   const card = useRef<HTMLElement>(null);
@@ -48,6 +56,8 @@ export function FeedCard({ item, signedIn }: { item: FeedItem; signedIn: boolean
     }
     const next = forceOn ? true : !liked;
     if (next === liked && forceOn) return;
+    const previousLiked = liked;
+    const previousLikes = likes;
     setLiked(next);
     setLikes((count) => Math.max(0, count + (next ? 1 : -1)));
     if (next) {
@@ -57,8 +67,8 @@ export function FeedCard({ item, signedIn }: { item: FeedItem; signedIn: boolean
     try {
       await act({ type: next ? "like" : "unlike", targetType: item.kind, targetId: item.id });
     } catch {
-      setLiked(liked);
-      setLikes(item.likeCount);
+      setLiked(previousLiked);
+      setLikes(previousLikes);
     }
   }
 

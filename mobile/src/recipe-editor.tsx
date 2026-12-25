@@ -10,6 +10,7 @@ import type { DraftSlide, Recipe } from "./types";
 import { clipsOf } from "./types";
 import { Button } from "./ui";
 import { MediaEditor, MediaReview, emptyMobileEdits, type MobileEdits } from "./media-editor";
+import { DictateCard } from "./dictate";
 
 type Ingredient = { amount: string; unit: string; name: string; note: string };
 type StepDraft = { body: string; timerSeconds: number | null; clips: { url: string; kind: "image" | "video" }[] };
@@ -198,6 +199,30 @@ export function RecipeEditor({
     <ScrollView style={styles.page} contentContainerStyle={[styles.content, { paddingTop: top }]}>
       {showBack ? <BackButton label="Cancel" /> : null}
       <Text style={styles.title}>{heading}</Text>
+      {heading === "New recipe" ? (
+        <DictateCard
+          onOrganize={(recipe) => {
+            onChange({
+              ...value,
+              title: recipe.title,
+              description: recipe.description,
+              prepMinutes: String(recipe.prep || 15),
+              cookMinutes: String(recipe.cook || 0),
+              servings: String(recipe.servings || 4),
+              difficulty: recipe.difficulty === "medium" || recipe.difficulty === "chef" ? recipe.difficulty : value.difficulty,
+              tags: recipe.tags.length ? recipe.tags.join(", ") : value.tags,
+              ingredients: recipe.ingredients.length ? recipe.ingredients : value.ingredients,
+              steps: recipe.steps.length
+                ? recipe.steps.map((step) => ({
+                    body: step.body,
+                    timerSeconds: step.minutes ? Number(step.minutes) * 60 : null,
+                    clips: [],
+                  }))
+                : value.steps,
+            });
+          }}
+        />
+      ) : null}
       <TextInput style={styles.input} placeholder="Title" placeholderTextColor={colors.muted} value={value.title} onChangeText={(title) => patch({ title })} />
       <TextInput style={[styles.input, styles.area]} multiline placeholder="Story" placeholderTextColor={colors.muted} value={value.description} onChangeText={(description) => patch({ description })} />
       <View style={styles.row}>

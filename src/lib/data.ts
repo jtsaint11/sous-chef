@@ -605,7 +605,7 @@ export async function getProfile(username: string, viewer: SessionUser | null) {
     followerCount: asNum(row.followers),
     followingCount: asNum(row.following_count),
     recipeCount: asNum(row.recipe_count),
-    postCount: asNum(row.recipe_count),
+    postCount: asNum(row.cooked_count),
     cookedCount: asNum(row.cooked_count),
     following: asFlag(row.following),
     blockedByMe: asFlag(row.blocked_by_me),
@@ -670,7 +670,7 @@ export async function getNotifications(userId: string): Promise<NotificationItem
       id: String(row.id),
       kind: String(row.kind),
       href,
-      mobileHref: mobileNotificationHref(href, row.recipe_slug ? String(row.recipe_slug) : null),
+      mobileHref: mobileNotificationHref(href, row.recipe_slug ? String(row.recipe_slug) : null, row.username ? String(row.username) : null),
       message: String(row.message),
       createdAt: asIso(row.created_at),
       read: row.read_at != null,
@@ -683,11 +683,12 @@ export async function getNotifications(userId: string): Promise<NotificationItem
   });
 }
 
-function mobileNotificationHref(href: string, recipeSlug: string | null) {
+function mobileNotificationHref(href: string, recipeSlug: string | null, username: string | null) {
   if (href.startsWith("/recipes/")) return `/recipe/${href.slice("/recipes/".length)}`;
   if (href.startsWith("/u/")) return `/user/${href.slice("/u/".length)}`;
   if (href.startsWith("/messages/")) return href;
   if (href.startsWith("/p/") && recipeSlug) return `/recipe/${recipeSlug}`;
+  if (href.startsWith("/p/") && username) return `/user/${username}`;
   return "/notifications";
 }
 
