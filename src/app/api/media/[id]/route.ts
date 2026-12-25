@@ -6,11 +6,11 @@ import { ensurePlayable } from "@/lib/poster";
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const loaded = await loadMeta(ctx);
   if (!loaded) return new Response("Not found", { status: 404 });
-  const { id, mime, size } = loaded;
+  const { id, mime, size, ready } = loaded;
   const etag = `"${id}-${size}"`;
   const rangeHeader = req.headers.get("range");
   if (!rangeHeader && req.headers.get("if-none-match") === etag) {
-    return new Response(null, { status: 304, headers: cacheHeaders(mime, size, etag) });
+    return new Response(null, { status: 304, headers: cacheHeaders(mime, size, etag, ready) });
   }
   const range = parseRange(rangeHeader, size);
   if (rangeHeader && !range) {
@@ -28,7 +28,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   );
   const bytes = toBytes(row?.bytes);
   if (bytes.byteLength === 0) return new Response("Not found", { status: 404 });
-  const headers = cacheHeaders(mime, bytes.byteLength, etag);
+  const headers = cacheHeaders(mime, bytes.byteLength, etag, ready);
   if (range) headers.set("content-range", `bytes ${start}-${start + bytes.byteLength - 1}/${size}`);
   return new Response(new Uint8Array(bytes), { status: range ? 206 : 200, headers });
 }
@@ -41,7 +41,7 @@ export async function HEAD(req: Request, ctx: { params: Promise<{ id: string }> 
   if (req.headers.has("range") && !range) {
     return new Response(null, { status: 416, headers: { "content-range": `bytes */${loaded.size}`, "accept-ranges": "bytes" } });
   }
-  const headers = cacheHeaders(loaded.mime, range ? range.end - range.start + 1 : loaded.size, etag);
+  const headers = cacheHeaders(loaded.mime, range ? range.end - range.start + 1 : loaded.size, etag, loaded.ready);
   if (range) headers.set("content-range", `bytes ${range.start}-${range.end}/${loaded.size}`);
   return new Response(null, { status: range ? 206 : 200, headers });
 }
@@ -50,21 +50,23 @@ async function loadMeta(ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   if (!/^med_[a-f0-9]{32}$/.test(id)) return null;
   await prepareDb();
-  void ensurePlayable(id);
-  const meta = await one<{ mime: string; size: number }>(
-    `select mime, octet_length(bytes)::int as size from media where id = $1`,
+  const before = await one<{ mime: string }>(`select mime from media where id = $1`, [id]);
+  if (before?.mime.startsWith("video/")) await ensurePlayable(id);
+  const meta = await one<{ mime: string; size: number; playback_ready: boolean }>(
+    `select mime, octet_length(bytes)::int as size, playback_ready from media where id = $1`,
     [id],
   );
   if (!meta || meta.size <= 0) return null;
-  return { id, mime: meta.mime, size: Number(meta.size) };
+  const video = meta.mime.startsWith("video/");
+  return { id, mime: meta.mime, size: Number(meta.size), ready: !video || (meta.playback_ready && meta.mime === "video/mp4") };
 }
 
-function cacheHeaders(mime: string, length: number, etag: string) {
+function cacheHeaders(mime: string, length: number, etag: string, ready = true) {
   return new Headers({
     "content-type": mime,
     "content-length": String(length),
     "accept-ranges": "bytes",
-    "cache-control": "public, max-age=31536000, immutable",
+    "cache-control": ready ? "public, max-age=300, must-revalidate" : "no-store",
     etag,
     "x-content-type-options": "nosniff",
   });

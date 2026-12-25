@@ -6,7 +6,11 @@ const TOKEN_KEY = "souschef.session";
 export function mediaUrl(path: string) {
   if (!path) return "";
   if (/^(https?|file|content|ph):\/\//.test(path)) return path;
-  return `${API}${path.startsWith("/") ? path : `/${path}`}`;
+  const resolved = path.startsWith("/") ? path : `/${path}`;
+  if (resolved.startsWith("/api/media/") && !/[?&]v=/.test(resolved)) {
+    return `${API}${resolved}${resolved.includes("?") ? "&" : "?"}v=sdr2`;
+  }
+  return `${API}${resolved}`;
 }
 
 export async function readToken() {
