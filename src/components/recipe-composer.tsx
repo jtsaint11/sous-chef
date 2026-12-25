@@ -807,7 +807,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
       </section>
 
       <div className="h-16" aria-hidden />
-      <div className="sticky -bottom-6 z-30 -mx-4 flex items-center justify-between gap-3 bg-bg px-4 py-2 md:bottom-0 md:mx-0 md:rounded-full md:px-3">
+      <div className="sticky -bottom-6 z-30 -mx-4 flex items-center justify-between gap-3 bg-bg px-4 py-2 after:absolute after:inset-x-0 after:top-full after:h-10 after:bg-bg md:bottom-0 md:mx-0 md:rounded-full md:px-3 md:after:hidden relative">
         <p className="min-w-0 text-xs font-semibold text-muted">
           {slides.length ? `${slides.length} media` : "No media"} · {namedIngredients.length} ingredients · {readySteps.length} steps
           {error ? <span className="mt-0.5 block text-terra">{error}</span> : null}
