@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import { MessageCircle, Settings, Share } from "lucide-react-native";
+import { Image as ImageIcon, MessageCircle, Settings, Share } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Share as NativeShare, StyleSheet, Text, View } from "react-native";
 import { API, api, mediaUrl, posterUrl } from "./api";
@@ -15,6 +15,7 @@ export type CreatorProfile = {
   displayName: string;
   bio: string;
   avatarUrl: string;
+  coverUrl?: string;
   neighborhood?: string;
   role?: string;
   following?: boolean;
@@ -29,7 +30,7 @@ export type CreatorProfile = {
   recipes: { id: string; slug: string; title: string; image: string; video?: boolean; remixed?: boolean; likeCount?: number }[];
 };
 
-type SavedCard = { id: string; title: string; image: string; href: string };
+type SavedCard = { id: string; title: string; image: string; href: string; video?: boolean };
 
 export function ProfileScreen({ username, own = false }: { username: string; own?: boolean }) {
   const { colors, scheme } = useTheme();
@@ -92,21 +93,33 @@ export function ProfileScreen({ username, own = false }: { username: string; own
   }
 
   const cover = profile?.recipes[0];
-  const coverUri = cover ? (cover.video ? posterUrl(cover.image) || mediaUrl(cover.image) : mediaUrl(cover.image)) : "";
+  const washUri = cover ? (cover.video ? posterUrl(cover.image) || mediaUrl(cover.image) : mediaUrl(cover.image)) : "";
+  const headerUri = profile?.coverUrl ? mediaUrl(profile.coverUrl) : "";
   const recipeCount = profile?.recipeCount ?? profile?.recipes.length ?? 0;
   const followers = profile?.followerCount ?? profile?.followers ?? 0;
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
       <View style={[styles.hero, { paddingTop: top }]}>
-        {coverUri ? <Image source={{ uri: coverUri }} style={styles.cover} contentFit="cover" blurRadius={18} /> : <View style={styles.wash} />}
-        <View style={styles.scrim} />
+        {headerUri ? (
+          <Image source={{ uri: headerUri }} style={styles.header} contentFit="cover" />
+        ) : washUri ? (
+          <Image source={{ uri: washUri }} style={styles.cover} contentFit="cover" blurRadius={18} />
+        ) : (
+          <View style={styles.wash} />
+        )}
+        <View style={headerUri ? styles.headerScrim : styles.scrim} />
         <View style={styles.heroBar}>
           {own ? <View /> : <BackButton />}
           {self ? (
-            <Pressable accessibilityLabel="Settings" onPress={() => router.push("/settings")} style={styles.iconBtn}>
-              <Settings size={18} color={colors.ink} />
-            </Pressable>
+            <View style={styles.heroActions}>
+              <Pressable accessibilityLabel="Change header photo" onPress={() => router.push("/edit-profile")} style={styles.iconBtn}>
+                <ImageIcon size={18} color={colors.ink} />
+              </Pressable>
+              <Pressable accessibilityLabel="Settings" onPress={() => router.push("/settings")} style={styles.iconBtn}>
+                <Settings size={18} color={colors.ink} />
+              </Pressable>
+            </View>
           ) : (
             <Pressable accessibilityLabel="Share profile" onPress={() => void share()} style={styles.iconBtn}>
               <Share size={18} color={colors.ink} />
@@ -120,11 +133,16 @@ export function ProfileScreen({ username, own = false }: { username: string; own
       {profile ? (
         <>
           <View style={styles.identity}>
-            <View style={styles.ringOuter}>
+            <Pressable
+              disabled={!self}
+              accessibilityLabel={self ? "Edit profile photo" : undefined}
+              onPress={() => self && router.push("/edit-profile")}
+              style={styles.ringOuter}
+            >
               <View style={styles.ringInner}>
                 <Avatar name={profile.displayName} uri={profile.avatarUrl} size={92} />
               </View>
-            </View>
+            </Pressable>
             <Text style={styles.title}>{profile.displayName}</Text>
             <Text style={styles.handle}>@{profile.username}</Text>
             {profile.role === "chef" || profile.neighborhood ? (
@@ -159,7 +177,7 @@ export function ProfileScreen({ username, own = false }: { username: string; own
             {self ? (
               <>
                 <View style={styles.actionGrow}>
-                  <Button label="Edit Profile" tone="ghost" onPress={() => router.push("/settings")} />
+                  <Button label="Edit Profile" tone="ghost" onPress={() => router.push("/edit-profile")} />
                 </View>
                 <Pressable accessibilityLabel="Share profile" onPress={() => void share()} style={styles.sharePill}>
                   <Share size={16} color={colors.ink} />
@@ -206,6 +224,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"], scheme: "ligh
     content: { paddingBottom: 48 },
     hero: { height: 168, overflow: "hidden", backgroundColor: colors.chip },
     cover: { ...StyleSheet.absoluteFill, transform: [{ scale: 1.12 }] },
+    header: { ...StyleSheet.absoluteFill },
     wash: {
       ...StyleSheet.absoluteFill,
       backgroundColor: scheme === "dark" ? "#2A211C" : "#F3E4D6",
@@ -214,7 +233,12 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"], scheme: "ligh
       ...StyleSheet.absoluteFill,
       backgroundColor: scheme === "dark" ? "rgba(18,17,16,0.28)" : "rgba(250,249,246,0.22)",
     },
+    headerScrim: {
+      ...StyleSheet.absoluteFill,
+      backgroundColor: scheme === "dark" ? "rgba(18,17,16,0.38)" : "rgba(20,20,19,0.22)",
+    },
     heroBar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 12 },
+    heroActions: { flexDirection: "row", alignItems: "center", gap: 8 },
     iconBtn: {
       width: 40,
       height: 40,

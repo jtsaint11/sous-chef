@@ -33,6 +33,7 @@ function ThemedStack() {
           <Stack.Screen name="user/[username]/follows" />
           <Stack.Screen name="cookbook/[id]" />
           <Stack.Screen name="settings" />
+          <Stack.Screen name="edit-profile" />
           <Stack.Screen name="search" />
           <Stack.Screen name="notifications" />
           <Stack.Screen name="bites/new" options={{ presentation: "fullScreenModal", statusBarStyle: "light" }} />

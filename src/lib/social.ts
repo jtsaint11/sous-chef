@@ -151,6 +151,7 @@ export type SavedItem = {
   id: string;
   title: string;
   image: string;
+  video: boolean;
   href: string;
   minutes: number;
   tags: string[];
@@ -244,6 +245,18 @@ export async function listSaved(userId: string, collectionId?: string): Promise<
         `select i.target_type as kind, i.target_id as id, i.note,
             case when i.target_type = 'recipe' then r.title else coalesce(pr.title, 'A dish') end as title,
             case when i.target_type = 'recipe' then r.cover_url else p.photo_url end as image,
+            (
+              case
+                when r.id is not null then (
+                  exists (select 1 from gallery g where g.target_type = 'recipe' and g.target_id = r.id and g.position = 1 and g.kind = 'video')
+                  or r.cover_url ~* '\\.(mp4|mov|m4v|webm|3gp)$'
+                )
+                else (
+                  exists (select 1 from gallery g where g.target_type = 'post' and g.target_id = p.id and g.position = 1 and g.kind = 'video')
+                  or coalesce(p.photo_url, '') ~* '\\.(mp4|mov|m4v|webm|3gp)$'
+                )
+              end
+            ) as cover_video,
             case when i.target_type = 'recipe' then '/recipes/' || r.slug else '/p/' || p.id end as href,
             coalesce(r.prep_minutes + r.cook_minutes, pr.prep_minutes + pr.cook_minutes, 0) as minutes,
             coalesce((select string_agg(t.tag, ',' order by t.tag) from recipe_tags t where t.recipe_id = coalesce(r.id, p.recipe_id)), '') as tags,
@@ -262,6 +275,18 @@ export async function listSaved(userId: string, collectionId?: string): Promise<
         `select b.target_type as kind, b.target_id as id, '' as note,
             case when b.target_type = 'recipe' then r.title else coalesce(pr.title, 'A dish') end as title,
             case when b.target_type = 'recipe' then r.cover_url else p.photo_url end as image,
+            (
+              case
+                when r.id is not null then (
+                  exists (select 1 from gallery g where g.target_type = 'recipe' and g.target_id = r.id and g.position = 1 and g.kind = 'video')
+                  or r.cover_url ~* '\\.(mp4|mov|m4v|webm|3gp)$'
+                )
+                else (
+                  exists (select 1 from gallery g where g.target_type = 'post' and g.target_id = p.id and g.position = 1 and g.kind = 'video')
+                  or coalesce(p.photo_url, '') ~* '\\.(mp4|mov|m4v|webm|3gp)$'
+                )
+              end
+            ) as cover_video,
             case when b.target_type = 'recipe' then '/recipes/' || r.slug else '/p/' || p.id end as href,
             coalesce(r.prep_minutes + r.cook_minutes, pr.prep_minutes + pr.cook_minutes, 0) as minutes,
             coalesce((select string_agg(t.tag, ',' order by t.tag) from recipe_tags t where t.recipe_id = coalesce(r.id, p.recipe_id)), '') as tags,
@@ -284,6 +309,7 @@ function mapSaved(row: Record<string, unknown>): SavedItem {
     id: String(row.id),
     title: String(row.title ?? "A dish"),
     image: String(row.image ?? ""),
+    video: asFlag(row.cover_video),
     href: String(row.href ?? "/"),
     minutes: asNum(row.minutes),
     tags: String(row.tags ?? "")
