@@ -1,11 +1,12 @@
 import { useKeepAwake } from "expo-keep-awake";
 import { useLocalSearchParams } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../../src/api";
 import { BackButton, useScreenTop } from "../../../src/back-button";
-import { useTheme, fonts } from "../../../src/theme";
+import { useLightStatusBar, useTheme, fonts } from "../../../src/theme";
 import { StepClipReel } from "../../../src/step-clip";
 import { clipsOf, type Recipe } from "../../../src/types";
 import { prefetchClip, prefetchRecipeClips } from "../../../src/video-cache";
@@ -20,6 +21,7 @@ export default function CookScreen() {
   const [index, setIndex] = useState(0);
   const top = useScreenTop();
   const insets = useSafeAreaInsets();
+  useLightStatusBar();
 
   useEffect(() => {
     api<{ recipe: Recipe }>(`/api/mobile/recipes/${slug}`)
@@ -44,6 +46,7 @@ export default function CookScreen() {
 
   return (
     <View style={[styles.page, { paddingTop: top }]}>
+      <StatusBar style="light" />
       <View style={styles.top}>
         <View style={styles.side}>
           <BackButton label="Back" tone="cook" flush />

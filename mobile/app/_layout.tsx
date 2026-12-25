@@ -3,6 +3,7 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+import { StatusBar as RNStatusBar } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SessionProvider } from "../src/session";
 import { ThemeProvider, useTheme } from "../src/theme";
@@ -11,15 +12,19 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 function ThemedStack() {
   const { colors, scheme } = useTheme();
+  const isDark = scheme === "dark";
+  useEffect(() => {
+    RNStatusBar.setBarStyle(isDark ? "light-content" : "dark-content", true);
+  }, [isDark]);
   return (
     <>
-      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}>
+      <StatusBar style={isDark ? "light" : "dark"} />
+      <Stack screenOptions={{ headerShown: false, statusBarStyle: isDark ? "light" : "dark", contentStyle: { backgroundColor: colors.paper } }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="sign-in" />
           <Stack.Screen name="sign-up" />
           <Stack.Screen name="recipe/[slug]" />
-          <Stack.Screen name="recipe/[slug]/cook" />
+          <Stack.Screen name="recipe/[slug]/cook" options={{ statusBarStyle: "light" }} />
           <Stack.Screen name="recipe/[slug]/edit" />
           <Stack.Screen name="messages/[id]" />
           <Stack.Screen name="user/[username]" />
@@ -28,8 +33,8 @@ function ThemedStack() {
           <Stack.Screen name="settings" />
           <Stack.Screen name="search" />
           <Stack.Screen name="notifications" />
-          <Stack.Screen name="bites/new" options={{ presentation: "fullScreenModal" }} />
-          <Stack.Screen name="bites/[username]" options={{ presentation: "fullScreenModal" }} />
+          <Stack.Screen name="bites/new" options={{ presentation: "fullScreenModal", statusBarStyle: "light" }} />
+          <Stack.Screen name="bites/[username]" options={{ presentation: "fullScreenModal", statusBarStyle: "light" }} />
       </Stack>
     </>
   );
