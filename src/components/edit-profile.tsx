@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { BlockButton, FollowButton } from "@/components/engage";
-import { CloseIcon, MessageIcon, MinusIcon, PlusIcon, SettingsIcon } from "@/components/icons";
+import { CloseIcon, ImageIcon, MessageIcon, MinusIcon, PlusIcon, SettingsIcon } from "@/components/icons";
 import { ShareProfile } from "@/components/share-profile";
 import { Avatar, Badge } from "@/components/ui";
 import { act } from "@/lib/client";
@@ -24,6 +24,7 @@ export function ProfileHeader({
   hue,
   role,
   avatarUrl,
+  headerUrl = "",
   isSelf,
   following,
   signedIn,
@@ -39,6 +40,7 @@ export function ProfileHeader({
   hue: number;
   role: Role;
   avatarUrl: string;
+  headerUrl?: string;
   isSelf: boolean;
   following: boolean;
   signedIn: boolean;
@@ -54,27 +56,41 @@ export function ProfileHeader({
     setOpen(false);
     if (startOpen) router.replace(`/u/${username}`, { scroll: false });
   }
-  const cover = coverSrc(coverUrl, coverVideo);
+  const wash = coverSrc(coverUrl, coverVideo);
+  const customHeader = headerUrl.trim();
   const place = neighborhood.trim();
 
   return (
     <header className="relative -mx-4 -mt-6 overflow-hidden lg:mx-0 lg:-mt-8 lg:rounded-[28px]">
       <div className="relative h-44 overflow-hidden bg-chip sm:h-52">
-        {cover ? (
+        {customHeader ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={cover} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover blur-xl saturate-125" />
+          <img src={customHeader} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        ) : wash ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={wash} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover blur-xl saturate-125" />
         ) : (
           <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_20%_0%,color-mix(in_srgb,var(--terra)_28%,transparent),transparent_58%),linear-gradient(180deg,color-mix(in_srgb,var(--chip)_70%,var(--bg)),var(--bg))]" />
         )}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-bg/25 to-bg" />
+        <div className={`absolute inset-0 ${customHeader ? "bg-gradient-to-b from-black/40 via-black/10 to-bg" : "bg-gradient-to-b from-black/10 via-bg/25 to-bg"}`} />
         {isSelf ? (
-          <Link
-            href="/settings"
-            aria-label="Settings"
-            className="absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-full bg-paper/85 text-ink shadow-[0_8px_24px_rgba(20,20,19,0.08)] backdrop-blur-md"
-          >
-            <SettingsIcon size={18} />
-          </Link>
+          <>
+            <button
+              type="button"
+              aria-label="Change header photo"
+              onClick={() => setOpen(true)}
+              className="absolute left-4 top-4 grid h-11 w-11 place-items-center rounded-full bg-paper/85 text-ink shadow-[0_8px_24px_rgba(20,20,19,0.08)] backdrop-blur-md"
+            >
+              <ImageIcon size={18} />
+            </button>
+            <Link
+              href="/settings"
+              aria-label="Settings"
+              className="absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-full bg-paper/85 text-ink shadow-[0_8px_24px_rgba(20,20,19,0.08)] backdrop-blur-md"
+            >
+              <SettingsIcon size={18} />
+            </Link>
+          </>
         ) : null}
       </div>
 
@@ -139,6 +155,8 @@ export function ProfileHeader({
           bio={bio}
           hue={hue}
           avatarUrl={avatarUrl}
+          headerUrl={customHeader}
+          washUrl={wash}
           onClose={close}
         />
       ) : null}
@@ -157,12 +175,16 @@ function Editor({
   bio,
   hue,
   avatarUrl,
+  headerUrl,
+  washUrl,
   onClose,
 }: {
   displayName: string;
   bio: string;
   hue: number;
   avatarUrl: string;
+  headerUrl: string;
+  washUrl: string;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -171,9 +193,13 @@ function Editor({
   const [preview, setPreview] = useState(avatarUrl);
   const [file, setFile] = useState<Blob | null>(null);
   const [removed, setRemoved] = useState(false);
+  const [headerPreview, setHeaderPreview] = useState(headerUrl);
+  const [headerFile, setHeaderFile] = useState<Blob | null>(null);
+  const [headerRemoved, setHeaderRemoved] = useState(false);
   const [adjust, setAdjust] = useState<LoadedPhoto | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const headerShown = headerRemoved ? "" : headerPreview;
 
   async function onFile(next: File | null) {
     if (!next) return;
@@ -205,6 +231,20 @@ function Editor({
     }
   }
 
+  async function onHeaderFile(next: File | null) {
+    if (!next) return;
+    setError("");
+    try {
+      const blob = await exportCover(next);
+      if (headerPreview.startsWith("blob:")) URL.revokeObjectURL(headerPreview);
+      setHeaderFile(blob);
+      setHeaderRemoved(false);
+      setHeaderPreview(URL.createObjectURL(blob));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't read that header photo.");
+    }
+  }
+
   async function save() {
     setBusy(true);
     setError("");
@@ -216,6 +256,14 @@ function Editor({
         const res = await fetch("/api/avatar", { method: "POST", headers: { "content-type": file.type }, body: file });
         const data = (await res.json().catch(() => ({}))) as { error?: string };
         if (!res.ok) throw new Error(data.error || "Couldn't save that photo.");
+      }
+      if (headerRemoved && headerUrl) {
+        const res = await fetch("/api/cover", { method: "DELETE" });
+        if (!res.ok) throw new Error("Couldn't reset that header photo.");
+      } else if (headerFile) {
+        const res = await fetch("/api/cover", { method: "POST", headers: { "content-type": headerFile.type || "image/jpeg" }, body: headerFile });
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!res.ok) throw new Error(data.error || "Couldn't save that header photo.");
       }
       await act({ type: "updateProfile", displayName: name, bio: note });
       router.refresh();
@@ -237,6 +285,52 @@ function Editor({
           <button type="button" aria-label="Close" onClick={onClose} className="grid h-9 w-9 place-items-center">
             <CloseIcon size={18} />
           </button>
+        </div>
+        <div className="relative mt-5 overflow-hidden rounded-[20px] bg-chip">
+          <div className="relative h-28">
+            {headerShown ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={headerShown} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            ) : washUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={washUrl} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover blur-xl saturate-125" />
+            ) : (
+              <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_20%_0%,color-mix(in_srgb,var(--terra)_28%,transparent),transparent_58%),linear-gradient(180deg,color-mix(in_srgb,var(--chip)_70%,var(--bg)),var(--bg))]" />
+            )}
+            <div className={`absolute inset-0 ${headerShown ? "bg-gradient-to-b from-black/35 via-black/10 to-bg/80" : "bg-gradient-to-b from-black/10 via-bg/25 to-bg"}`} />
+          </div>
+          <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+            <p className="text-sm font-semibold">Header photo</p>
+            <div className="flex gap-3 text-sm font-semibold">
+              <label className="cursor-pointer text-terra">
+                {headerShown ? "Change" : "Add photo"}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
+                  className="sr-only"
+                  onChange={(event) => {
+                    const picked = event.target.files?.[0] ?? null;
+                    event.target.value = "";
+                    void onHeaderFile(picked);
+                  }}
+                />
+              </label>
+              {headerShown ? (
+                <button
+                  type="button"
+                  className="text-muted"
+                  onClick={() => {
+                    setHeaderRemoved(true);
+                    setHeaderFile(null);
+                    if (headerPreview.startsWith("blob:")) URL.revokeObjectURL(headerPreview);
+                    setHeaderPreview("");
+                  }}
+                >
+                  Remove
+                </button>
+              ) : null}
+            </div>
+          </div>
         </div>
         <div className="mt-5 flex flex-col items-center">
           <Avatar name={name || displayName} hue={hue} size={112} src={removed ? "" : preview} />
@@ -492,6 +586,28 @@ function clampPan(pan: { x: number; y: number }, zoom: number, photo: LoadedPhot
     x: Math.min(limitX, Math.max(-limitX, pan.x)),
     y: Math.min(limitY, Math.max(-limitY, pan.y)),
   };
+}
+
+async function exportCover(file: File) {
+  const photo = await loadPhoto(file);
+  try {
+    const width = 1600;
+    const height = 720;
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Couldn't prepare that header photo.");
+    const scale = Math.max(width / photo.width, height / photo.height);
+    const drawW = photo.width * scale;
+    const drawH = photo.height * scale;
+    ctx.drawImage(photo.image, (width - drawW) / 2, (height - drawH) / 2, drawW, drawH);
+    const blob = (await blobOf(canvas, "image/jpeg", 0.84)) ?? (await blobOf(canvas, "image/webp", 0.84));
+    if (!blob) throw new Error("Couldn't prepare that header photo.");
+    return blob;
+  } finally {
+    photo.close();
+  }
 }
 
 async function exportCrop(photo: LoadedPhoto, zoom: number, pan: { x: number; y: number }) {

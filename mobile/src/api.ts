@@ -121,3 +121,24 @@ export async function uploadAvatar(uri: string) {
   if (!res.ok || !data.url) throw new Error(data.error || "Could not save that photo.");
   return data.url;
 }
+
+export async function uploadCover(uri: string) {
+  const token = await readToken();
+  const file = await fetch(uri);
+  const blob = await file.blob();
+  const res = await fetch(`${API}/api/cover`, {
+    method: "POST",
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      "Content-Type": blob.type || "image/jpeg",
+    },
+    body: blob,
+  });
+  const data = (await res.json()) as { url?: string; error?: string };
+  if (!res.ok || !data.url) throw new Error(data.error || "Could not save that header photo.");
+  return data.url;
+}
+
+export async function clearCover() {
+  await api("/api/cover", { method: "DELETE" });
+}

@@ -687,6 +687,7 @@ export async function getProfile(username: string, viewer: SessionUser | null) {
     displayName: String(row.display_name),
     bio: String(row.bio ?? ""),
     avatarUrl: String(row.avatar_url ?? ""),
+    coverUrl: row.cover_url ? String(row.cover_url) : "",
     role: asRole(row.role),
     neighborhood: String(row.neighborhood),
     hue: asNum(row.hue),

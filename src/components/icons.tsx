@@ -441,6 +441,16 @@ export function ScissorsIcon(props: IconProps) {
   );
 }
 
+export function ImageIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+      <circle cx="9" cy="10" r="1.4" />
+      <path d="m7.5 16.5 3.2-3.4 2.3 2.3 2.2-2.6 3.3 3.7" />
+    </Svg>
+  );
+}
+
 export function SlidersIcon(props: IconProps) {
   return (
     <Svg {...props}>

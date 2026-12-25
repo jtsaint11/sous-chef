@@ -187,6 +187,19 @@ async function updateProfile(user: SessionUser, body: Body) {
   if (displayName.length < 2 || displayName.length > 60) throw new HttpError(400, "Add a name people will recognize.");
   if (bio.length > 280) throw new HttpError(400, "Keep the bio under 280 characters.");
   await sql(`update users set display_name = $2, bio = $3 where id = $1`, [user.id, displayName, bio]);
+  if ("coverUrl" in body) {
+    const next = body.coverUrl;
+    if (next == null || next === "") {
+      await sql(`delete from covers where user_id = $1`, [user.id]);
+      await sql(`update users set cover_url = null where id = $1`, [user.id]);
+    } else if (typeof next === "string" && next.startsWith(`/api/cover/${encodeURIComponent(user.id)}`)) {
+      const owned = await one(`select 1 as ok from covers where user_id = $1`, [user.id]);
+      if (!owned) throw new HttpError(400, "Upload a header photo first.");
+      await sql(`update users set cover_url = $2 where id = $1`, [user.id, next.slice(0, 180)]);
+    } else {
+      throw new HttpError(400, "That header photo isn't available.");
+    }
+  }
   return { ok: true };
 }
 

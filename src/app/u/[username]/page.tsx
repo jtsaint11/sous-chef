@@ -7,6 +7,7 @@ import { AwardIcon, BookmarkIcon, ChefHatIcon, HeartIcon, PencilIcon, RemixIcon,
 import { Avatar, Photo } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { getProfile } from "@/lib/data";
+import { looksLikeVideo } from "@/lib/media-url";
 import { getKitchen } from "@/lib/progress";
 import { listSaved } from "@/lib/social";
 import type { DemoCook } from "@/lib/types";
@@ -86,6 +87,7 @@ async function Profile({
         hue={profile.hue}
         role={profile.role}
         avatarUrl={profile.avatarUrl}
+        headerUrl={profile.coverUrl}
         isSelf={profile.isSelf}
         following={profile.following}
         signedIn={signedIn}
@@ -116,7 +118,7 @@ async function Profile({
           <div className="-mx-4 mt-px lg:mx-0">
             {tab === "dishes" ? (
               <Grid
-                items={dishes.map((post) => ({ href: `/p/${post.id}`, image: post.image, alt: post.imageAlt, title: post.notes || "A cooked plate" }))}
+                items={dishes.map((post) => ({ href: `/p/${post.id}`, image: post.image, alt: post.imageAlt, title: post.notes || "A cooked plate", video: looksLikeVideo(post.image) }))}
                 emptyTitle="No plates yet"
                 emptyBody={profile.isSelf ? "Cook a recipe and the plate will live here." : `${profile.displayName} hasn't shared a cooked plate yet.`}
               />
@@ -154,7 +156,7 @@ async function Profile({
             ) : null}
             {tab === "saved" ? (
               <Grid
-                items={saved.map((item) => ({ href: item.href, image: item.image, alt: item.title, title: item.title }))}
+                items={saved.map((item) => ({ href: item.href, image: item.image, alt: item.title, title: item.title, video: item.video }))}
                 emptyTitle="Nothing saved yet"
                 emptyBody="Save recipes you want to cook later."
               />
@@ -222,27 +224,39 @@ function Grid({
   }
   return (
     <ul className="grid grid-cols-3 gap-0">
-      {items.map((item) => (
-        <li key={item.href} className="relative min-w-0 bg-chip">
-          {item.editHref ? (
-            <Link href={item.editHref} aria-label={`Edit ${item.title || "recipe"}`} className="absolute right-1.5 top-1.5 z-10 grid h-8 w-8 place-items-center rounded-full bg-paper/90 text-ink">
-              <PencilIcon size={14} />
-            </Link>
-          ) : null}
-          <Link href={item.href} className="block">
-            <Photo src={item.image} alt={item.alt} video={item.video} className="aspect-[3/4] w-full" />
-            <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent px-2 pb-2 pt-8 text-white">
-              <span className="line-clamp-2 text-[11px] font-semibold leading-4">{item.title}</span>
-              {typeof item.likes === "number" ? (
-                <span className="mt-1 inline-flex items-center gap-0.5 text-[10px] font-semibold">
-                  <HeartIcon size={11} />
-                  <span className="nums">{item.likes}</span>
+      {items.map((item) => {
+        const video = Boolean(item.video) || looksLikeVideo(item.image);
+        return (
+          <li key={item.href} className="relative min-w-0 bg-chip">
+            {item.editHref ? (
+              <Link href={item.editHref} aria-label={`Edit ${item.title || "recipe"}`} className="absolute right-1.5 top-1.5 z-10 grid h-8 w-8 place-items-center rounded-full bg-paper/90 text-ink">
+                <PencilIcon size={14} />
+              </Link>
+            ) : null}
+            <Link href={item.href} aria-label={item.title || "Recipe"} className="block">
+              <Photo src={item.image} alt={item.alt} video={video} className="aspect-[3/4] w-full" />
+              {video ? (
+                typeof item.likes === "number" ? (
+                  <span className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-0.5 rounded-full bg-black/45 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                    <HeartIcon size={11} />
+                    <span className="nums">{item.likes}</span>
+                  </span>
+                ) : null
+              ) : (
+                <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent px-2 pb-2 pt-8 text-white">
+                  <span className="line-clamp-2 text-[11px] font-semibold leading-4">{item.title}</span>
+                  {typeof item.likes === "number" ? (
+                    <span className="mt-1 inline-flex items-center gap-0.5 text-[10px] font-semibold">
+                      <HeartIcon size={11} />
+                      <span className="nums">{item.likes}</span>
+                    </span>
+                  ) : null}
                 </span>
-              ) : null}
-            </span>
-          </Link>
-        </li>
-      ))}
+              )}
+            </Link>
+          </li>
+        );
+      })}
     </ul>
   );
 }
