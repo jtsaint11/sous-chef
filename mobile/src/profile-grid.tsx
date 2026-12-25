@@ -32,30 +32,16 @@ export function ProfileGrid({ items }: { items: ProfileTile[] }) {
           <View style={{ width: tile, aspectRatio: 3 / 4, backgroundColor: colors.chip }}>
             <RecipeThumb uri={item.image} video={item.video} style={{ width: tile, aspectRatio: 3 / 4, backgroundColor: colors.chip }} />
             {item.video ? (
-              <>
-                <View style={styles.playBadge}>
-                  <Play size={11} color="#FFFFFF" fill="#FFFFFF" />
-                </View>
-                {typeof item.likes === "number" ? (
-                  <View style={styles.videoLikes}>
-                    <Heart size={11} color="#FFFFFF" />
-                    <Text style={styles.likeCount}>{item.likes}</Text>
-                  </View>
-                ) : null}
-              </>
-            ) : (
-              <View style={styles.scrim}>
-                <Text numberOfLines={2} style={styles.title}>{item.title}</Text>
-                <View style={styles.meta}>
-                  {typeof item.likes === "number" ? (
-                    <View style={styles.likes}>
-                      <Heart size={11} color="#FFFFFF" />
-                      <Text style={styles.likeCount}>{item.likes}</Text>
-                    </View>
-                  ) : null}
-                </View>
+              <View style={styles.playBadge}>
+                <Play size={11} color="#FFFFFF" fill="#FFFFFF" />
               </View>
-            )}
+            ) : null}
+            {typeof item.likes === "number" ? (
+              <View style={styles.likes}>
+                <Heart size={11} color="#FFFFFF" />
+                <Text style={styles.likeCount}>{item.likes}</Text>
+              </View>
+            ) : null}
           </View>
         </Pressable>
       ))}
@@ -66,19 +52,6 @@ export function ProfileGrid({ items }: { items: ProfileTile[] }) {
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   return StyleSheet.create({
     grid: { flexDirection: "row", flexWrap: "wrap" },
-    scrim: {
-      position: "absolute",
-      left: 0,
-      right: 0,
-      bottom: 0,
-      paddingHorizontal: 8,
-      paddingBottom: 8,
-      paddingTop: 28,
-      backgroundColor: "rgba(0,0,0,0.38)",
-    },
-    title: { color: "#FFFFFF", fontSize: 11, fontWeight: "700", lineHeight: 14 },
-    meta: { marginTop: 4, flexDirection: "row", alignItems: "center", gap: 8 },
-    likes: { flexDirection: "row", alignItems: "center", gap: 3 },
     likeCount: { color: "#FFFFFF", fontSize: 10, fontWeight: "700" },
     playBadge: {
       position: "absolute",
@@ -89,9 +62,9 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       borderRadius: 11,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: "rgba(0,0,0,0.55)",
+      backgroundColor: "rgba(0,0,0,0.7)",
     },
-    videoLikes: {
+    likes: {
       position: "absolute",
       left: 6,
       bottom: 6,

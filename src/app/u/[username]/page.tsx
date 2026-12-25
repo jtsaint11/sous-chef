@@ -235,24 +235,12 @@ function Grid({
             ) : null}
             <Link href={item.href} aria-label={item.title || "Recipe"} className="block">
               <Photo src={item.image} alt={item.alt} video={video} className="aspect-[3/4] w-full" />
-              {video ? (
-                typeof item.likes === "number" ? (
-                  <span className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-0.5 rounded-full bg-black/45 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                    <HeartIcon size={11} />
-                    <span className="nums">{item.likes}</span>
-                  </span>
-                ) : null
-              ) : (
-                <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent px-2 pb-2 pt-8 text-white">
-                  <span className="line-clamp-2 text-[11px] font-semibold leading-4">{item.title}</span>
-                  {typeof item.likes === "number" ? (
-                    <span className="mt-1 inline-flex items-center gap-0.5 text-[10px] font-semibold">
-                      <HeartIcon size={11} />
-                      <span className="nums">{item.likes}</span>
-                    </span>
-                  ) : null}
+              {typeof item.likes === "number" ? (
+                <span className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-0.5 rounded-full bg-black/45 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                  <HeartIcon size={11} />
+                  <span className="nums">{item.likes}</span>
                 </span>
-              )}
+              ) : null}
             </Link>
           </li>
         );
