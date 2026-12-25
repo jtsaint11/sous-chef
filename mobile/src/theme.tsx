@@ -1,6 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useColorScheme } from "react-native";
+import { StatusBar as RNStatusBar, useColorScheme } from "react-native";
 
 export type Appearance = "light" | "dark" | "system";
 
@@ -77,6 +77,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const scheme: "light" | "dark" = appearance === "system" ? (system === "dark" ? "dark" : "light") : appearance;
   const colors = scheme === "dark" ? darkPalette : lightPalette;
+  const isDark = scheme === "dark";
+
+  useEffect(() => {
+    RNStatusBar.setBarStyle(isDark ? "light-content" : "dark-content", true);
+  }, [isDark]);
 
   const value = useMemo<ThemeValue>(
     () => ({
@@ -93,6 +98,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   if (!ready) return null;
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
+export function useLightStatusBar() {
+  const { scheme } = useTheme();
+  useEffect(() => {
+    RNStatusBar.setBarStyle("light-content", true);
+    return () => RNStatusBar.setBarStyle(scheme === "dark" ? "light-content" : "dark-content", true);
+  }, [scheme]);
 }
 
 export function useTheme() {

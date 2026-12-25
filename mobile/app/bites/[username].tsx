@@ -1,5 +1,6 @@
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { X } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -8,6 +9,7 @@ import { api, mediaUrl } from "../../src/api";
 import { useScreenTop } from "../../src/back-button";
 import type { BiteGroup, BiteItem, BiteTrayData } from "../../src/bites";
 import { useSession } from "../../src/session";
+import { useLightStatusBar } from "../../src/theme";
 import { Avatar } from "../../src/ui";
 
 function ago(iso: string) {
@@ -28,6 +30,7 @@ export default function BiteViewerScreen() {
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(0);
   const seen = useRef(new Set<string>());
+  useLightStatusBar();
 
   useEffect(() => {
     api<BiteTrayData>("/api/mobile/bites")
@@ -111,10 +114,17 @@ export default function BiteViewerScreen() {
     close();
   }
 
-  if (!group || !bite) return <View style={styles.page} />;
+  if (!group || !bite) {
+    return (
+      <View style={styles.page}>
+        <StatusBar style="light" />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.page} {...pan.panHandlers}>
+      <StatusBar style="light" />
       {bite.kind === "video" ? (
         <BiteVideo bite={bite} paused={paused} onProgress={setProgress} onEnded={() => go(1)} />
       ) : (

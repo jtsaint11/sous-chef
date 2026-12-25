@@ -18,7 +18,9 @@
         "NSCameraUsageDescription": "Sous Chef uses the camera so you can photograph a dish or a profile picture.",
         "NSMicrophoneUsageDescription": "Sous Chef uses the microphone so you can speak a recipe instead of typing it.",
         "NSSpeechRecognitionUsageDescription": "Sous Chef uses speech recognition to turn a spoken recipe into ingredients and steps.",
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIUserInterfaceStyle": "Automatic",
+        "UIViewControllerBasedStatusBarAppearance": true
       }
     },
     "plugins": [

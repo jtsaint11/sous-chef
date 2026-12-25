@@ -3,6 +3,8 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import { Crop, FlipHorizontal, RotateCw, Scissors, SlidersHorizontal, Sparkles, Volume2, VolumeX } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import { useLightStatusBar } from "./theme";
 
 export type MobileEdits = {
   aspect: "original" | "3:4" | "4:5" | "1:1" | "16:9" | "9:16";
@@ -72,8 +74,10 @@ export function MediaReview({
   onEdit: () => void;
   onUse: () => void;
 }) {
+  useLightStatusBar();
   return (
     <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onCancel}>
+      <StatusBar style="light" />
       <View style={styles.page}>
         <View style={styles.top}>
           <Pressable onPress={onCancel}><Text style={styles.link}>Cancel</Text></Pressable>
@@ -105,6 +109,7 @@ export function MediaEditor({
   const [duration, setDuration] = useState(0);
   const tabs = kind === "video" ? ["Trim", "Crop", "Filters", "Adjust", "Cover"] : ["Filters", "Adjust", "Crop"];
   const aspects = kind === "video" ? ["original", "3:4", "4:5", "9:16", "1:1"] : ["original", "3:4", "4:5", "1:1", "16:9"];
+  useLightStatusBar();
   const drag = useRef({ ox: 0, oy: 0 });
   const editsRef = useRef(edits);
   editsRef.current = edits;
@@ -130,6 +135,7 @@ export function MediaEditor({
 
   return (
     <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onCancel}>
+      <StatusBar style="light" />
       <View style={styles.page}>
         <View style={styles.top}>
           <Pressable onPress={onCancel}><Text style={styles.link}>Cancel</Text></Pressable>

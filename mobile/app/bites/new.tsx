@@ -1,6 +1,7 @@
 import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
@@ -8,7 +9,7 @@ import { api, uploadPhoto, uploadVideo } from "../../src/api";
 import { useScreenTop } from "../../src/back-button";
 import type { BiteTrayData } from "../../src/bites";
 import { useSession } from "../../src/session";
-import { useTheme, fonts } from "../../src/theme";
+import { useLightStatusBar, useTheme, fonts } from "../../src/theme";
 import { MediaEditor, emptyMobileEdits, type MobileEdits } from "../../src/media-editor";
 
 export default function NewBiteScreen() {
@@ -17,6 +18,7 @@ export default function NewBiteScreen() {
   const router = useRouter();
   const top = useScreenTop();
   const { user } = useSession();
+  useLightStatusBar();
   const [uri, setUri] = useState("");
   const [kind, setKind] = useState<"image" | "video">("image");
   const [caption, setCaption] = useState("");
@@ -70,6 +72,7 @@ export default function NewBiteScreen() {
 
   return (
     <View style={[styles.page, { paddingTop: top }]}>
+      <StatusBar style="light" />
       <View style={styles.top}>
         <Pressable onPress={() => router.back()}>
           <Text style={styles.link}>Close</Text>
