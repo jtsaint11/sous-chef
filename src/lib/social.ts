@@ -304,8 +304,8 @@ export async function collectionName(userId: string, id: string) {
 }
 
 export async function listCooks(viewerId: string) {
-  return sql<{ username: string; display_name: string; hue: number; avatar_url: string }>(
-    `select username, display_name, hue, avatar_url
+  return sql<{ username: string; display_name: string; hue: number; avatar_url: string; bio: string }>(
+    `select username, display_name, hue, avatar_url, bio
      from users
      where id <> $1
        and id not in (
@@ -317,6 +317,79 @@ export async function listCooks(viewerId: string) {
      limit 40`,
     [viewerId],
   );
+}
+
+export type MessagePerson = {
+  username: string;
+  displayName: string;
+  hue: number;
+  avatarUrl: string;
+  bio: string;
+};
+
+export async function listMessagePeople(viewerId: string): Promise<{ source: "following" | "suggested"; people: MessagePerson[] }> {
+  const following = await sql<Record<string, unknown>>(
+    `select u.username, u.display_name, u.hue, u.avatar_url, u.bio
+     from follows f join users u on u.id = f.following_id
+     where f.follower_id = $1
+       and u.id not in (
+         select blocked_id from blocks where blocker_id = $1
+         union
+         select blocker_id from blocks where blocked_id = $1
+       )
+     order by f.created_at desc
+     limit 12`,
+    [viewerId],
+  );
+  if (following.length) {
+    return { source: "following", people: following.map(mapMessagePerson) };
+  }
+  const suggested = await sql<Record<string, unknown>>(
+    `select u.username, u.display_name, u.hue, u.avatar_url, u.bio
+     from users u
+     where u.id <> $1
+       and u.id not in (
+         select blocked_id from blocks where blocker_id = $1
+         union
+         select blocker_id from blocks where blocked_id = $1
+       )
+     order by (select count(*) from follows f where f.following_id = u.id) desc, u.display_name
+     limit 8`,
+    [viewerId],
+  );
+  return { source: "suggested", people: suggested.map(mapMessagePerson) };
+}
+
+export async function findConversation(userId: string, username: string) {
+  const other = await one<{ id: string }>(`select id from users where username = $1`, [username]);
+  if (!other || other.id === userId) return null;
+  const existing = await one<{ id: string }>(
+    `select c.id from conversations c
+     join conversation_members a on a.conversation_id = c.id and a.user_id = $1
+     join conversation_members b on b.conversation_id = c.id and b.user_id = $2
+     where (select count(*) from conversation_members m where m.conversation_id = c.id) = 2
+     limit 1`,
+    [userId, other.id],
+  );
+  return existing?.id ?? null;
+}
+
+export async function getMessagePerson(username: string) {
+  const row = await one<Record<string, unknown>>(
+    `select username, display_name, hue, avatar_url, bio from users where username = $1`,
+    [username],
+  );
+  return row ? mapMessagePerson(row) : null;
+}
+
+function mapMessagePerson(row: Record<string, unknown>): MessagePerson {
+  return {
+    username: String(row.username),
+    displayName: String(row.display_name),
+    hue: asNum(row.hue),
+    avatarUrl: String(row.avatar_url ?? ""),
+    bio: String(row.bio ?? ""),
+  };
 }
 
 export async function listCollectionsFor(userId: string, targetType: string, targetId: string) {
@@ -343,12 +416,13 @@ export type ThreadPreview = {
   snippet: string;
   createdAt: string;
   unread: boolean;
+  lastMine: boolean;
 };
 
 export async function listThreads(userId: string): Promise<ThreadPreview[]> {
   const rows = await sql<Record<string, unknown>>(
     `select c.id, u.username, u.display_name, u.hue, u.avatar_url, c.updated_at,
-        m.body, m.share_type,
+        m.body, m.share_type, m.sender_id,
         (m.created_at > coalesce(me.last_read_at, 'epoch') and m.sender_id <> $1) as unread
      from conversation_members me
      join conversations c on c.id = me.conversation_id
@@ -374,6 +448,7 @@ export async function listThreads(userId: string): Promise<ThreadPreview[]> {
     snippet: row.share_type ? "Shared a recipe" : String(row.body ?? ""),
     createdAt: asIso(row.updated_at),
     unread: asFlag(row.unread),
+    lastMine: String(row.sender_id ?? "") === userId,
   }));
 }
 
@@ -409,7 +484,7 @@ export async function getThread(userId: string, conversationId: string) {
   );
   if (!member) return null;
   const other = await one<Record<string, unknown>>(
-    `select u.username, u.display_name, u.hue, u.avatar_url
+    `select u.username, u.display_name, u.hue, u.avatar_url, u.bio
      from conversation_members m join users u on u.id = m.user_id
      where m.conversation_id = $1 and m.user_id <> $2`,
     [conversationId, userId],
@@ -422,6 +497,7 @@ export async function getThread(userId: string, conversationId: string) {
     displayName: String(other.display_name),
     hue: asNum(other.hue),
     avatarUrl: String(other.avatar_url ?? ""),
+    bio: String(other.bio ?? ""),
     messages,
   };
 }
