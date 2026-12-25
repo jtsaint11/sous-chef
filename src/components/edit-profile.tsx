@@ -59,14 +59,14 @@ export function ProfileHeader({
 
   return (
     <header className="relative -mx-4 -mt-6 overflow-hidden lg:mx-0 lg:-mt-8 lg:rounded-[28px]">
-      <div className="relative h-40 overflow-hidden bg-chip sm:h-48">
+      <div className="relative h-44 overflow-hidden bg-chip sm:h-52">
         {cover ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={cover} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover blur-2xl" />
+          <img src={cover} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover blur-xl saturate-125" />
         ) : (
           <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_20%_0%,color-mix(in_srgb,var(--terra)_28%,transparent),transparent_58%),linear-gradient(180deg,color-mix(in_srgb,var(--chip)_70%,var(--bg)),var(--bg))]" />
         )}
-        <div className="absolute inset-0 bg-gradient-to-b from-bg/15 via-bg/55 to-bg" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-bg/25 to-bg" />
         {isSelf ? (
           <Link
             href="/settings"

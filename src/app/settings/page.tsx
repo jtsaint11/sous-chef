@@ -27,8 +27,7 @@ export default async function Page() {
         </Link>
       </div>
 
-      <p className="mt-8 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Appearance</p>
-      <div className="mt-2 rounded-[20px] bg-paper p-4">
+      <div className="mt-8 rounded-[20px] bg-paper p-4">
         <AppearanceToggle />
       </div>
 

@@ -396,7 +396,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4 pb-2">
+    <form onSubmit={submit} className="space-y-4 pb-28">
       {menu ? (
         <button type="button" className="fixed inset-0 z-30 cursor-default" aria-label="Close menu" onClick={() => setMenu(null)} />
       ) : null}

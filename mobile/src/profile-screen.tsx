@@ -99,7 +99,7 @@ export function ProfileScreen({ username, own = false }: { username: string; own
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
       <View style={[styles.hero, { paddingTop: top }]}>
-        {coverUri ? <Image source={{ uri: coverUri }} style={styles.cover} contentFit="cover" blurRadius={28} /> : <View style={styles.wash} />}
+        {coverUri ? <Image source={{ uri: coverUri }} style={styles.cover} contentFit="cover" blurRadius={18} /> : <View style={styles.wash} />}
         <View style={styles.scrim} />
         <View style={styles.heroBar}>
           {own ? <View /> : <BackButton />}
@@ -212,7 +212,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"], scheme: "ligh
     },
     scrim: {
       ...StyleSheet.absoluteFill,
-      backgroundColor: scheme === "dark" ? "rgba(18,17,16,0.42)" : "rgba(250,249,246,0.38)",
+      backgroundColor: scheme === "dark" ? "rgba(18,17,16,0.28)" : "rgba(250,249,246,0.22)",
     },
     heroBar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 12 },
     iconBtn: {
