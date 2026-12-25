@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { mediaUrl, posterUrl } from "./api";
 import { setFeedMuted, useFeedMuted } from "./feed-sound";
+import { preparePlayer } from "./video-player";
 import { useTheme, fonts } from "./theme";
 import type { Slide } from "./types";
 
@@ -93,11 +94,24 @@ export function Avatar({ uri, size = 36 }: { name: string; uri?: string; size?: 
   );
 }
 
-export function SlideView({ slide, active, sound = false }: { slide: Slide; active: boolean; sound?: boolean }) {
+export function SlideView({
+  slide,
+  active,
+  warm = active,
+  sound = false,
+}: {
+  slide: Slide;
+  active: boolean;
+  warm?: boolean;
+  sound?: boolean;
+}) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   if (slide.kind === "video") {
     const poster = posterUrl(slide.url);
+    if (!warm) {
+      return poster ? <Image source={{ uri: poster }} style={styles.slide} contentFit="cover" /> : <View style={styles.slide} />;
+    }
     return <VideoSlide uri={mediaUrl(slide.url)} poster={poster} active={active} sound={sound} />;
   }
   return <Image source={{ uri: mediaUrl(slide.url) }} style={styles.slide} contentFit="cover" />;
@@ -107,11 +121,10 @@ function VideoSlide({ uri, poster, active, sound }: { uri: string; poster: strin
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   const muted = useFeedMuted();
-  const player = useVideoPlayer(uri, (instance) => {
-    instance.loop = true;
-    instance.muted = true;
+  const player = useVideoPlayer({ uri, useCaching: true }, (instance) => {
+    preparePlayer(instance, true);
   });
-  const [playing, setPlaying] = useState(false);
+  const [framed, setFramed] = useState(false);
   useEffect(() => {
     player.muted = sound ? muted : true;
   }, [muted, player, sound]);
@@ -119,22 +132,16 @@ function VideoSlide({ uri, poster, active, sound }: { uri: string; poster: strin
     if (active) player.play();
     else player.pause();
   }, [active, player]);
-  useEffect(() => {
-    const status = player.addListener("statusChange", ({ status: next }) => {
-      if (next !== "readyToPlay") setPlaying(false);
-    });
-    const play = player.addListener("playingChange", ({ isPlaying }) => {
-      setPlaying(isPlaying);
-    });
-    return () => {
-      status.remove();
-      play.remove();
-    };
-  }, [player]);
   return (
     <View style={styles.slide}>
-      <VideoView player={player} style={styles.slide} contentFit="cover" nativeControls={false} />
-      {playing || !poster ? null : <Image source={{ uri: poster }} style={[styles.slide, styles.poster]} contentFit="cover" />}
+      <VideoView
+        player={player}
+        style={styles.slide}
+        contentFit="cover"
+        nativeControls={false}
+        onFirstFrameRender={() => setFramed(true)}
+      />
+      {framed || !poster ? null : <Image source={{ uri: poster }} style={[styles.slide, styles.poster]} contentFit="cover" />}
     </View>
   );
 }

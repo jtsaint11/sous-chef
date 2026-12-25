@@ -50,15 +50,15 @@ async function loadMeta(ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   if (!/^med_[a-f0-9]{32}$/.test(id)) return null;
   await prepareDb();
-  const before = await one<{ mime: string }>(`select mime from media where id = $1`, [id]);
-  if (before?.mime.startsWith("video/")) await ensurePlayable(id);
   const meta = await one<{ mime: string; size: number; playback_ready: boolean }>(
     `select mime, octet_length(bytes)::int as size, playback_ready from media where id = $1`,
     [id],
   );
   if (!meta || meta.size <= 0) return null;
   const video = meta.mime.startsWith("video/");
-  return { id, mime: meta.mime, size: Number(meta.size), ready: !video || (meta.playback_ready && meta.mime === "video/mp4") };
+  const ready = !video || (meta.playback_ready && meta.mime === "video/mp4");
+  if (video && !ready) void ensurePlayable(id);
+  return { id, mime: meta.mime, size: Number(meta.size), ready };
 }
 
 function cacheHeaders(mime: string, length: number, etag: string, ready = true) {
@@ -66,7 +66,7 @@ function cacheHeaders(mime: string, length: number, etag: string, ready = true) 
     "content-type": mime,
     "content-length": String(length),
     "accept-ranges": "bytes",
-    "cache-control": ready ? "public, max-age=300, must-revalidate" : "no-store",
+    "cache-control": ready ? "public, max-age=31536000, immutable" : "public, max-age=30",
     etag,
     "x-content-type-options": "nosniff",
   });

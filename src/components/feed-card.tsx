@@ -91,7 +91,7 @@ export function FeedCard({ item, signedIn }: { item: FeedItem; signedIn: boolean
     if (!node) return;
     let started = 0;
     const observer = new IntersectionObserver(([entry]) => {
-      const visible = Boolean(entry?.isIntersecting && entry.intersectionRatio >= 0.6);
+      const visible = Boolean(entry?.isIntersecting && entry.intersectionRatio >= 0.3);
       setInView(visible);
       if (!signedIn) return;
       if (visible) started = performance.now();
@@ -100,7 +100,7 @@ export function FeedCard({ item, signedIn }: { item: FeedItem; signedIn: boolean
         started = 0;
         if (dwell > 700) void act({ type: "view", targetType: item.kind, targetId: item.id, dwellMs: dwell }).catch(() => undefined);
       }
-    }, { threshold: [0, 0.6, 1] });
+    }, { threshold: [0, 0.3, 0.6, 1] });
     observer.observe(node);
     return () => observer.disconnect();
   }, [item.id, item.kind, signedIn]);

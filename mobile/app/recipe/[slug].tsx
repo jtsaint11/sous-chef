@@ -101,10 +101,16 @@ export default function RecipeScreen() {
         <Avatar name={recipe.author.displayName} uri={recipe.author.avatarUrl} />
         <Text style={styles.author}>{recipe.author.displayName}</Text>
       </Pressable>
-      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={(event) => setIndex(Math.round(event.nativeEvent.contentOffset.x / Math.max(1, width - 32)))}>
+      <ScrollView
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={(event) => setIndex(Math.round(event.nativeEvent.contentOffset.x / Math.max(1, width - 32)))}
+      >
         {slides.map((slide, slideIndex) => (
           <View key={`${slide.url}-${slideIndex}`} style={{ width: width - 32 }}>
-            <SlideView slide={slide} active={slideIndex === index} />
+            <SlideView slide={slide} active={slideIndex === index} warm={Math.abs(slideIndex - index) <= 1} />
           </View>
         ))}
       </ScrollView>

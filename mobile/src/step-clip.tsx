@@ -10,6 +10,7 @@ import { RecipeThumb } from "./thumb";
 import type { StepClip } from "./types";
 import { MediaEditor, MediaReview, emptyMobileEdits, type MobileEdits } from "./media-editor";
 import { cachedClipUri, prefetchClip } from "./video-cache";
+import { preparePlayer } from "./video-player";
 
 function clipPoster(videoUrl: string, posterUrl?: string | null) {
   if (posterUrl) return mediaUrl(posterUrl);
@@ -182,32 +183,22 @@ export function StepClipPlayer({
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   const remote = mediaUrl(videoUrl);
-  const [source, setSource] = useState<string | null>(null);
+  const [source, setSource] = useState(remote);
   const poster = clipPoster(videoUrl, posterUrl);
 
   useEffect(() => {
     let live = true;
-    setSource(null);
+    setSource(remote);
     void (async () => {
       const local = await cachedClipUri(videoUrl);
       if (!live) return;
-      setSource(local ?? remote);
-      if (!local) void prefetchClip(videoUrl);
+      if (local) setSource(local);
+      else void prefetchClip(videoUrl);
     })();
     return () => {
       live = false;
     };
   }, [remote, videoUrl]);
-
-  if (!source) {
-    return (
-      <View style={styles.player}>
-        <View style={cook ? styles.cook : styles.inline}>
-          {poster ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
-        </View>
-      </View>
-    );
-  }
 
   return <ReadyClipPlayer key={source} source={source} poster={poster} cook={cook} loop={loop} onEnded={onEnded} />;
 }
@@ -227,13 +218,12 @@ function ReadyClipPlayer({
 }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
-  const player = useVideoPlayer(source, (instance) => {
-    instance.loop = loop;
-    instance.muted = true;
+  const player = useVideoPlayer(source.startsWith("file:") ? source : { uri: source, useCaching: true }, (instance) => {
+    preparePlayer(instance, loop);
   });
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(!cook);
-  const [ready, setReady] = useState(false);
+  const [framed, setFramed] = useState(false);
   const ended = useRef(onEnded);
   ended.current = onEnded;
 
@@ -250,7 +240,6 @@ function ReadyClipPlayer({
   useEffect(() => {
     const status = player.addListener("statusChange", ({ status: next }) => {
       if (next !== "readyToPlay") return;
-      setReady(true);
       if (cook && !paused) player.play();
     });
     const end = player.addListener("playToEnd", () => {
@@ -278,8 +267,8 @@ function ReadyClipPlayer({
         }}
       >
         <View style={cook ? styles.cook : styles.inline}>
-          {poster && !ready ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
-          <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={!cook} />
+          {poster && !framed ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+          <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={!cook} onFirstFrameRender={() => setFramed(true)} />
         </View>
       </Pressable>
       {cook ? (

@@ -11,6 +11,7 @@ import type { BiteGroup, BiteItem, BiteTrayData } from "../../src/bites";
 import { useSession } from "../../src/session";
 import { useLightStatusBar } from "../../src/theme";
 import { Avatar } from "../../src/ui";
+import { preparePlayer } from "../../src/video-player";
 
 function ago(iso: string) {
   const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -193,9 +194,8 @@ function BiteVideo({
   onProgress: (value: number) => void;
   onEnded: () => void;
 }) {
-  const player = useVideoPlayer(mediaUrl(bite.mediaUrl), (instance) => {
-    instance.loop = false;
-    instance.muted = true;
+  const player = useVideoPlayer({ uri: mediaUrl(bite.mediaUrl), useCaching: true }, (instance) => {
+    preparePlayer(instance, false);
     instance.play();
   });
   const ended = useRef(onEnded);
