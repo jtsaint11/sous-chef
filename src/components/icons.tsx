@@ -130,13 +130,18 @@ export function HeartIcon({ filled, size = 20, ...props }: IconProps & { filled?
   );
 }
 
+const openBookLeft =
+  "M11.15 6.55C9.4 5.05 7.15 4.45 4.15 4.55C3.45 4.57 2.9 5.12 2.9 5.82V16.85C2.9 17.55 3.45 18.1 4.15 18.12C7.05 18.22 9.35 18.85 11.15 20.35Z";
+const openBookRight =
+  "M12.85 6.55C14.6 5.05 16.85 4.45 19.85 4.55C20.55 4.57 21.1 5.12 21.1 5.82V16.85C21.1 17.55 20.55 18.1 19.85 18.12C16.95 18.22 14.65 18.85 12.85 20.35Z";
+
 export function CookbookIcon({ filled, size = 20, ...props }: IconProps & { filled?: boolean }) {
   const paint = filled ? "#E85D04" : "currentColor";
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} fill="none" aria-hidden {...props}>
-      <rect x="5" y="3.25" width="14" height="17.5" rx="1.7" fill={filled ? paint : "none"} stroke={paint} strokeWidth="1.75" />
-      <path d="M8.15 3.4v17.2" stroke={filled ? "#FAF9F6" : paint} strokeWidth="1.5" strokeLinecap="round" />
-      <path d="M14.1 3.35v4.7l1.55-1.15 1.55 1.15V3.35" fill={filled ? "#FAF9F6" : "none"} stroke={filled ? "#FAF9F6" : paint} strokeWidth="1.4" strokeLinejoin="round" />
+      <path d={openBookLeft} fill={filled ? paint : "none"} stroke={paint} strokeWidth="1.85" strokeLinejoin="round" strokeLinecap="round" />
+      <path d={openBookRight} fill={filled ? paint : "none"} stroke={paint} strokeWidth="1.85" strokeLinejoin="round" strokeLinecap="round" />
+      <path d="M12 6.7v13.4" stroke={filled ? "#FFF8F2" : paint} strokeWidth="1.7" strokeLinecap="round" />
     </svg>
   );
 }
