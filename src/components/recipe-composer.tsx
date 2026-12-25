@@ -404,7 +404,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4 pb-28">
+    <form onSubmit={submit} className="space-y-4 pb-40">
       {menu ? (
         <button type="button" className="fixed inset-0 z-30 cursor-default" aria-label="Close menu" onClick={() => setMenu(null)} />
       ) : null}
@@ -437,7 +437,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
                   </span>
                   <span className={`text-xs font-semibold ${current ? "text-ink" : "text-muted"}`}>{label}</span>
                 </button>
-                {index < 2 ? <span className="mx-2 h-0.5 flex-1 rounded-full bg-chip"><span className="block h-full rounded-full bg-terra" style={{ width: stepIndex > index ? "100%" : "0%" }} /></span> : null}
+                {index < 2 ? <span className="mx-2 h-1 min-w-4 flex-1 rounded-full bg-line"><span className="block h-full rounded-full bg-terra" style={{ width: stepIndex > index ? "100%" : "0%" }} /></span> : null}
               </div>
             );
           })}
