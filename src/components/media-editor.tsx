@@ -19,7 +19,8 @@ export function MediaEditor({
   onDone: (edits: MediaEdits) => void;
 }) {
   const [edits, setEdits] = useState<MediaEdits>(emptyEdits);
-  const [tab, setTab] = useState<"filters" | "adjust" | "crop" | "trim" | "cover">(kind === "video" ? "trim" : "filters");
+  const [tab, setTab] = useState<"filters" | "adjust" | "crop" | "trim" | "cover">(kind === "video" ? "trim" : "crop");
+  const [adjust, setAdjust] = useState<"brightness" | "contrast" | "saturation" | "warmth" | "vignette">("brightness");
   const [url, setUrl] = useState("");
   const [duration, setDuration] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -63,15 +64,23 @@ export function MediaEditor({
   const aspects = kind === "video" ? VIDEO_ASPECTS : PHOTO_ASPECTS;
   const frame = edits.aspect === "original" ? undefined : edits.aspect.replace(":", " / ");
   const tabs = kind === "video"
-    ? ([["trim", "Trim", ScissorsIcon], ["crop", "Crop", CropIcon], ["filters", "Filters", SparkIcon], ["adjust", "Adjust", SlidersIcon], ["cover", "Cover", VolumeIcon]] as const)
-    : ([["filters", "Filters", SparkIcon], ["adjust", "Adjust", SlidersIcon], ["crop", "Crop", CropIcon]] as const);
+    ? ([["trim", "Trim", ScissorsIcon], ["cover", "Cover", VolumeIcon], ["crop", "Crop", CropIcon], ["filters", "Filters", SparkIcon], ["adjust", "Adjust", SlidersIcon]] as const)
+    : ([["crop", "Crop", CropIcon], ["filters", "Filters", SparkIcon], ["adjust", "Adjust", SlidersIcon]] as const);
+  const dirty = editsDirty(edits, duration);
+  const adjustValue = edits[adjust];
 
   return (
     <div className="fixed inset-0 z-[100] flex flex-col bg-[#121110] text-[#f6f3ee]">
       <div className="flex items-center justify-between px-4 py-3">
         <button type="button" className="text-sm font-semibold" onClick={onCancel}>Cancel</button>
-        <p className="font-display text-lg">Edit</p>
-        <button type="button" className="text-sm font-semibold text-[#e65f29]" onClick={() => onDone(edits)}>Apply</button>
+        {dirty ? (
+          <button type="button" className="text-sm font-semibold text-[#a8a097]" onClick={() => setEdits({ ...emptyEdits(), trimEnd: duration })}>
+            Reset
+          </button>
+        ) : (
+          <span />
+        )}
+        <button type="button" className="rounded-full bg-[#e65f29] px-4 py-1.5 text-sm font-semibold text-white" onClick={() => onDone(edits)}>Done</button>
       </div>
       <div
         className="relative mx-auto flex min-h-0 w-full max-w-xl flex-1 items-center justify-center overflow-hidden bg-black"
@@ -121,101 +130,111 @@ export function MediaEditor({
           {kind === "video" && edits.vignette > 0 ? <span className="pointer-events-none absolute inset-0" style={{ boxShadow: `inset 0 0 ${40 + edits.vignette}px rgba(0,0,0,${edits.vignette / 120})` }} /> : null}
         </div>
       </div>
-      <div className="flex gap-2 overflow-x-auto px-4 py-3 text-sm font-semibold">
-        {tabs.map(([id, label, Icon]) => (
-          <button key={id} type="button" className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 ${tab === id ? "bg-[#f6f3ee] text-[#121110]" : "bg-[#252220]"}`} onClick={() => setTab(id)}>
-            <Icon size={14} /> {label}
-          </button>
-        ))}
-      </div>
-      <div className="max-h-[38vh] space-y-3 overflow-auto px-4 pb-6">
-        {tab === "filters" ? (
-          <>
-            <div className="flex gap-2 overflow-x-auto">
-              {FILTERS.map((filter) => (
-                <button key={filter.id} type="button" className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${edits.filter === filter.id ? "bg-[#e65f29] text-white" : "bg-[#252220]"}`} onClick={() => patch({ filter: filter.id })}>
-                  {filter.label}
-                </button>
-              ))}
+      <div className="bg-[#1a1816] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+        <div className="min-h-[4.5rem]">
+          {tab === "filters" ? (
+            <div className="space-y-2">
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {FILTERS.map((filter) => (
+                  <button key={filter.id} type="button" className="w-14 shrink-0" onClick={() => patch({ filter: filter.id })}>
+                    <span className={`block h-14 overflow-hidden rounded-2xl ${edits.filter === filter.id ? "ring-2 ring-[#e65f29]" : ""}`}>
+                      {url && kind === "image" ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={url} alt="" className="h-full w-full object-cover" style={{ filter: previewFilter({ ...edits, filter: filter.id, filterIntensity: 100 }) }} />
+                      ) : (
+                        <span className="block h-full w-full bg-[#252220]" />
+                      )}
+                    </span>
+                    <span className="mt-1 block truncate text-center text-[10px] font-semibold text-[#a8a097]">{filter.label}</span>
+                  </button>
+                ))}
+              </div>
+              <Slider label="Intensity" value={edits.filterIntensity} min={0} max={100} onChange={(filterIntensity) => patch({ filterIntensity })} />
             </div>
-            <Slider label="Intensity" value={edits.filterIntensity} min={0} max={100} onChange={(filterIntensity) => patch({ filterIntensity })} />
-          </>
-        ) : null}
-        {tab === "adjust" ? (
-          <>
-            <Slider label="Brightness" value={edits.brightness} min={-50} max={50} onChange={(brightness) => patch({ brightness })} />
-            <Slider label="Contrast" value={edits.contrast} min={-50} max={50} onChange={(contrast) => patch({ contrast })} />
-            <Slider label="Saturation" value={edits.saturation} min={-50} max={50} onChange={(saturation) => patch({ saturation })} />
-            <Slider label="Warmth" value={edits.warmth} min={-50} max={50} onChange={(warmth) => patch({ warmth })} />
-            {kind === "image" ? <Slider label="Vignette" value={edits.vignette} min={0} max={100} onChange={(vignette) => patch({ vignette })} /> : null}
-            <button
-              type="button"
-              className="text-sm font-semibold text-[#e65f29]"
-              onClick={() => patch({ brightness: 0, contrast: 0, saturation: 0, warmth: 0, vignette: 0 })}
-            >
-              Reset
-            </button>
-          </>
-        ) : null}
-        {tab === "crop" ? (
-          <>
-            <div className="flex flex-wrap gap-2">
-              {aspects.map((aspect) => (
-                <button key={aspect} type="button" className={`rounded-full px-3 py-1.5 text-sm ${edits.aspect === aspect ? "bg-[#e65f29] text-white" : "bg-[#252220]"}`} onClick={() => patch({ aspect })}>
-                  {aspect === "original" ? "Original" : aspect}
-                </button>
-              ))}
+          ) : null}
+          {tab === "adjust" ? (
+            <div className="space-y-2">
+              <div className="flex gap-2 overflow-x-auto">
+                {(kind === "image" ? (["brightness", "contrast", "saturation", "warmth", "vignette"] as const) : (["brightness", "contrast", "saturation", "warmth"] as const)).map((key) => (
+                  <button key={key} type="button" className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${adjust === key ? "bg-[#f6f3ee] text-[#121110]" : "bg-[#252220]"}`} onClick={() => setAdjust(key)}>
+                    {key}
+                  </button>
+                ))}
+              </div>
+              <Slider
+                label={adjust}
+                value={adjustValue}
+                min={adjust === "vignette" ? 0 : -50}
+                max={adjust === "vignette" ? 100 : 50}
+                onChange={(value) => patch({ [adjust]: value })}
+              />
             </div>
-            <Slider label="Zoom" value={Math.round(edits.zoom * 100)} min={100} max={300} onChange={(zoom) => patch({ zoom: zoom / 100 })} />
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className="inline-flex items-center gap-1.5 rounded-full bg-[#252220] px-3 py-1.5 text-sm" onClick={() => patch({ rotate: (((edits.rotate + 90) % 360) as MediaEdits["rotate"]) })}>
-                <RotateIcon size={14} /> Rotate 90
+          ) : null}
+          {tab === "crop" ? (
+            <div className="space-y-2">
+              <div className="flex gap-2 overflow-x-auto">
+                {aspects.map((aspect) => (
+                  <button key={aspect} type="button" className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${edits.aspect === aspect ? "bg-[#e65f29] text-white" : "bg-[#252220]"}`} onClick={() => patch({ aspect })}>
+                    {aspect === "original" ? "Original" : aspect}
+                  </button>
+                ))}
+                <button type="button" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#252220] px-3 py-1.5 text-xs font-semibold" onClick={() => patch({ rotate: (((edits.rotate + 90) % 360) as MediaEdits["rotate"]) })}>
+                  <RotateIcon size={13} /> Rotate
+                </button>
+                {kind === "image" ? (
+                  <button type="button" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#252220] px-3 py-1.5 text-xs font-semibold" onClick={() => patch({ flipH: !edits.flipH })}>
+                    <FlipIcon size={13} /> Flip
+                  </button>
+                ) : (
+                  <button type="button" className="shrink-0 rounded-full bg-[#252220] px-3 py-1.5 text-xs font-semibold" onClick={() => patch({ fit: edits.fit === "fill" ? "fit" : "fill" })}>
+                    {edits.fit === "fill" ? "Fill" : "Fit"}
+                  </button>
+                )}
+              </div>
+              <Slider label="Zoom" value={Math.round(edits.zoom * 100)} min={100} max={300} onChange={(zoom) => patch({ zoom: zoom / 100 })} />
+            </div>
+          ) : null}
+          {tab === "trim" ? (
+            <div className="space-y-2">
+              <TrimRange duration={duration} start={edits.trimStart} end={edits.trimEnd || duration} onChange={(trimStart, trimEnd) => {
+                patch({ trimStart, trimEnd, coverSec: Math.min(Math.max(edits.coverSec, trimStart), trimEnd) });
+                if (videoRef.current) videoRef.current.currentTime = trimStart;
+              }} />
+              <p className="text-xs text-[#a8a097]">{trimLabel(edits, duration)}</p>
+            </div>
+          ) : null}
+          {tab === "cover" ? (
+            <div className="space-y-2">
+              <button type="button" className="inline-flex items-center gap-1.5 rounded-full bg-[#252220] px-3 py-1.5 text-xs font-semibold" onClick={() => patch({ muted: !edits.muted })}>
+                {edits.muted ? <VolumeOffIcon size={14} /> : <VolumeIcon size={14} />}
+                {edits.muted ? "Keep audio" : "Mute"}
               </button>
-              {kind === "image" ? (
-                <button type="button" className="inline-flex items-center gap-1.5 rounded-full bg-[#252220] px-3 py-1.5 text-sm" onClick={() => patch({ flipH: !edits.flipH })}>
-                  <FlipIcon size={14} /> Flip
-                </button>
-              ) : (
-                <button type="button" className="rounded-full bg-[#252220] px-3 py-1.5 text-sm" onClick={() => patch({ fit: edits.fit === "fill" ? "fit" : "fill" })}>
-                  {edits.fit === "fill" ? "Fill" : "Fit"}
-                </button>
-              )}
+              <Slider
+                label="Cover"
+                value={Math.round(edits.coverSec * 10)}
+                min={Math.round((edits.trimStart || 0) * 10)}
+                max={Math.max(1, Math.round((edits.trimEnd || duration || 1) * 10))}
+                display={`${edits.coverSec.toFixed(1)}s`}
+                onChange={(value) => {
+                  const coverSec = value / 10;
+                  patch({ coverSec });
+                  if (videoRef.current) {
+                    videoRef.current.pause();
+                    videoRef.current.currentTime = coverSec;
+                  }
+                }}
+              />
             </div>
-            <p className="text-sm text-[#a8a097]">Drag to reframe.</p>
-          </>
-        ) : null}
-        {tab === "trim" ? (
-          <>
-            <TrimRange duration={duration} start={edits.trimStart} end={edits.trimEnd || duration} onChange={(trimStart, trimEnd) => {
-              patch({ trimStart, trimEnd, coverSec: Math.min(Math.max(edits.coverSec, trimStart), trimEnd) });
-              if (videoRef.current) videoRef.current.currentTime = trimStart;
-            }} />
-            <p className="text-sm text-[#a8a097]">{trimLabel(edits, duration)}</p>
-          </>
-        ) : null}
-        {tab === "cover" ? (
-          <>
-            <button type="button" className="inline-flex items-center gap-1.5 rounded-full bg-[#252220] px-3 py-1.5 text-sm" onClick={() => patch({ muted: !edits.muted })}>
-              {edits.muted ? <VolumeOffIcon size={14} /> : <VolumeIcon size={14} />}
-              {edits.muted ? "Keep audio" : "Mute"}
+          ) : null}
+        </div>
+        <div className="mt-2 flex justify-around">
+          {tabs.map(([id, label, Icon]) => (
+            <button key={id} type="button" className={`flex min-w-14 flex-col items-center gap-1 text-[11px] font-semibold ${tab === id ? "text-[#e65f29]" : "text-[#a8a097]"}`} onClick={() => setTab(id)}>
+              <Icon size={18} />
+              {label}
             </button>
-            <Slider
-              label="Cover frame"
-              value={Math.round(edits.coverSec * 10)}
-              min={Math.round((edits.trimStart || 0) * 10)}
-              max={Math.max(1, Math.round((edits.trimEnd || duration || 1) * 10))}
-              display={`${edits.coverSec.toFixed(1)}s`}
-              onChange={(value) => {
-                const coverSec = value / 10;
-                patch({ coverSec });
-                if (videoRef.current) {
-                  videoRef.current.pause();
-                  videoRef.current.currentTime = coverSec;
-                }
-              }}
-            />
-          </>
-        ) : null}
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -267,12 +286,12 @@ function TrimRange({ duration, start, end, onChange }: { duration: number; start
   const left = (start / max) * 100;
   const right = (Math.min(end || max, max) / max) * 100;
   return (
-    <div className="space-y-2">
-      <div className="relative h-10 rounded-md bg-[#252220]">
-        <div className="absolute inset-y-1 rounded bg-[#e65f29]/80" style={{ left: `${left}%`, width: `${Math.max(2, right - left)}%` }} />
+    <div className="space-y-1.5">
+      <div className="relative h-8 rounded-full bg-[#252220]">
+        <div className="absolute inset-y-1 rounded-full bg-[#e65f29]/80" style={{ left: `${left}%`, width: `${Math.max(2, right - left)}%` }} />
       </div>
-      <Slider label="Start" value={Math.round(start * 10)} min={0} max={Math.round(max * 10)} display={`${start.toFixed(1)}s`} onChange={(value) => onChange(Math.min(value / 10, (end || max) - 0.1), end || max)} />
-      <Slider label="End" value={Math.round((end || max) * 10)} min={0} max={Math.round(max * 10)} display={`${(end || max).toFixed(1)}s`} onChange={(value) => onChange(start, Math.max(value / 10, start + 0.1))} />
+      <input aria-label="Trim start" className="w-full accent-[#e65f29]" type="range" min={0} max={Math.round(max * 10)} value={Math.round(start * 10)} onChange={(event) => onChange(Math.min(Number(event.target.value) / 10, (end || max) - 0.1), end || max)} />
+      <input aria-label="Trim end" className="w-full accent-[#e65f29]" type="range" min={0} max={Math.round(max * 10)} value={Math.round((end || max) * 10)} onChange={(event) => onChange(start, Math.max(Number(event.target.value) / 10, start + 0.1))} />
     </div>
   );
 }
@@ -284,6 +303,14 @@ function Slider({ label, value, min, max, display, onChange }: { label: string; 
       <input className="w-full accent-[#e65f29]" type="range" min={min} max={max} value={Math.min(max, Math.max(min, value))} onChange={(event) => onChange(Number(event.target.value))} />
     </label>
   );
+}
+
+function editsDirty(edits: MediaEdits, duration: number) {
+  const blank = emptyEdits();
+  return (Object.keys(blank) as (keyof MediaEdits)[]).some((key) => {
+    if (key === "trimEnd") return edits.trimEnd > 0 && duration > 0 && Math.abs(edits.trimEnd - duration) > 0.05;
+    return edits[key] !== blank[key];
+  });
 }
 
 function trimLabel(edits: MediaEdits, duration: number) {

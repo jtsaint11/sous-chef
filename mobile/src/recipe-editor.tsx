@@ -1,4 +1,6 @@
+import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
+import { Check, ChevronRight } from "lucide-react-native";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
@@ -121,6 +123,14 @@ export function RecipeEditor({
   const [notesOpen, setNotesOpen] = useState(false);
   const namedCount = value.ingredients.filter((item) => item.name.trim()).length;
   const stepCount = value.steps.filter((step) => step.body.trim()).length;
+  const stepIndex = section === "basics" ? 0 : section === "ingredients" ? 1 : 2;
+  const stepReady = [value.title.trim().length >= 3 || value.slides.length > 0, namedCount > 0, stepCount > 0];
+  const saving = /save/i.test(submitLabel);
+
+  function go(next: "basics" | "ingredients" | "steps") {
+    void Haptics.selectionAsync();
+    setSection(next);
+  }
 
   function applyRecipe(recipe: { title: string; description: string; prep: number; cook: number; servings: number; difficulty?: "easy" | "medium" | "chef"; tags: string[]; ingredients: Ingredient[]; steps: { body: string; minutes: string }[] }) {
     setUndo(value);
@@ -237,16 +247,27 @@ export function RecipeEditor({
       {showBack ? <BackButton label="Cancel" /> : null}
       <Text style={styles.title}>{heading}</Text>
       {banner}
+      <Text style={styles.stepLabel}>Step {stepIndex + 1} of 3</Text>
       <View style={styles.nav}>
         {([
           ["basics", "Basics"],
-          ["ingredients", `Ingredients · ${namedCount}`],
-          ["steps", `Steps · ${stepCount}`],
-        ] as const).map(([id, label]) => (
-          <Pressable key={id} onPress={() => setSection(id)} style={[styles.navPill, section === id && styles.navPillOn]}>
-            <Text style={[styles.navText, section === id && styles.navTextOn]}>{label}</Text>
-          </Pressable>
-        ))}
+          ["ingredients", "Ingredients"],
+          ["steps", "Steps"],
+        ] as const).map(([id, label], index) => {
+          const done = stepReady[index] && stepIndex > index;
+          const current = section === id;
+          return (
+            <View key={id} style={[styles.stepItem, index < 2 && styles.stepGrow]}>
+              <Pressable onPress={() => go(id)} style={styles.stepHit}>
+                <View style={[styles.stepBadge, (current || done) && styles.stepBadgeOn]}>
+                  {done ? <Check size={13} color="#FFFFFF" /> : <Text style={[styles.stepBadgeText, (current || done) && styles.stepBadgeTextOn]}>{index + 1}</Text>}
+                </View>
+                <Text style={[styles.navText, current && styles.navTextOn]}>{label}</Text>
+              </Pressable>
+              {index < 2 ? <View style={styles.rail}><View style={[styles.railFill, { width: stepIndex > index ? "100%" : "0%" }]} /></View> : null}
+            </View>
+          );
+        })}
       </View>
       {section === "basics" ? (
         <>
@@ -312,9 +333,6 @@ export function RecipeEditor({
         ))}
       </View>
       <TextInput style={styles.input} placeholder="Tags, cuisine, categories" placeholderTextColor={colors.muted} value={value.tags} onChangeText={(tags) => patch({ tags })} />
-      <Pressable onPress={() => setSection("ingredients")} style={styles.next}>
-        <Text style={styles.nextText}>Next: Ingredients</Text>
-      </Pressable>
         </>
       ) : null}
       {section === "ingredients" ? (
@@ -342,9 +360,6 @@ export function RecipeEditor({
         </View>
       ))}
       <Button label="Add ingredient" tone="ghost" onPress={() => patch({ ingredients: [...value.ingredients, { amount: "", unit: "", name: "", note: "" }] })} />
-      <Pressable onPress={() => setSection("steps")} style={styles.next}>
-        <Text style={styles.nextText}>Next: Steps</Text>
-      </Pressable>
         </>
       ) : null}
       {section === "steps" ? (
@@ -384,9 +399,36 @@ export function RecipeEditor({
       {editing ? <MediaEditor uri={editing.uri} kind={editing.kind} onCancel={() => setEditing(null)} onDone={(edits) => void uploadEdited(edits)} /> : null}
     </ScrollView>
     <View style={styles.footer}>
-      <Pressable onPress={() => void submit()} style={styles.publish}>
-        <Text style={styles.publishText}>{busy ? "Saving…" : submitLabel}</Text>
-      </Pressable>
+      {section === "basics" ? (
+        saving ? (
+          <Pressable onPress={() => void submit()} style={styles.back}>
+            <Text style={styles.backText}>{busy ? "Saving…" : submitLabel}</Text>
+          </Pressable>
+        ) : (
+          <View style={{ flex: 1 }} />
+        )
+      ) : (
+        <Pressable onPress={() => go(section === "steps" ? "ingredients" : "basics")} style={styles.back}>
+          <Text style={styles.backText}>Back</Text>
+        </Pressable>
+      )}
+      {section === "basics" ? (
+        <Pressable onPress={() => go("ingredients")} style={styles.publish}>
+          <Text style={styles.publishText}>Next: Ingredients</Text>
+          <ChevronRight size={16} color="#FFFFFF" />
+        </Pressable>
+      ) : null}
+      {section === "ingredients" ? (
+        <Pressable onPress={() => go("steps")} style={styles.publish}>
+          <Text style={styles.publishText}>Next: Steps</Text>
+          <ChevronRight size={16} color="#FFFFFF" />
+        </Pressable>
+      ) : null}
+      {section === "steps" ? (
+        <Pressable onPress={() => void submit()} style={styles.publish}>
+          <Text style={styles.publishText}>{busy ? "Saving…" : submitLabel}</Text>
+        </Pressable>
+      ) : null}
     </View>
     </View>
   );
@@ -416,11 +458,19 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   chipOn: { backgroundColor: colors.ink },
   chipText: { color: colors.ink, fontWeight: "600", textTransform: "capitalize" },
   chipTextOn: { color: colors.paper },
-  nav: { flexDirection: "row", gap: 8 },
-  navPill: { borderRadius: 999, backgroundColor: colors.chip, paddingHorizontal: 12, paddingVertical: 8 },
-  navPillOn: { backgroundColor: colors.ink },
-  navText: { color: colors.ink, fontWeight: "700", fontSize: 13 },
-  navTextOn: { color: colors.paper },
+  stepLabel: { color: colors.muted, fontSize: 11, fontWeight: "700", letterSpacing: 1.4, textTransform: "uppercase" },
+  nav: { flexDirection: "row", alignItems: "center" },
+  stepItem: { flexDirection: "row", alignItems: "center" },
+  stepGrow: { flex: 1 },
+  stepHit: { flexDirection: "row", alignItems: "center", gap: 6 },
+  stepBadge: { width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: colors.chip },
+  stepBadgeOn: { backgroundColor: colors.accent },
+  stepBadgeText: { color: colors.muted, fontWeight: "700", fontSize: 12 },
+  stepBadgeTextOn: { color: "#FFFFFF" },
+  rail: { flex: 1, height: 2, marginHorizontal: 8, borderRadius: 99, backgroundColor: colors.chip, overflow: "hidden" },
+  railFill: { height: 2, backgroundColor: colors.accent },
+  navText: { color: colors.muted, fontWeight: "700", fontSize: 12 },
+  navTextOn: { color: colors.ink },
   importPill: { flex: 1, borderRadius: 999, backgroundColor: colors.chip, alignItems: "center", paddingVertical: 10 },
   importText: { color: colors.ink, fontWeight: "700", fontSize: 13 },
   mediaAdd: { borderRadius: 18, backgroundColor: colors.chip, alignItems: "center", paddingVertical: 16 },
@@ -429,8 +479,10 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   storyInput: { fontFamily: fonts.displayItalic, fontSize: 18, color: colors.ink, minHeight: 56, textAlignVertical: "top" },
   next: { borderRadius: 999, backgroundColor: colors.chip, alignItems: "center", paddingVertical: 12 },
   nextText: { color: colors.ink, fontWeight: "700" },
-  footer: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 18, backgroundColor: colors.paper },
-  publish: { borderRadius: 999, backgroundColor: colors.accent, alignItems: "center", paddingVertical: 14 },
-  publishText: { color: "#FFFFFF", fontWeight: "700", fontSize: 16 },
+  footer: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 18, backgroundColor: colors.paper, flexDirection: "row", alignItems: "center", gap: 8 },
+  back: { borderRadius: 999, backgroundColor: colors.chip, paddingHorizontal: 16, paddingVertical: 12 },
+  backText: { color: colors.ink, fontWeight: "700" },
+  publish: { marginLeft: "auto", borderRadius: 999, backgroundColor: colors.accent, alignItems: "center", paddingHorizontal: 16, paddingVertical: 12, flexDirection: "row", gap: 4 },
+  publishText: { color: "#FFFFFF", fontWeight: "700", fontSize: 15 },
   });
 }
