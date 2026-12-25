@@ -13,7 +13,7 @@ export function mediaUrl(path: string) {
   if (/^(https?|file|content|ph):\/\//.test(path)) return path;
   const resolved = path.startsWith("/") ? path : `/${path}`;
   const clean = mediaPath(resolved);
-  if (clean.startsWith("/api/media/")) return `${API}${clean}?v=sdr2`;
+  if (clean.startsWith("/api/media/")) return `${API}${clean}?v=sdr3`;
   return `${API}${resolved}`;
 }
 

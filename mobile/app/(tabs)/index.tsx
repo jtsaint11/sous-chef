@@ -60,12 +60,13 @@ export default function HomeScreen() {
   const focused = useIsFocused();
   const [appActive, setAppActive] = useState(AppState.currentState === "active");
   const [visibleKey, setVisibleKey] = useState<string | null>(null);
-  const viewability = useRef({ itemVisiblePercentThreshold: 60, minimumViewTime: 80 }).current;
+  const viewability = useRef({ itemVisiblePercentThreshold: 38, minimumViewTime: 0 }).current;
   const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: { isViewable: boolean; item: FeedItem }[] }) => {
     const visible = viewableItems.filter((token) => token.isViewable && token.item);
-    const pick = visible[Math.floor((visible.length - 1) / 2)] ?? visible[0];
+    const pick = visible[0];
     setVisibleKey(pick?.item ? `${pick.item.kind}-${pick.item.id}` : null);
   }).current;
+  const visibleIndex = Math.max(0, items.findIndex((item) => `${item.kind}-${item.id}` === visibleKey));
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => setAppActive(state === "active"));
@@ -84,6 +85,7 @@ export default function HomeScreen() {
       if (ticket !== request.current) return;
       setItems(data.items);
       setBites(tray);
+      setVisibleKey((current) => current ?? (data.items[0] ? `${data.items[0].kind}-${data.items[0].id}` : null));
       setError("");
     } catch (err) {
       if (ticket !== request.current) return;
@@ -159,18 +161,18 @@ export default function HomeScreen() {
         ItemSeparatorComponent={() => <View style={{ height: 16 }} />}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refreshHome()} />}
         ListHeaderComponent={<BitesTray tray={bites} signedIn={Boolean(user)} />}
-        initialNumToRender={4}
+        initialNumToRender={5}
         maxToRenderPerBatch={4}
-        windowSize={7}
-        removeClippedSubviews
+        windowSize={9}
         viewabilityConfig={viewability}
         onViewableItemsChanged={onViewableItemsChanged}
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
           <FeedCard
             item={item}
             signedIn={Boolean(user)}
             onChange={load}
             playing={focused && appActive && visibleKey === `${item.kind}-${item.id}`}
+            warm={focused && appActive && Math.abs(index - visibleIndex) <= 2}
           />
         )}
       />
@@ -178,7 +180,7 @@ export default function HomeScreen() {
   );
 }
 
-const FeedCard = memo(function FeedCard({ item, signedIn, onChange, playing }: { item: FeedItem; signedIn: boolean; onChange: () => Promise<void>; playing: boolean }) {
+const FeedCard = memo(function FeedCard({ item, signedIn, onChange, playing, warm }: { item: FeedItem; signedIn: boolean; onChange: () => Promise<void>; playing: boolean; warm: boolean }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   const ink = colors.ink;
@@ -267,7 +269,7 @@ const FeedCard = memo(function FeedCard({ item, signedIn, onChange, playing }: {
         >
           {slides.map((slide, slideIndex) => (
             <Pressable key={`${slide.url}-${slideIndex}`} onPress={onPhoto} style={{ width: cardWidth }}>
-              <SlideView slide={slide} active={playing && slideIndex === index} sound />
+              <SlideView slide={slide} active={playing && slideIndex === index} warm={warm && Math.abs(slideIndex - index) <= 1} sound />
             </Pressable>
           ))}
         </ScrollView>

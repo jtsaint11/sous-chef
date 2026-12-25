@@ -1,4 +1,4 @@
-export const MEDIA_CACHE = "sdr2";
+export const MEDIA_CACHE = "sdr3";
 
 export function cleanMediaUrl(url: string) {
   if (!url.startsWith("/api/media/")) return url;

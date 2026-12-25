@@ -25,7 +25,7 @@ export function Carousel({ slides, label, playing }: { slides: Slide[]; label: s
         const next = slidesIn.indexOf(visible.target as HTMLElement);
         if (next >= 0) setIndex(next);
       },
-      { root, threshold: 0.6 },
+      { root, threshold: 0.35 },
     );
     for (const slide of slidesIn) observer.observe(slide);
     return () => observer.disconnect();
@@ -109,7 +109,7 @@ function FeedVideo({ src, active, gated, label }: { src: string; active: boolean
     }
     const observer = new IntersectionObserver(
       ([entry]) => sync(Boolean(entry?.isIntersecting)),
-      { threshold: 0.6 },
+      { threshold: 0.3 },
     );
     observer.observe(node);
     return () => {
@@ -127,7 +127,7 @@ function FeedVideo({ src, active, gated, label }: { src: string; active: boolean
         muted={muted}
         loop
         playsInline
-        preload={active ? "auto" : "metadata"}
+        preload="auto"
         aria-label={label}
         className="aspect-[4/5] w-full object-cover md:aspect-square"
         onPlaying={() => setReady(true)}
