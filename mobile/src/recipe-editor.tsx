@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
-import { Check, ChevronRight, ClipboardPaste, Image as ImageIcon, List, ListOrdered, Mic, Timer } from "lucide-react-native";
+import { Check, ChevronRight, ClipboardPaste, Image as ImageIcon, Link, List, ListOrdered, Mic, Timer } from "lucide-react-native";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
@@ -15,6 +15,7 @@ import { Button } from "./ui";
 import { MediaEditor, MediaReview, emptyMobileEdits, type MobileEdits } from "./media-editor";
 import { DictateCard } from "./dictate";
 import { NotesCard } from "./notes-card";
+import { SocialCard } from "./social-card";
 
 type Ingredient = { amount: string; unit: string; name: string; note: string };
 type StepDraft = { body: string; timerSeconds: number | null; clips: { url: string; kind: "image" | "video" }[] };
@@ -121,6 +122,7 @@ export function RecipeEditor({
   const [section, setSection] = useState<"basics" | "ingredients" | "steps">("basics");
   const [speakOpen, setSpeakOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
+  const [socialOpen, setSocialOpen] = useState(false);
   const namedCount = value.ingredients.filter((item) => item.name.trim()).length;
   const stepCount = value.steps.filter((step) => step.body.trim()).length;
   const stepIndex = section === "basics" ? 0 : section === "ingredients" ? 1 : 2;
@@ -275,18 +277,31 @@ export function RecipeEditor({
         <View>
           <SectionHead icon={<Mic size={14} color={colors.muted} />} label="Quick Import" />
           <View style={styles.panel}>
-            <View style={styles.row}>
-              <Pressable onPress={() => { setSpeakOpen((value) => !value); setNotesOpen(false); }} style={styles.importPill}>
+            <View style={[styles.row, { flexWrap: "wrap" }]}>
+              <Pressable onPress={() => { setSpeakOpen((value) => !value); setNotesOpen(false); setSocialOpen(false); }} style={styles.importPill}>
                 <Mic size={14} color={colors.ink} />
                 <Text style={styles.importText}>Speak a Recipe</Text>
               </Pressable>
-              <Pressable onPress={() => { setNotesOpen((value) => !value); setSpeakOpen(false); }} style={styles.importPill}>
+              <Pressable onPress={() => { setNotesOpen((value) => !value); setSpeakOpen(false); setSocialOpen(false); }} style={styles.importPill}>
                 <ClipboardPaste size={14} color={colors.ink} />
                 <Text style={styles.importText}>Paste Notes</Text>
+              </Pressable>
+              <Pressable onPress={() => { setSocialOpen((value) => !value); setSpeakOpen(false); setNotesOpen(false); }} style={styles.importPill}>
+                <Link size={14} color={colors.ink} />
+                <Text style={styles.importText}>IG / TikTok</Text>
               </Pressable>
             </View>
             {speakOpen ? <DictateCard onOrganize={(recipe) => applyRecipe(recipe)} /> : null}
             {notesOpen ? <NotesCard onOrganize={(recipe) => applyRecipe(recipe)} /> : null}
+            {socialOpen ? (
+              <SocialCard
+                onOrganize={(recipe) => applyRecipe(recipe)}
+                onUseNotes={() => {
+                  setSocialOpen(false);
+                  setNotesOpen(true);
+                }}
+              />
+            ) : null}
             {organized ? (
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
                 <Text style={{ flex: 1, color: colors.ink }}>{organized}</Text>
@@ -521,7 +536,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   railFill: { height: 3, backgroundColor: colors.accent },
   navText: { color: colors.muted, fontWeight: "700", fontSize: 12 },
   navTextOn: { color: colors.ink },
-  importPill: { flex: 1, borderRadius: 999, backgroundColor: colors.chip, alignItems: "center", justifyContent: "center", paddingVertical: 10, flexDirection: "row", gap: 6 },
+  importPill: { flexGrow: 1, flexBasis: "30%", borderRadius: 999, backgroundColor: colors.chip, alignItems: "center", justifyContent: "center", paddingVertical: 10, paddingHorizontal: 8, flexDirection: "row", gap: 6 },
   importText: { color: colors.ink, fontWeight: "700", fontSize: 13 },
   mediaAdd: { borderRadius: 18, backgroundColor: colors.chip, alignItems: "center", paddingVertical: 16 },
   mediaAddText: { color: colors.ink, fontWeight: "700" },
