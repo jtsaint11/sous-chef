@@ -231,7 +231,7 @@ export function MediaPicker({ slides, onChange }: { slides: DraftSlide[]; onChan
       ) : (
         <p className="font-display text-xl">Add photos or a short video</p>
       )}
-      <p className="mt-1 text-sm text-muted">{busy ? `Uploading ${progress}%` : "JPEG, PNG, WebP, MOV, MP4, M4V, or WebM. Videos up to 250 MB."}</p>
+      <p className="mt-1 text-sm text-muted">{busy ? `Uploading ${progress}%` : "JPEG, PNG, WebP, MOV, MP4, M4V, or WebM. Photos up to 25 MB. Videos up to 250 MB."}</p>
       {busy ? (
         <div className="mt-3" aria-live="polite">
           <div className="h-1 overflow-hidden bg-chip">

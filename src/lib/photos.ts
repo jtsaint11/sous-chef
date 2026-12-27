@@ -1,7 +1,10 @@
+import { PHOTO_MAX, SINGLE_REQUEST_MAX } from "@/lib/media-type";
+
 export async function compressPhoto(file: File) {
   if (!file.type.startsWith("image/") && !/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)) {
     throw new Error("Choose a photo.");
   }
+  if (file.size > PHOTO_MAX) throw new Error("Use a photo under 25 MB.");
   const image = await loadImage(file);
   const max = 1600;
   const scale = Math.min(1, max / Math.max(image.width, image.height));
@@ -89,7 +92,47 @@ async function postJson(url: string, body: unknown) {
   return data;
 }
 
-export function uploadPhoto(file: File, onProgress?: (percent: number) => void, edits?: unknown) {
+export async function uploadPhoto(file: File, onProgress?: (percent: number) => void, edits?: unknown) {
+  if (file.size <= 0) throw new Error("That photo file is empty.");
+  if (file.size > PHOTO_MAX) throw new Error("Use a photo under 25 MB.");
+  if (file.size > SINGLE_REQUEST_MAX) return uploadPhotoInChunks(file, onProgress, edits);
+  return uploadPhotoOnce(file, onProgress, edits);
+}
+
+async function uploadPhotoInChunks(file: File, onProgress?: (percent: number) => void, edits?: unknown) {
+  const started = (await postJson("/api/upload", { name: file.name || "photo.jpg", size: file.size, type: file.type })) as { id?: string };
+  if (!started.id) throw new Error("Couldn't start the photo upload.");
+  const chunkSize = 1_048_576;
+  let offset = 0;
+  while (offset < file.size) {
+    const end = Math.min(file.size, offset + chunkSize);
+    let lastError = "The photo upload stopped. Try again.";
+    let sent = false;
+    for (let attempt = 0; attempt < 3 && !sent; attempt++) {
+      try {
+        const res = await fetch(`/api/upload/${started.id}`, {
+          method: "PUT",
+          headers: { "content-type": "application/octet-stream", "x-upload-offset": String(offset) },
+          body: file.slice(offset, end),
+        });
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!res.ok) throw new Error(data.error || lastError);
+        sent = true;
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : lastError;
+        if (attempt === 2) throw new Error(lastError);
+      }
+    }
+    offset = end;
+    onProgress?.(Math.max(1, Math.round((offset / file.size) * 96)));
+  }
+  const done = (await postJson(`/api/upload/${started.id}`, edits ? { edits } : {})) as { url?: string };
+  if (!done.url) throw new Error("The photo didn't finish saving. Try again.");
+  onProgress?.(100);
+  return done.url;
+}
+
+function uploadPhotoOnce(file: File, onProgress?: (percent: number) => void, edits?: unknown) {
   return new Promise<string>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/api/media");
