@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { TimeDialField } from "@/components/time-dial-picker";
+import { formatCookTime, formatServings, visibleRecipeTags, withQuickMealTag } from "@/lib/cook-time";
 import { DictatePanel } from "@/components/dictate";
 import { NotesPanel } from "@/components/notes-panel";
 import { SocialImportPanel } from "@/components/social-import";
@@ -43,11 +45,9 @@ export type RecipeDraft = {
 const AMOUNTS = ["¼", "½", "¾", "1", "1½", "2", "3", "4"];
 const UNITS = ["tsp", "tbsp", "cup", "oz", "lb", "cloves", "whole", "pinch", "to taste", "g", "ml", "slice", "bunch"];
 const PREPS = ["diced", "minced", "sliced", "chopped", "zested", "melted", "room temp", "halved"];
-const TIME_PRESETS = [5, 10, 15, 20, 30, 45, 60];
 const STEP_TIMERS = [2, 5, 10, 15, 20, 30];
 const TAGS = [
   ["weeknight", "Weeknight"],
-  ["under 30m", "Under 30m"],
   ["spicy", "Spicy"],
   ["florida citrus", "Citrus"],
   ["seafood", "Seafood"],
@@ -183,7 +183,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
   const [cook, setCook] = useState(draft.cookMinutes);
   const [servings, setServings] = useState(draft.servings || 4);
   const [difficulty, setDifficulty] = useState<Difficulty>(draft.difficulty ?? "easy");
-  const [tags, setTags] = useState<string[]>(() => splitTags(draft.tags));
+  const [tags, setTags] = useState<string[]>(() => visibleRecipeTags(splitTags(draft.tags)));
   const [customTag, setCustomTag] = useState("");
   const [challenge, setChallenge] = useState(false);
   const [tweaks, setTweaks] = useState<string[]>([]);
@@ -191,7 +191,6 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
   const [steps, setSteps] = useState<StepRow[]>(() => stepRowsFrom(draft.steps, "step"));
   const [activeStep, setActiveStep] = useState<string | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
-  const [customTime, setCustomTime] = useState<"prep" | "cook" | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [section, setSection] = useState<"basics" | "ingredients" | "steps">("basics");
@@ -330,7 +329,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
     setCook(recipe.cook);
     setServings(recipe.servings);
     if (nextDifficulty) setDifficulty(nextDifficulty);
-    if (recipe.tags.length) setTags(recipe.tags);
+    if (recipe.tags.length) setTags(visibleRecipeTags(recipe.tags));
     if (recipe.ingredients.length) setIngredients(recipe.ingredients.map((item) => ({ ...item, id: nextId("ing") })));
     if (recipe.steps.length) {
       const rows = recipe.steps.map((step) => ({ id: nextId("step"), body: step.body, minutes: step.minutes, seconds: "", clips: [] }));
@@ -390,7 +389,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
         cookMinutes: cook,
         servings,
         difficulty,
-        tags: tags.join(", "),
+        tags: withQuickMealTag(tags, prep, cook).join(", "),
         tweaks: tweaks.join(", "),
         enterChallenge: challenge,
         ingredients: namedIngredients.map(({ amount, unit, name, note }) => ({ amount, unit, name, note })),
@@ -521,16 +520,24 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
 
       <section>
         <SectionEyebrow icon={<TimerIcon size={14} />} label="Cooking Details" />
-        <div className="space-y-4 rounded-[20px] bg-paper p-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <TimePicker label="Prep" value={prep} presets={TIME_PRESETS} custom={customTime === "prep"} onCustom={() => setCustomTime("prep")} onChange={setPrep} />
-            <TimePicker label="Cook" value={cook} presets={TIME_PRESETS} custom={customTime === "cook"} onCustom={() => setCustomTime("cook")} onChange={setCook} />
+        <div className="space-y-3 rounded-[20px] bg-paper p-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TimeDialField label="Prep Time" value={prep} onChange={setPrep} />
+            <TimeDialField label="Cook Time" value={cook} onChange={setCook} />
           </div>
-          <div>
+          <div className="flex flex-col gap-1 rounded-[18px] bg-chip px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <span>
+              <span className="block text-sm font-semibold">Total Time</span>
+              <span className="mt-0.5 block text-xs text-muted">Prep plus cook</span>
+            </span>
+            <span className={`whitespace-nowrap font-display text-2xl leading-none ${prep + cook > 0 ? "text-ink" : "text-muted"}`}>{formatCookTime(prep + cook)}</span>
+          </div>
+          <div className="rounded-[18px] bg-chip px-4 py-3">
             <p className="text-sm font-semibold">Servings</p>
-            <div className="mt-2 inline-flex items-center gap-3 rounded-full bg-chip px-2 py-1">
+            <p className="mt-0.5 text-xs text-muted">How many people this feeds</p>
+            <div className="mt-3 inline-flex items-center gap-2">
               <Stepper label="Fewer servings" onClick={() => setServings((value) => Math.max(1, value - 1))} />
-              <span className="min-w-8 text-center font-display text-2xl">{servings}</span>
+              <span className="min-w-[7.5rem] text-center font-display text-2xl leading-none">{formatServings(servings)}</span>
               <Stepper label="More servings" onClick={() => setServings((value) => Math.min(50, value + 1))} />
             </div>
           </div>
@@ -566,7 +573,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
                 className="btn btn-ghost"
                 onClick={() => {
                   const tag = customTag.trim().toLowerCase();
-                  if (/^[a-z0-9][a-z0-9 -]{0,22}$/.test(tag)) toggleTag(tag);
+                  if (tag !== "under 30m" && /^[a-z0-9][a-z0-9 -]{0,22}$/.test(tag)) toggleTag(tag);
                   setCustomTag("");
                 }}
               >
@@ -898,31 +905,6 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
   }
 }
 
-function TimePicker({ label, value, presets, custom, onCustom, onChange }: { label: string; value: number; presets: number[]; custom: boolean; onCustom: () => void; onChange: (value: number) => void }) {
-  return (
-    <div>
-      <p className="text-sm font-semibold">{label}</p>
-      <div className="mt-2 flex flex-wrap gap-1">
-        {presets.map((minutes) => (
-          <button key={minutes} type="button" className={`tap rounded-full px-2.5 py-1 text-sm font-semibold ${value === minutes ? "bg-ink text-white" : "bg-white"}`} onClick={() => onChange(minutes)}>
-            {minutes}m
-          </button>
-        ))}
-      </div>
-      <div className="mt-2 inline-flex items-center gap-2">
-        <Stepper label={`Less ${label.toLowerCase()} time`} onClick={() => onChange(Math.max(0, value - 5))} />
-        <button type="button" className="min-w-14 font-display text-2xl" onClick={onCustom}>
-          {value}m
-        </button>
-        <Stepper label={`More ${label.toLowerCase()} time`} onClick={() => onChange(Math.min(1440, value + 5))} />
-        {custom ? (
-          <input aria-label={`Custom ${label.toLowerCase()} minutes`} className="field w-24" inputMode="numeric" value={String(value)} onChange={(event) => onChange(clampMinutes(event.target.value))} />
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
 function Stepper({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button type="button" aria-label={label} className="tap grid h-9 w-9 place-items-center rounded-full bg-chip text-lg font-semibold" onClick={onClick}>
@@ -1114,12 +1096,6 @@ function SectionEyebrow({ icon, label, hint }: { icon?: ReactNode; label: string
       {hint ? <span className="ml-auto rounded-full bg-chip px-2 py-0.5 text-[11px] font-semibold text-muted">{hint}</span> : null}
     </div>
   );
-}
-
-function clampMinutes(value: string) {
-  const n = Number(value.replace(/[^\d]/g, ""));
-  if (!Number.isFinite(n)) return 0;
-  return Math.max(0, Math.min(1440, Math.round(n)));
 }
 
 function timerSeconds(step: StepRow) {

@@ -5,6 +5,7 @@ import { prepareDb } from "./auth";
 import { HttpError } from "./http";
 import { asNum } from "./format";
 import type { SessionUser } from "./types";
+import { withQuickMealTag } from "./cook-time";
 
 type Body = Record<string, unknown>;
 
@@ -355,7 +356,7 @@ async function createRecipe(user: SessionUser, body: Body) {
   const difficulty = body.difficulty === "medium" || body.difficulty === "chef" ? body.difficulty : "easy";
   const ingredients = listOf(body.ingredients, 40, "Add at least one ingredient.");
   const steps = listOf(body.steps, 30, "Add at least one step.");
-  const tags = cleanTags(body.tags);
+  const tags = withQuickMealTag(cleanTags(body.tags), prep, cook);
   if (body.enterChallenge === true && !tags.includes("florida citrus") && tags.length < 8) tags.push("florida citrus");
   let forkedFrom: string | null = null;
   let rootId: string | null = null;
@@ -474,7 +475,7 @@ async function updateRecipe(user: SessionUser, body: Body) {
   const difficulty = body.difficulty === "medium" || body.difficulty === "chef" ? body.difficulty : "easy";
   const ingredients = listOf(body.ingredients, 40, "Add at least one ingredient.");
   const steps = listOf(body.steps, 30, "Add at least one step.");
-  const tags = cleanTags(body.tags);
+  const tags = withQuickMealTag(cleanTags(body.tags), prep, cook);
   const preparedIngredients = ingredients.map((item) => ({
     name: required(item.name, 80, "Every ingredient needs a name."),
     amount: text(item.amount, 20),

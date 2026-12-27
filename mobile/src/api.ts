@@ -1,3 +1,4 @@
+import { File, UploadType } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 
 export const API = (process.env.EXPO_PUBLIC_API_URL || "https://sous-chef.apps.grok.bot").replace(/\/$/, "");
@@ -45,10 +46,28 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return data;
 }
 
-export async function uploadPhoto(uri: string, edits?: unknown) {
+async function readLocalBlob(uri: string, fallbackType: string) {
+  try {
+    const file = new File(uri);
+    const buffer = await file.arrayBuffer();
+    if (buffer.byteLength > 0) return new Blob([buffer], { type: file.type || fallbackType });
+  } catch {
+    // Library URIs such as ph:// are not always plain filesystem paths.
+  }
+  const response = await fetch(uri);
+  const buffer = await response.arrayBuffer();
+  if (!buffer.byteLength) throw new Error("That file is empty.");
+  return new Blob([buffer], { type: fallbackType });
+}
+
+async function uploadPhotoForm(uri: string, edits?: unknown) {
   const token = await readToken();
+  const blob = await readLocalBlob(uri, "image/jpeg");
+  if (blob.size > 4_500_000) throw new Error("Use a photo under 4.5 MB.");
   const form = new FormData();
-  form.append("file", { uri, name: "photo.jpg", type: "image/jpeg" } as unknown as Blob);
+  // Expo's fetch accepts Blob parts. React Native's { uri, name, type } shape throws
+  // "Unsupported FormDataPart implementation" on iOS.
+  form.append("file", blob, "photo.jpg");
   if (edits) form.append("edits", JSON.stringify(edits));
   const res = await fetch(`${API}/api/media`, {
     method: "POST",
@@ -58,6 +77,35 @@ export async function uploadPhoto(uri: string, edits?: unknown) {
   const data = (await res.json()) as { url?: string; error?: string };
   if (!res.ok || !data.url) throw new Error(data.error || "Could not upload that photo.");
   return data.url;
+}
+
+export async function uploadPhoto(uri: string, edits?: unknown) {
+  const token = await readToken();
+  try {
+    const file = new File(uri);
+    const result = await file.upload(`${API}/api/media`, {
+      httpMethod: "POST",
+      uploadType: UploadType.MULTIPART,
+      fieldName: "file",
+      mimeType: file.type || "image/jpeg",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      parameters: edits ? { edits: JSON.stringify(edits) } : undefined,
+      sessionType: "foreground",
+    });
+    let data: { url?: string; error?: string } = {};
+    try {
+      data = JSON.parse(result.body || "{}") as { url?: string; error?: string };
+    } catch {
+      data = {};
+    }
+    if (result.status >= 400 || !data.url) throw new Error(data.error || "Could not upload that photo.");
+    return data.url;
+  } catch (error) {
+    if (error instanceof Error && /photo under|Sign in|Choose a photo|kitchen|enough/i.test(error.message)) {
+      throw error;
+    }
+    return uploadPhotoForm(uri, edits);
+  }
 }
 
 export async function uploadVideo(uri: string, onProgress?: (percent: number) => void, edits?: unknown) {
@@ -101,14 +149,12 @@ export async function uploadVideo(uri: string, onProgress?: (percent: number) =>
 }
 
 async function videoBlob(uri: string) {
-  const file = await fetch(uri);
-  return file.blob();
+  return readLocalBlob(uri, "video/mp4");
 }
 
 export async function uploadAvatar(uri: string) {
   const token = await readToken();
-  const file = await fetch(uri);
-  const blob = await file.blob();
+  const blob = await readLocalBlob(uri, "image/jpeg");
   const res = await fetch(`${API}/api/avatar`, {
     method: "POST",
     headers: {
@@ -124,8 +170,7 @@ export async function uploadAvatar(uri: string) {
 
 export async function uploadCover(uri: string) {
   const token = await readToken();
-  const file = await fetch(uri);
-  const blob = await file.blob();
+  const blob = await readLocalBlob(uri, "image/jpeg");
   const res = await fetch(`${API}/api/cover`, {
     method: "POST",
     headers: {
