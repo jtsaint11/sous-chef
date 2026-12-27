@@ -5,7 +5,7 @@ import { readBounded } from "@/lib/body";
 import { one, sql } from "@/lib/db";
 import { asNum } from "@/lib/format";
 import { assertSameOrigin, HttpError, jsonError } from "@/lib/http";
-import { sniffMedia } from "@/lib/media-type";
+import { PHOTO_MAX, sniffMedia } from "@/lib/media-type";
 import { ensurePlayable, ensurePoster } from "@/lib/poster";
 import { bakePhoto } from "@/lib/media-edit";
 import { parseEdits } from "@/lib/media-edits";
@@ -15,7 +15,7 @@ export async function POST(req: Request) {
     assertSameOrigin(req);
     const user = await getCurrentUser();
     if (!user) throw new HttpError(401, "Sign in first.");
-    const bytesIn = await readBounded(req, 30_000_000, "Use a photo under 4.5 MB or a video under 28 MB.");
+    const bytesIn = await readBounded(req, 30_000_000, "Use a photo under 25 MB or a video under 28 MB.");
     const type = req.headers.get("content-type") ?? "";
     const form = await new Request("http://sous.local/upload", {
       method: "POST",
@@ -24,14 +24,14 @@ export async function POST(req: Request) {
     }).formData();
     const file = form.get("file");
     if (!(file instanceof File)) throw new HttpError(400, "Choose a photo or video.");
-    if (file.size <= 0 || file.size > 28_000_000) throw new HttpError(400, "Use a photo under 4.5 MB. Videos upload in smaller pieces and can be up to 250 MB.");
+    if (file.size <= 0 || file.size > 28_000_000) throw new HttpError(400, "Use a photo under 25 MB. Videos upload in smaller pieces and can be up to 250 MB.");
     const incoming = new Uint8Array(await file.arrayBuffer());
     const mimeIn = sniffMedia(incoming);
     if (!mimeIn) throw new HttpError(400, "Use a JPEG, PNG, WebP, MOV, MP4, M4V, WebM, or 3GP file.");
     const baked = mimeIn.startsWith("image/") ? await bakePhoto(incoming, mimeIn, parseEdits(form.get("edits"))) : { bytes: incoming, mime: mimeIn };
     const bytes = baked.bytes;
     const mime = baked.mime;
-    if (mime.startsWith("image/") && file.size > 4_500_000) throw new HttpError(400, "Use a photo under 4.5 MB.");
+    if (mime.startsWith("image/") && file.size > PHOTO_MAX) throw new HttpError(400, "Use a photo under 25 MB.");
     if (mime.startsWith("video/")) {
       const videos = await one<{ n: number }>(`select count(*)::int as n from media where owner_id = $1 and mime like 'video/%'`, [user.id]);
       if (asNum(videos?.n) >= 80) throw new HttpError(400, "That's enough video for this kitchen. Remove one before adding another.");

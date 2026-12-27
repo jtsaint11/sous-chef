@@ -2,6 +2,8 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as SecureStore from "expo-secure-store";
 
 export const API = (process.env.EXPO_PUBLIC_API_URL || "https://sous-chef.apps.grok.bot").replace(/\/$/, "");
+const PHOTO_MAX = 25_000_000;
+const SINGLE_REQUEST_MAX = 3_500_000;
 const TOKEN_KEY = "souschef.session";
 
 export function mediaPath(path: string) {
@@ -103,7 +105,8 @@ export async function uploadPhoto(uri: string, edits?: unknown) {
   const file = await localFile(uri, "jpg");
   try {
     if (file.size <= 0) throw new Error("That photo file is empty.");
-    if (file.size > 4_500_000) throw new Error("Use a photo under 4.5 MB.");
+    if (file.size > PHOTO_MAX) throw new Error("Use a photo under 25 MB.");
+    if (file.size > SINGLE_REQUEST_MAX) return uploadInChunks(file.uri, file.size, edits ? { edits } : {});
     const result = await FileSystem.uploadAsync(`${API}/api/media`, file.uri, {
       httpMethod: "POST",
       uploadType: FileSystem.FileSystemUploadType.MULTIPART,
@@ -145,54 +148,65 @@ export async function uploadVideo(uri: string, onProgress?: (percent: number) =>
     const size = file.size;
     if (size <= 0) throw new Error("That video file is empty.");
     if (size > 250_000_000) throw new Error("That video is over 250 MB. Trim it and try again.");
-    const started = await api<{ id: string }>("/api/upload", {
-      method: "POST",
-      body: JSON.stringify({ name: "clip.mp4", size }),
-    });
-    const chunk = 1024 * 1024;
-    const token = await readToken();
-    for (let offset = 0; offset < size; offset += chunk) {
-      const length = Math.min(chunk, size - offset);
-      const encoded = await FileSystem.readAsStringAsync(file.uri, {
-        encoding: FileSystem.EncodingType.Base64,
-        position: offset,
-        length,
-      });
-      const bytes = base64ToBytes(encoded);
-      let lastError = "The video upload stopped.";
-      let sent = false;
-      for (let attempt = 0; attempt < 3 && !sent; attempt++) {
-        try {
-          const result = await putBytes(
-            `${API}/api/upload/${started.id}`,
-            {
-              ...(token ? { Authorization: `Bearer ${token}` } : {}),
-              "Content-Type": "application/octet-stream",
-              "x-upload-offset": String(offset),
-            },
-            bytes,
-          );
-          const data = parseUploadBody(result.body);
-          if (result.status >= 400) throw new Error(data.error || lastError);
-          sent = true;
-        } catch (error) {
-          lastError = error instanceof Error ? error.message : lastError;
-          if (attempt === 2) throw new Error(lastError);
-        }
-      }
-      onProgress?.(Math.round((Math.min(size, offset + chunk) / size) * 100));
-    }
-    const finished = await api<{ url: string }>(`/api/upload/${started.id}`, { method: "POST", body: JSON.stringify(edits ? { edits } : {}) });
-    return finished.url;
+    return uploadInChunks(file.uri, size, edits ? { edits } : {}, onProgress);
   } finally {
     await forgetCopy(file);
   }
 }
 
-async function uploadBinary(path: string, uri: string, fallbackType: string, emptyMessage: string) {
+async function uploadInChunks(
+  uri: string,
+  size: number,
+  finish: { edits?: unknown; target?: "avatar" | "cover" },
+  onProgress?: (percent: number) => void,
+) {
+  const started = await api<{ id: string }>("/api/upload", {
+    method: "POST",
+    body: JSON.stringify({ name: "upload.bin", size }),
+  });
+  const chunk = 1024 * 1024;
+  const token = await readToken();
+  for (let offset = 0; offset < size; offset += chunk) {
+    const length = Math.min(chunk, size - offset);
+    const encoded = await FileSystem.readAsStringAsync(uri, {
+      encoding: FileSystem.EncodingType.Base64,
+      position: offset,
+      length,
+    });
+    const bytes = base64ToBytes(encoded);
+    let lastError = "The upload stopped.";
+    let sent = false;
+    for (let attempt = 0; attempt < 3 && !sent; attempt++) {
+      try {
+        const result = await putBytes(
+          `${API}/api/upload/${started.id}`,
+          {
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            "Content-Type": "application/octet-stream",
+            "x-upload-offset": String(offset),
+          },
+          bytes,
+        );
+        const data = parseUploadBody(result.body);
+        if (result.status >= 400) throw new Error(data.error || lastError);
+        sent = true;
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : lastError;
+        if (attempt === 2) throw new Error(lastError);
+      }
+    }
+    onProgress?.(Math.round((Math.min(size, offset + chunk) / size) * 100));
+  }
+  const finished = await api<{ url: string }>(`/api/upload/${started.id}`, { method: "POST", body: JSON.stringify(finish) });
+  return finished.url;
+}
+
+async function uploadBinary(path: string, uri: string, fallbackType: string, emptyMessage: string, target: "avatar" | "cover") {
   const file = await localFile(uri, "jpg");
   try {
     if (file.size <= 0) throw new Error("That photo file is empty.");
+    if (file.size > PHOTO_MAX) throw new Error("Use a photo under 25 MB.");
+    if (file.size > SINGLE_REQUEST_MAX) return uploadInChunks(file.uri, file.size, { target });
     const result = await FileSystem.uploadAsync(`${API}${path}`, file.uri, {
       httpMethod: "POST",
       uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
@@ -208,11 +222,11 @@ async function uploadBinary(path: string, uri: string, fallbackType: string, emp
 }
 
 export async function uploadAvatar(uri: string) {
-  return uploadBinary("/api/avatar", uri, "image/jpeg", "Could not save that photo.");
+  return uploadBinary("/api/avatar", uri, "image/jpeg", "Could not save that photo.", "avatar");
 }
 
 export async function uploadCover(uri: string) {
-  return uploadBinary("/api/cover", uri, "image/jpeg", "Could not save that header photo.");
+  return uploadBinary("/api/cover", uri, "image/jpeg", "Could not save that header photo.", "cover");
 }
 
 export async function clearCover() {

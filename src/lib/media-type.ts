@@ -1,5 +1,8 @@
 export const VIDEO_MAX = 250_000_000;
+export const PHOTO_MAX = 25_000_000;
 export const CHUNK_MAX = 1_048_576;
+/** Stay under the live host's 4.5 MB function payload limit, including multipart overhead. */
+export const SINGLE_REQUEST_MAX = 3_500_000;
 
 const VIDEO_EXT = /\.(mov|mp4|m4v|webm|3gp|3gpp)$/i;
 

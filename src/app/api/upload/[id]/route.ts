@@ -6,9 +6,9 @@ import { one, sql, transaction } from "@/lib/db";
 import { toBytes } from "@/lib/bytes";
 import { asNum } from "@/lib/format";
 import { assertSameOrigin, HttpError, jsonError } from "@/lib/http";
-import { CHUNK_MAX, sniffMedia } from "@/lib/media-type";
+import { CHUNK_MAX, PHOTO_MAX, sniffMedia } from "@/lib/media-type";
 import { ensurePlayable, ensurePoster } from "@/lib/poster";
-import { bakeVideo, posterAt } from "@/lib/media-edit";
+import { bakePhoto, bakeVideo, posterAt } from "@/lib/media-edit";
 import { parseEdits } from "@/lib/media-edits";
 
 export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }) {
@@ -56,7 +56,8 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }
 export async function POST(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
     assertSameOrigin(_req);
-    const edits = parseEdits(await readEdits(_req));
+    const finished = await readFinish(_req);
+    const edits = parseEdits(finished.edits);
     const user = await getCurrentUser();
     if (!user) throw new HttpError(401, "Sign in first.");
     const { id } = await ctx.params;
@@ -65,14 +66,20 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
       `select received, size from uploads where id = $1 and owner_id = $2`,
       [id, user.id],
     );
-    if (!row) throw new HttpError(404, "That upload expired. Start the video again.");
-    if (asNum(row.received) !== asNum(row.size)) throw new HttpError(400, "The video upload was incomplete. Try again.");
+    if (!row) throw new HttpError(404, "That upload expired. Start the upload again.");
+    if (asNum(row.received) !== asNum(row.size)) throw new HttpError(400, "The upload was incomplete. Try again.");
     const parts = await sql<{ start_offset: number; bytes: unknown }>(
       `select start_offset, bytes from upload_chunks where upload_id = $1 order by start_offset`,
       [id],
     );
     const bytes = joinChunks(parts, asNum(row.size));
     const mime = sniffMedia(bytes.subarray(0, 64));
+    if (finished.target === "avatar" || finished.target === "cover") {
+      return finishProfilePhoto(user.id, id, bytes, finished.target);
+    }
+    if (mime?.startsWith("image/")) {
+      return finishPhoto(user.id, id, bytes, mime, edits);
+    }
     if (!mime || !mime.startsWith("video/")) {
       await sql(`delete from uploads where id = $1 and owner_id = $2`, [id, user.id]);
       throw new HttpError(400, "This video format isn't supported. Use a MOV, MP4, M4V, WebM, or 3GP file.");
@@ -102,11 +109,54 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
   }
 }
 
-async function readEdits(req: Request) {
+async function readFinish(req: Request) {
   const type = req.headers.get("content-type") ?? "";
-  if (!type.includes("application/json")) return null;
-  const body = (await req.json().catch(() => null)) as { edits?: unknown } | null;
-  return body?.edits ?? null;
+  if (!type.includes("application/json")) return { edits: null, target: "media" as const };
+  const body = (await req.json().catch(() => null)) as { edits?: unknown; target?: unknown } | null;
+  const target = body?.target === "avatar" || body?.target === "cover" ? body.target : "media";
+  return { edits: body?.edits ?? null, target };
+}
+
+async function finishPhoto(userId: string, uploadId: string, incoming: Uint8Array, mimeIn: string, edits: ReturnType<typeof parseEdits>) {
+  if (incoming.byteLength > PHOTO_MAX) throw new HttpError(400, "Use a photo under 25 MB.");
+  const baked = await bakePhoto(incoming, mimeIn, edits);
+  const mine = await one<{ n: number }>(`select count(*)::int as n from media where owner_id = $1`, [userId]);
+  if (asNum(mine?.n) >= 200) throw new HttpError(400, "You've uploaded enough files for this kitchen.");
+  const total = await one<{ n: number }>("select count(*)::int as n from media");
+  if (asNum(total?.n) >= 400) throw new HttpError(400, "The kitchen is full of photos for now.");
+  const mediaId = `med_${randomBytes(16).toString("hex")}`;
+  await sql(`insert into media (id, owner_id, mime, bytes) values ($1,$2,$3,$4)`, [mediaId, userId, baked.mime, baked.bytes]);
+  await sql(`delete from uploads where id = $1 and owner_id = $2`, [uploadId, userId]);
+  return NextResponse.json({ id: mediaId, url: `/api/media/${mediaId}`, mime: baked.mime });
+}
+
+async function finishProfilePhoto(userId: string, uploadId: string, bytes: Uint8Array, target: "avatar" | "cover") {
+  if (bytes.byteLength > PHOTO_MAX) throw new HttpError(400, "Use a photo under 25 MB.");
+  const mime = sniffMedia(bytes.subarray(0, 64));
+  if (!mime || !mime.startsWith("image/") || mime === "image/gif") {
+    await sql(`delete from uploads where id = $1 and owner_id = $2`, [uploadId, userId]);
+    throw new HttpError(400, "Use a JPEG, PNG, or WebP photo.");
+  }
+  if (target === "avatar") {
+    const url = `/api/avatar/${encodeURIComponent(userId)}?v=${Date.now()}`;
+    await sql(
+      `insert into avatars (user_id, mime, bytes, updated_at) values ($1,$2,$3, now())
+       on conflict (user_id) do update set mime = excluded.mime, bytes = excluded.bytes, updated_at = now()`,
+      [userId, mime, bytes],
+    );
+    await sql(`update users set avatar_url = $2 where id = $1`, [userId, url]);
+    await sql(`delete from uploads where id = $1 and owner_id = $2`, [uploadId, userId]);
+    return NextResponse.json({ url });
+  }
+  const url = `/api/cover/${encodeURIComponent(userId)}?v=${Date.now()}`;
+  await sql(
+    `insert into covers (user_id, mime, bytes, updated_at) values ($1,$2,$3, now())
+     on conflict (user_id) do update set mime = excluded.mime, bytes = excluded.bytes, updated_at = now()`,
+    [userId, mime, bytes],
+  );
+  await sql(`update users set cover_url = $2 where id = $1`, [userId, url]);
+  await sql(`delete from uploads where id = $1 and owner_id = $2`, [uploadId, userId]);
+  return NextResponse.json({ url });
 }
 
 function joinChunks(parts: { start_offset: number; bytes: unknown }[], size: number) {
@@ -114,10 +164,10 @@ function joinChunks(parts: { start_offset: number; bytes: unknown }[], size: num
   let offset = 0;
   for (const part of parts) {
     const chunk = toBytes(part.bytes);
-    if (asNum(part.start_offset) !== offset) throw new HttpError(400, "The video upload was incomplete. Try again.");
+    if (asNum(part.start_offset) !== offset) throw new HttpError(400, "The upload was incomplete. Try again.");
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  if (offset !== size) throw new HttpError(400, "The video upload was incomplete. Try again.");
+  if (offset !== size) throw new HttpError(400, "The upload was incomplete. Try again.");
   return bytes;
 }
