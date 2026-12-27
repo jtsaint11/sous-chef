@@ -16,6 +16,8 @@ import { MediaEditor, MediaReview, emptyMobileEdits, type MobileEdits } from "./
 import { DictateCard } from "./dictate";
 import { NotesCard } from "./notes-card";
 import { SocialCard } from "./social-card";
+import { formatCookTime, formatServings, splitTags, visibleRecipeTags, withQuickMealTag } from "./cook-time";
+import { TimeDialField } from "./time-dial-picker";
 
 type Ingredient = { amount: string; unit: string; name: string; note: string };
 type StepDraft = { body: string; timerSeconds: number | null; clips: { url: string; kind: "image" | "video" }[] };
@@ -42,7 +44,7 @@ export function draftFromRecipe(recipe: Recipe): RecipeEditorValue {
     cookMinutes: String(recipe.cook ?? 0),
     servings: String(recipe.servings ?? 4),
     difficulty: recipe.difficulty === "medium" || recipe.difficulty === "chef" ? recipe.difficulty : "easy",
-    tags: recipe.tags.join(", "),
+    tags: visibleRecipeTags(recipe.tags).join(", "),
     slides: recipe.media.map((slide) => ({ url: slide.url, kind: slide.kind })),
     ingredients: recipe.ingredients.length ? recipe.ingredients : [{ amount: "", unit: "", name: "", note: "" }],
     steps: recipe.steps.length
@@ -79,7 +81,7 @@ export function recipePayload(draft: RecipeEditorValue) {
     cookMinutes: Number(draft.cookMinutes) || 0,
     servings: Number(draft.servings) || 1,
     difficulty: draft.difficulty,
-    tags: draft.tags,
+    tags: withQuickMealTag(splitTags(draft.tags), Number(draft.prepMinutes) || 0, Number(draft.cookMinutes) || 0).join(", "),
     ingredients: draft.ingredients.filter((item) => item.name.trim()),
     steps: draft.steps
       .filter((step) => step.body.trim())
@@ -144,7 +146,7 @@ export function RecipeEditor({
       cookMinutes: String(recipe.cook || value.cookMinutes),
       servings: String(recipe.servings || value.servings),
       difficulty: recipe.difficulty === "medium" || recipe.difficulty === "chef" ? recipe.difficulty : value.difficulty,
-      tags: recipe.tags.length ? recipe.tags.join(", ") : value.tags,
+      tags: visibleRecipeTags(recipe.tags).join(", ") || visibleRecipeTags(splitTags(value.tags)).join(", "),
       ingredients: recipe.ingredients.length ? recipe.ingredients : value.ingredients,
       steps: recipe.steps.length
         ? recipe.steps.map((step) => ({
@@ -354,19 +356,62 @@ export function RecipeEditor({
       <View>
         <SectionHead icon={<Timer size={14} color={colors.muted} />} label="Cooking Details" />
         <View style={styles.panel}>
-          <View style={styles.row}>
-            <TextInput style={[styles.input, styles.flex]} keyboardType="number-pad" placeholder="Prep min" placeholderTextColor={colors.muted} value={value.prepMinutes} onChangeText={(prepMinutes) => patch({ prepMinutes })} />
-            <TextInput style={[styles.input, styles.flex]} keyboardType="number-pad" placeholder="Cook min" placeholderTextColor={colors.muted} value={value.cookMinutes} onChangeText={(cookMinutes) => patch({ cookMinutes })} />
-            <TextInput style={[styles.input, styles.flex]} keyboardType="number-pad" placeholder="Servings" placeholderTextColor={colors.muted} value={value.servings} onChangeText={(servings) => patch({ servings })} />
+          <TimeDialField label="Prep Time" minutes={Number(value.prepMinutes) || 0} onChange={(prepMinutes) => patch({ prepMinutes: String(prepMinutes) })} />
+          <TimeDialField label="Cook Time" minutes={Number(value.cookMinutes) || 0} onChange={(cookMinutes) => patch({ cookMinutes: String(cookMinutes) })} />
+          <View style={[styles.summary, { backgroundColor: colors.chip }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.fieldLabel, { color: colors.ink }]}>Total Time</Text>
+              <Text style={[styles.fieldHint, { color: colors.muted }]}>Prep plus cook</Text>
+            </View>
+            <Text style={[styles.summaryValue, { color: (Number(value.prepMinutes) || 0) + (Number(value.cookMinutes) || 0) > 0 ? colors.ink : colors.muted, fontFamily: fonts.display }]}>
+              {formatCookTime((Number(value.prepMinutes) || 0) + (Number(value.cookMinutes) || 0))}
+            </Text>
           </View>
-          <View style={styles.row}>
-            {(["easy", "medium", "chef"] as const).map((difficulty) => (
-              <Pressable key={difficulty} onPress={() => patch({ difficulty })} style={[styles.chip, value.difficulty === difficulty && styles.chipOn]}>
-                <Text style={[styles.chipText, value.difficulty === difficulty && styles.chipTextOn]}>{difficulty}</Text>
+          <View style={[styles.servingsCard, { backgroundColor: colors.chip }]}>
+            <Text style={[styles.fieldLabel, { color: colors.ink }]}>Servings</Text>
+            <Text style={[styles.fieldHint, { color: colors.muted }]}>How many people this feeds</Text>
+            <View style={[styles.stepper, { marginTop: 10 }]}>
+              <Pressable
+                accessibilityLabel="Fewer servings"
+                onPress={() => {
+                  void Haptics.selectionAsync();
+                  patch({ servings: String(Math.max(1, (Number(value.servings) || 1) - 1)) });
+                }}
+                style={[styles.stepBtn, { backgroundColor: colors.card }]}
+              >
+                <Text style={[styles.stepBtnText, { color: colors.ink }]}>−</Text>
               </Pressable>
-            ))}
+              <Text style={[styles.summaryValue, { color: colors.ink, fontFamily: fonts.display, minWidth: 120, textAlign: "center" }]}>{formatServings(Number(value.servings) || 1)}</Text>
+              <Pressable
+                accessibilityLabel="More servings"
+                onPress={() => {
+                  void Haptics.selectionAsync();
+                  patch({ servings: String(Math.min(50, (Number(value.servings) || 1) + 1)) });
+                }}
+                style={[styles.stepBtn, { backgroundColor: colors.card }]}
+              >
+                <Text style={[styles.stepBtnText, { color: colors.ink }]}>+</Text>
+              </Pressable>
+            </View>
           </View>
-          <TextInput style={styles.input} placeholder="Tags, cuisine, categories" placeholderTextColor={colors.muted} value={value.tags} onChangeText={(tags) => patch({ tags })} />
+          <View>
+            <Text style={[styles.fieldLabel, { color: colors.ink, marginBottom: 8 }]}>Difficulty</Text>
+            <View style={styles.row}>
+              {([
+                ["easy", "Easy"],
+                ["medium", "Medium"],
+                ["chef", "Chef Level"],
+              ] as const).map(([difficulty, label]) => (
+                <Pressable key={difficulty} onPress={() => patch({ difficulty })} style={[styles.chip, styles.flex, value.difficulty === difficulty && styles.chipOn]}>
+                  <Text style={[styles.chipText, { textAlign: "center" }, value.difficulty === difficulty && styles.chipTextOn]}>{label}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+          <View>
+            <Text style={[styles.fieldLabel, { color: colors.ink, marginBottom: 8 }]}>Tags (optional)</Text>
+            <TextInput style={styles.input} placeholder="weeknight, pasta, dinner" placeholderTextColor={colors.muted} value={value.tags} onChangeText={(tags) => patch({ tags })} />
+          </View>
         </View>
       </View>
         </View>
@@ -519,6 +564,14 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   flex: { flex: 1 },
   small: { width: 72 },
   block: { gap: 8 },
+  summary: { borderRadius: 18, paddingHorizontal: 14, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 12 },
+  servingsCard: { borderRadius: 18, paddingHorizontal: 14, paddingVertical: 12 },
+  summaryValue: { fontSize: 24 },
+  fieldLabel: { fontSize: 15, fontWeight: "700" },
+  fieldHint: { marginTop: 2, fontSize: 12 },
+  stepper: { flexDirection: "row", alignItems: "center", gap: 8 },
+  stepBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  stepBtnText: { fontSize: 20, fontWeight: "700" },
   chip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: colors.chip },
   chipOn: { backgroundColor: colors.ink },
   chipText: { color: colors.ink, fontWeight: "600", textTransform: "capitalize" },

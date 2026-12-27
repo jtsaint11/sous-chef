@@ -89,6 +89,14 @@ h3,
   outline-offset: 2px;
 }
 
+.time-dial-wheel {
+  scrollbar-width: none;
+}
+
+.time-dial-wheel::-webkit-scrollbar {
+  display: none;
+}
+
 .field {
   width: 100%;
   border-radius: 14px;
