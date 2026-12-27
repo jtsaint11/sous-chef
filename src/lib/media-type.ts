@@ -25,10 +25,13 @@ export function sniffMedia(buf: Uint8Array): string | null {
   if (buf.length > 4 && buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) return "video/webm";
   const brand = ftypBrand(buf);
   if (!brand) return null;
+  if (HEIC_BRANDS.has(brand)) return "image/heic";
   if (brand.startsWith("3g")) return "video/3gpp";
   if (brand === "qt  ") return "video/quicktime";
   return "video/mp4";
 }
+
+const HEIC_BRANDS = new Set(["heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs", "mif1", "msf1", "miaf"]);
 
 export function isVideoFile(file: { name: string; type: string }) {
   const type = file.type.toLowerCase();

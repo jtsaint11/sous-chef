@@ -27,7 +27,7 @@ export async function POST(req: Request) {
     if (file.size <= 0 || file.size > 28_000_000) throw new HttpError(400, "Use a photo under 25 MB. Videos upload in smaller pieces and can be up to 250 MB.");
     const incoming = new Uint8Array(await file.arrayBuffer());
     const mimeIn = sniffMedia(incoming);
-    if (!mimeIn) throw new HttpError(400, "Use a JPEG, PNG, WebP, MOV, MP4, M4V, WebM, or 3GP file.");
+    if (!mimeIn) throw new HttpError(400, "Use a JPEG, PNG, WebP, HEIC, MOV, MP4, M4V, WebM, or 3GP file.");
     const baked = mimeIn.startsWith("image/") ? await bakePhoto(incoming, mimeIn, parseEdits(form.get("edits"))) : { bytes: incoming, mime: mimeIn };
     const bytes = baked.bytes;
     const mime = baked.mime;

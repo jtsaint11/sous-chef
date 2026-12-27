@@ -8,7 +8,7 @@ import { asNum } from "@/lib/format";
 import { assertSameOrigin, HttpError, jsonError } from "@/lib/http";
 import { CHUNK_MAX, PHOTO_MAX, sniffMedia } from "@/lib/media-type";
 import { ensurePlayable, ensurePoster } from "@/lib/poster";
-import { bakePhoto, bakeVideo, posterAt } from "@/lib/media-edit";
+import { bakePhoto, bakeVideo, photoFromUpload, posterAt } from "@/lib/media-edit";
 import { parseEdits } from "@/lib/media-edits";
 
 export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }) {
@@ -132,17 +132,20 @@ async function finishPhoto(userId: string, uploadId: string, incoming: Uint8Arra
 
 async function finishProfilePhoto(userId: string, uploadId: string, bytes: Uint8Array, target: "avatar" | "cover") {
   if (bytes.byteLength > PHOTO_MAX) throw new HttpError(400, "Use a photo under 25 MB.");
-  const mime = sniffMedia(bytes.subarray(0, 64));
-  if (!mime || !mime.startsWith("image/") || mime === "image/gif") {
+  const sniffed = sniffMedia(bytes.subarray(0, 64));
+  if (!sniffed || !sniffed.startsWith("image/") || sniffed === "image/gif") {
     await sql(`delete from uploads where id = $1 and owner_id = $2`, [uploadId, userId]);
-    throw new HttpError(400, "Use a JPEG, PNG, or WebP photo.");
+    throw new HttpError(400, "Use a JPEG, PNG, WebP, or HEIC photo.");
   }
+  const photo = await photoFromUpload(bytes, sniffed);
+  const mime = photo.mime;
+  const stored = photo.bytes;
   if (target === "avatar") {
     const url = `/api/avatar/${encodeURIComponent(userId)}?v=${Date.now()}`;
     await sql(
       `insert into avatars (user_id, mime, bytes, updated_at) values ($1,$2,$3, now())
        on conflict (user_id) do update set mime = excluded.mime, bytes = excluded.bytes, updated_at = now()`,
-      [userId, mime, bytes],
+      [userId, mime, stored],
     );
     await sql(`update users set avatar_url = $2 where id = $1`, [userId, url]);
     await sql(`delete from uploads where id = $1 and owner_id = $2`, [uploadId, userId]);
@@ -152,7 +155,7 @@ async function finishProfilePhoto(userId: string, uploadId: string, bytes: Uint8
   await sql(
     `insert into covers (user_id, mime, bytes, updated_at) values ($1,$2,$3, now())
      on conflict (user_id) do update set mime = excluded.mime, bytes = excluded.bytes, updated_at = now()`,
-    [userId, mime, bytes],
+    [userId, mime, stored],
   );
   await sql(`update users set cover_url = $2 where id = $1`, [userId, url]);
   await sql(`delete from uploads where id = $1 and owner_id = $2`, [uploadId, userId]);
