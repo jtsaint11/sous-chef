@@ -1,17 +1,84 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import ffmpegPath from "ffmpeg-static";
+import { HttpError } from "./http";
 import { editsAreOriginal, type MediaEdits } from "./media-edits";
 
 const exec = promisify(execFile);
 
 export async function bakePhoto(bytes: Uint8Array, mime: string, edits: MediaEdits | null) {
-  if (!edits || editsAreOriginal(edits)) return { bytes, mime };
-  const edited = await runPhoto(bytes, mime, edits);
-  return edited ? { bytes: edited, mime: "image/jpeg" } : { bytes, mime };
+  const photo = await photoFromUpload(bytes, mime);
+  if (!edits || editsAreOriginal(edits)) return photo;
+  const edited = await runPhoto(photo.bytes, photo.mime, edits);
+  return edited ? { bytes: edited, mime: "image/jpeg" } : photo;
+}
+
+export async function photoFromUpload(bytes: Uint8Array, mime: string) {
+  if (mime !== "image/heic") return { bytes, mime };
+  const jpeg = await heicToJpeg(bytes);
+  if (!jpeg) throw new HttpError(400, "That HEIC photo could not be opened.");
+  return { bytes: jpeg, mime: "image/jpeg" };
+}
+
+async function heicToJpeg(bytes: Uint8Array) {
+  const bin = ffmpegBin();
+  if (!bin) return null;
+  const dir = await mkdtemp(join(tmpdir(), "sous-heic-"));
+  const input = join(dir, "photo.heic");
+  const output = join(dir, "photo.jpg");
+  try {
+    await writeFile(input, bytes);
+    const grid = await heicGrid(bin, input);
+    if (grid) {
+      const pattern = join(dir, "tile-%02d.jpg");
+      await exec(bin, ["-y", "-i", input, "-map", "0", pattern], { timeout: 60_000 });
+      const tiles = (await readdir(dir)).filter((name) => name.startsWith("tile-"));
+      if (tiles.length !== grid.rows * grid.cols) return null;
+      await exec(
+        bin,
+        [
+          "-y",
+          "-i",
+          pattern,
+          "-vf",
+          `tile=${grid.cols}x${grid.rows},crop=${grid.width - (grid.width % 2)}:${grid.height - (grid.height % 2)}:0:0`,
+          "-frames:v",
+          "1",
+          "-update",
+          "1",
+          "-q:v",
+          "3",
+          output,
+        ],
+        { timeout: 60_000 },
+      );
+    } else {
+      await exec(bin, ["-y", "-i", input, "-frames:v", "1", "-update", "1", "-q:v", "3", output], { timeout: 60_000 });
+    }
+    const next = await readFile(output);
+    return next.byteLength > 0 ? new Uint8Array(next) : null;
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "heic convert failed");
+    return null;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+async function heicGrid(bin: string, input: string) {
+  let stderr = "";
+  try {
+    const result = await exec(bin, ["-hide_banner", "-loglevel", "trace", "-i", input, "-f", "null", "-"], { timeout: 20_000 });
+    stderr = String(result.stderr ?? "");
+  } catch (error) {
+    stderr = error && typeof error === "object" && "stderr" in error ? String(error.stderr) : "";
+  }
+  const match = /grid: grid_rows (\d+) grid_cols (\d+) output_width (\d+) output_height (\d+)/.exec(stderr);
+  if (!match) return null;
+  return { rows: Number(match[1]), cols: Number(match[2]), width: Number(match[3]), height: Number(match[4]) };
 }
 
 export async function bakeVideo(bytes: Uint8Array, mime: string, edits: MediaEdits | null) {
