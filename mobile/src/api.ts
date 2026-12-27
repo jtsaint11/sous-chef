@@ -1,4 +1,4 @@
-import { File, UploadType } from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import * as SecureStore from "expo-secure-store";
 
 export const API = (process.env.EXPO_PUBLIC_API_URL || "https://sous-chef.apps.grok.bot").replace(/\/$/, "");
@@ -46,142 +46,173 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return data;
 }
 
-async function readLocalBlob(uri: string, fallbackType: string) {
-  try {
-    const file = new File(uri);
-    const buffer = await file.arrayBuffer();
-    if (buffer.byteLength > 0) return new Blob([buffer], { type: file.type || fallbackType });
-  } catch {
-    // Library URIs such as ph:// are not always plain filesystem paths.
-  }
-  const response = await fetch(uri);
-  const buffer = await response.arrayBuffer();
-  if (!buffer.byteLength) throw new Error("That file is empty.");
-  return new Blob([buffer], { type: fallbackType });
+function mimeFromUri(uri: string, fallback: string) {
+  const path = uri.split("?")[0]?.toLowerCase() ?? "";
+  if (path.endsWith(".png")) return "image/png";
+  if (path.endsWith(".webp")) return "image/webp";
+  if (path.endsWith(".heic") || path.endsWith(".heif")) return "image/heic";
+  if (path.endsWith(".gif")) return "image/gif";
+  if (path.endsWith(".mov")) return "video/quicktime";
+  if (path.endsWith(".m4v")) return "video/x-m4v";
+  if (path.endsWith(".webm")) return "video/webm";
+  if (path.endsWith(".mp4")) return "video/mp4";
+  return fallback;
 }
 
-async function uploadPhotoForm(uri: string, edits?: unknown) {
+function extensionFor(uri: string, fallback: string) {
+  const match = /\.([a-z0-9]{2,5})$/i.exec(uri.split("?")[0] ?? "");
+  return match?.[1]?.toLowerCase() || fallback;
+}
+
+async function localFile(uri: string, fallbackExt: string) {
+  if (/^file:\/\//i.test(uri)) {
+    const info = await FileSystem.getInfoAsync(uri);
+    if (info.exists && !info.isDirectory) return { uri, copied: false, size: info.size };
+  }
+  const cache = FileSystem.cacheDirectory;
+  if (!cache) throw new Error("Could not prepare that file.");
+  const dest = `${cache}upload-${Date.now()}-${Math.random().toString(16).slice(2)}.${extensionFor(uri, fallbackExt)}`;
+  await FileSystem.copyAsync({ from: uri, to: dest });
+  const info = await FileSystem.getInfoAsync(dest);
+  if (!info.exists || info.isDirectory) throw new Error("Could not read that file.");
+  return { uri: dest, copied: true, size: info.size };
+}
+
+async function forgetCopy(file: { uri: string; copied: boolean }) {
+  if (!file.copied) return;
+  await FileSystem.deleteAsync(file.uri, { idempotent: true }).catch(() => undefined);
+}
+
+function parseUploadBody(body: string) {
+  try {
+    return JSON.parse(body || "{}") as { url?: string; error?: string };
+  } catch {
+    return {};
+  }
+}
+
+async function authHeaders(extra?: Record<string, string>) {
   const token = await readToken();
-  const blob = await readLocalBlob(uri, "image/jpeg");
-  if (blob.size > 4_500_000) throw new Error("Use a photo under 4.5 MB.");
-  const form = new FormData();
-  // Expo's fetch accepts Blob parts. React Native's { uri, name, type } shape throws
-  // "Unsupported FormDataPart implementation" on iOS.
-  form.append("file", blob, "photo.jpg");
-  if (edits) form.append("edits", JSON.stringify(edits));
-  const res = await fetch(`${API}/api/media`, {
-    method: "POST",
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    body: form,
-  });
-  const data = (await res.json()) as { url?: string; error?: string };
-  if (!res.ok || !data.url) throw new Error(data.error || "Could not upload that photo.");
-  return data.url;
+  return {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...extra,
+  };
 }
 
 export async function uploadPhoto(uri: string, edits?: unknown) {
-  const token = await readToken();
+  const file = await localFile(uri, "jpg");
   try {
-    const file = new File(uri);
-    const result = await file.upload(`${API}/api/media`, {
+    if (file.size <= 0) throw new Error("That photo file is empty.");
+    if (file.size > 4_500_000) throw new Error("Use a photo under 4.5 MB.");
+    const result = await FileSystem.uploadAsync(`${API}/api/media`, file.uri, {
       httpMethod: "POST",
-      uploadType: UploadType.MULTIPART,
+      uploadType: FileSystem.FileSystemUploadType.MULTIPART,
       fieldName: "file",
-      mimeType: file.type || "image/jpeg",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      mimeType: mimeFromUri(file.uri, "image/jpeg"),
+      headers: await authHeaders(),
       parameters: edits ? { edits: JSON.stringify(edits) } : undefined,
-      sessionType: "foreground",
+      sessionType: FileSystem.FileSystemSessionType.FOREGROUND,
     });
-    let data: { url?: string; error?: string } = {};
-    try {
-      data = JSON.parse(result.body || "{}") as { url?: string; error?: string };
-    } catch {
-      data = {};
-    }
+    const data = parseUploadBody(result.body);
     if (result.status >= 400 || !data.url) throw new Error(data.error || "Could not upload that photo.");
     return data.url;
-  } catch (error) {
-    if (error instanceof Error && /photo under|Sign in|Choose a photo|kitchen|enough/i.test(error.message)) {
-      throw error;
-    }
-    return uploadPhotoForm(uri, edits);
+  } finally {
+    await forgetCopy(file);
   }
+}
+
+function base64ToBytes(value: string) {
+  const binary = globalThis.atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+function putBytes(url: string, headers: Record<string, string>, bytes: Uint8Array) {
+  return new Promise<{ status: number; body: string }>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", url);
+    for (const [key, value] of Object.entries(headers)) xhr.setRequestHeader(key, value);
+    xhr.onload = () => resolve({ status: xhr.status, body: xhr.responseText || "" });
+    xhr.onerror = () => reject(new Error("The video upload stopped."));
+    xhr.send(bytes);
+  });
 }
 
 export async function uploadVideo(uri: string, onProgress?: (percent: number) => void, edits?: unknown) {
-  const token = await readToken();
-  const blob = await videoBlob(uri);
-  const size = blob.size;
-  if (size <= 0) throw new Error("That video file is empty.");
-  if (size > 250_000_000) throw new Error("That video is over 250 MB. Trim it and try again.");
-  const started = await api<{ id: string }>("/api/upload", {
-    method: "POST",
-    body: JSON.stringify({ name: "clip.mp4", size }),
-  });
-  const chunk = 1024 * 1024;
-  for (let offset = 0; offset < size; offset += chunk) {
-    const piece = blob.slice(offset, Math.min(size, offset + chunk));
-    let lastError = "The video upload stopped.";
-    let sent = false;
-    for (let attempt = 0; attempt < 3 && !sent; attempt++) {
-      try {
-        const res = await fetch(`${API}/api/upload/${started.id}`, {
-          method: "PUT",
-          headers: {
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-            "Content-Type": "application/octet-stream",
-            "x-upload-offset": String(offset),
-          },
-          body: piece,
-        });
-        const data = (await res.json()) as { error?: string };
-        if (!res.ok) throw new Error(data.error || lastError);
-        sent = true;
-      } catch (error) {
-        lastError = error instanceof Error ? error.message : lastError;
-        if (attempt === 2) throw new Error(lastError);
+  const file = await localFile(uri, "mp4");
+  try {
+    const size = file.size;
+    if (size <= 0) throw new Error("That video file is empty.");
+    if (size > 250_000_000) throw new Error("That video is over 250 MB. Trim it and try again.");
+    const started = await api<{ id: string }>("/api/upload", {
+      method: "POST",
+      body: JSON.stringify({ name: "clip.mp4", size }),
+    });
+    const chunk = 1024 * 1024;
+    const token = await readToken();
+    for (let offset = 0; offset < size; offset += chunk) {
+      const length = Math.min(chunk, size - offset);
+      const encoded = await FileSystem.readAsStringAsync(file.uri, {
+        encoding: FileSystem.EncodingType.Base64,
+        position: offset,
+        length,
+      });
+      const bytes = base64ToBytes(encoded);
+      let lastError = "The video upload stopped.";
+      let sent = false;
+      for (let attempt = 0; attempt < 3 && !sent; attempt++) {
+        try {
+          const result = await putBytes(
+            `${API}/api/upload/${started.id}`,
+            {
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+              "Content-Type": "application/octet-stream",
+              "x-upload-offset": String(offset),
+            },
+            bytes,
+          );
+          const data = parseUploadBody(result.body);
+          if (result.status >= 400) throw new Error(data.error || lastError);
+          sent = true;
+        } catch (error) {
+          lastError = error instanceof Error ? error.message : lastError;
+          if (attempt === 2) throw new Error(lastError);
+        }
       }
+      onProgress?.(Math.round((Math.min(size, offset + chunk) / size) * 100));
     }
-    onProgress?.(Math.round((Math.min(size, offset + chunk) / size) * 100));
+    const finished = await api<{ url: string }>(`/api/upload/${started.id}`, { method: "POST", body: JSON.stringify(edits ? { edits } : {}) });
+    return finished.url;
+  } finally {
+    await forgetCopy(file);
   }
-  const finished = await api<{ url: string }>(`/api/upload/${started.id}`, { method: "POST", body: JSON.stringify(edits ? { edits } : {}) });
-  return finished.url;
 }
 
-async function videoBlob(uri: string) {
-  return readLocalBlob(uri, "video/mp4");
+async function uploadBinary(path: string, uri: string, fallbackType: string, emptyMessage: string) {
+  const file = await localFile(uri, "jpg");
+  try {
+    if (file.size <= 0) throw new Error("That photo file is empty.");
+    const result = await FileSystem.uploadAsync(`${API}${path}`, file.uri, {
+      httpMethod: "POST",
+      uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+      headers: await authHeaders({ "Content-Type": mimeFromUri(file.uri, fallbackType) }),
+      sessionType: FileSystem.FileSystemSessionType.FOREGROUND,
+    });
+    const data = parseUploadBody(result.body);
+    if (result.status >= 400 || !data.url) throw new Error(data.error || emptyMessage);
+    return data.url;
+  } finally {
+    await forgetCopy(file);
+  }
 }
 
 export async function uploadAvatar(uri: string) {
-  const token = await readToken();
-  const blob = await readLocalBlob(uri, "image/jpeg");
-  const res = await fetch(`${API}/api/avatar`, {
-    method: "POST",
-    headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      "Content-Type": blob.type || "image/jpeg",
-    },
-    body: blob,
-  });
-  const data = (await res.json()) as { url?: string; error?: string };
-  if (!res.ok || !data.url) throw new Error(data.error || "Could not save that photo.");
-  return data.url;
+  return uploadBinary("/api/avatar", uri, "image/jpeg", "Could not save that photo.");
 }
 
 export async function uploadCover(uri: string) {
-  const token = await readToken();
-  const blob = await readLocalBlob(uri, "image/jpeg");
-  const res = await fetch(`${API}/api/cover`, {
-    method: "POST",
-    headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      "Content-Type": blob.type || "image/jpeg",
-    },
-    body: blob,
-  });
-  const data = (await res.json()) as { url?: string; error?: string };
-  if (!res.ok || !data.url) throw new Error(data.error || "Could not save that header photo.");
-  return data.url;
+  return uploadBinary("/api/cover", uri, "image/jpeg", "Could not save that header photo.");
 }
 
 export async function clearCover() {
