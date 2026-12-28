@@ -53,6 +53,8 @@
     <string>Allow $(PRODUCT_NAME) to access your Face ID biometric data.</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>Sous Chef uses the microphone so you can speak a recipe instead of typing it.</string>
+    <key>NSContactsUsageDescription</key>
+    <string>Sous Chef checks the phone numbers in your contacts to see which friends are already here. We never keep them.</string>
     <key>NSPhotoLibraryUsageDescription</key>
     <string>Sous Chef uses your photo library so you can add pictures and videos of what you cooked.</string>
     <key>NSSpeechRecognitionUsageDescription</key>

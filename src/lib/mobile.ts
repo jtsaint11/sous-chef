@@ -32,7 +32,7 @@ export async function mobileBody(req: Request, max = 200_000) {
 
 export async function userFromToken(token: string) {
   const row = await one<Record<string, unknown>>(
-    `select u.id, u.username, u.display_name, u.role, u.neighborhood, u.hue, u.bio, u.avatar_url, u.is_demo
+    `select u.id, u.username, u.display_name, u.role, u.neighborhood, u.hue, u.bio, u.avatar_url, u.is_demo, u.onboarding_completed
      from sessions s join users u on u.id = s.user_id
      where s.token = $1 and s.expires_at > now()`,
     [token],
@@ -48,6 +48,7 @@ export async function userFromToken(token: string) {
     bio: String(row.bio ?? ""),
     avatarUrl: String(row.avatar_url ?? ""),
     isDemo: asFlag(row.is_demo),
+    onboardingCompleted: row.onboarding_completed == null ? true : asFlag(row.onboarding_completed),
   };
 }
 
@@ -62,5 +63,6 @@ export function publicUser(user: SessionUser) {
     bio: user.bio,
     avatarUrl: user.avatarUrl,
     isDemo: user.isDemo,
+    onboardingCompleted: user.onboardingCompleted,
   };
 }

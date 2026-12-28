@@ -4,11 +4,19 @@ import { seedLaunch } from "./launch";
 const g = globalThis as unknown as { chefSeed?: Promise<void> };
 
 export function ensureSeeded() {
-  g.chefSeed ??= seedIfEmpty().catch((error: unknown) => {
-    g.chefSeed = undefined;
-    throw error;
-  });
+  g.chefSeed ??= ensureOnboardingColumns()
+    .then(() => seedIfEmpty())
+    .catch((error: unknown) => {
+      g.chefSeed = undefined;
+      throw error;
+    });
   return g.chefSeed;
+}
+
+async function ensureOnboardingColumns() {
+  await sql(`alter table users add column if not exists phone_hash text`);
+  await sql(`alter table users add column if not exists onboarding_completed boolean not null default true`);
+  await sql(`create index if not exists users_phone_hash_idx on users (phone_hash)`);
 }
 
 function hoursAgo(hours: number) {

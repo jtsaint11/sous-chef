@@ -16,6 +16,7 @@ import { MediaEditor, MediaReview, emptyMobileEdits, type MobileEdits } from "./
 import { DictateCard } from "./dictate";
 import { NotesCard } from "./notes-card";
 import { SocialCard } from "./social-card";
+import { PhotoCard } from "./photo-card";
 import { formatCookTime, formatServings, splitTags, visibleRecipeTags, withQuickMealTag } from "./cook-time";
 import { TimeDialField } from "./time-dial-picker";
 
@@ -98,6 +99,7 @@ export function RecipeEditor({
   showBack = false,
   helpers = heading === "New recipe",
   banner,
+  initialImport = "",
 }: {
   value: RecipeEditorValue;
   onChange: (value: RecipeEditorValue) => void;
@@ -107,6 +109,7 @@ export function RecipeEditor({
   showBack?: boolean;
   helpers?: boolean;
   banner?: ReactNode;
+  initialImport?: "link" | "photo" | "";
 }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
@@ -124,7 +127,8 @@ export function RecipeEditor({
   const [section, setSection] = useState<"basics" | "ingredients" | "steps">("basics");
   const [speakOpen, setSpeakOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
-  const [socialOpen, setSocialOpen] = useState(false);
+  const [socialOpen, setSocialOpen] = useState(initialImport === "link");
+  const [photoOpen, setPhotoOpen] = useState(initialImport === "photo");
   const namedCount = value.ingredients.filter((item) => item.name.trim()).length;
   const stepCount = value.steps.filter((step) => step.body.trim()).length;
   const stepIndex = section === "basics" ? 0 : section === "ingredients" ? 1 : 2;
@@ -280,17 +284,20 @@ export function RecipeEditor({
           <SectionHead icon={<Mic size={14} color={colors.muted} />} label="Quick Import" />
           <View style={styles.panel}>
             <View style={[styles.row, { flexWrap: "wrap" }]}>
-              <Pressable onPress={() => { setSpeakOpen((value) => !value); setNotesOpen(false); setSocialOpen(false); }} style={styles.importPill}>
+              <Pressable onPress={() => { setSpeakOpen((value) => !value); setNotesOpen(false); setSocialOpen(false); setPhotoOpen(false); }} style={styles.importPill}>
                 <Mic size={14} color={colors.ink} />
                 <Text style={styles.importText}>Speak a Recipe</Text>
               </Pressable>
-              <Pressable onPress={() => { setNotesOpen((value) => !value); setSpeakOpen(false); setSocialOpen(false); }} style={styles.importPill}>
+              <Pressable onPress={() => { setNotesOpen((value) => !value); setSpeakOpen(false); setSocialOpen(false); setPhotoOpen(false); }} style={styles.importPill}>
                 <ClipboardPaste size={14} color={colors.ink} />
                 <Text style={styles.importText}>Paste Notes</Text>
               </Pressable>
-              <Pressable onPress={() => { setSocialOpen((value) => !value); setSpeakOpen(false); setNotesOpen(false); }} style={styles.importPill}>
+              <Pressable onPress={() => { setSocialOpen((value) => !value); setSpeakOpen(false); setNotesOpen(false); setPhotoOpen(false); }} style={styles.importPill}>
                 <Link size={14} color={colors.ink} />
-                <Text style={styles.importText}>IG / TikTok</Text>
+                <Text style={styles.importText}>Paste a link</Text>
+              </Pressable>
+              <Pressable onPress={() => { setPhotoOpen((value) => !value); setSpeakOpen(false); setNotesOpen(false); setSocialOpen(false); }} style={styles.importPill}>
+                <Text style={styles.importText}>Snap a photo</Text>
               </Pressable>
             </View>
             {speakOpen ? <DictateCard onOrganize={(recipe) => applyRecipe(recipe)} /> : null}
@@ -304,6 +311,7 @@ export function RecipeEditor({
                 }}
               />
             ) : null}
+            {photoOpen ? <PhotoCard onOrganize={(recipe) => applyRecipe(recipe)} /> : null}
             {organized ? (
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
                 <Text style={{ flex: 1, color: colors.ink }}>{organized}</Text>

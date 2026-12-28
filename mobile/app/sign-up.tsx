@@ -25,7 +25,7 @@ export default function SignUp() {
     setError("");
     try {
       await signUp(form);
-      router.replace("/(tabs)");
+      router.replace("/onboarding");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create that account.");
     }

@@ -8,6 +8,7 @@ import { formatCookTime, formatServings, visibleRecipeTags, withQuickMealTag } f
 import { DictatePanel } from "@/components/dictate";
 import { NotesPanel } from "@/components/notes-panel";
 import { SocialImportPanel } from "@/components/social-import";
+import { PhotoImportPanel } from "@/components/photo-import";
 import { CheckIcon, ChevronIcon, CitrusIcon, LinkIcon, ListIcon, MicIcon, PlayIcon, PlusIcon, StepsIcon, TimerIcon } from "@/components/icons";
 import { posterPath } from "@/lib/media-url";
 import { isVideoFile } from "@/lib/media-type";
@@ -167,7 +168,7 @@ const TEMPLATES: {
   { label: "Blank", title: "", prep: 15, cook: 20, servings: 4, difficulty: "easy", tags: [], steps: [] },
 ];
 
-export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: RecipeDraft; challengeOpen: boolean; editing?: boolean }) {
+export function RecipeForm({ draft, challengeOpen, editing = false, initialImport = "" }: { draft: RecipeDraft; challengeOpen: boolean; editing?: boolean; initialImport?: string }) {
   const router = useRouter();
   const seq = useRef(1);
   const quickRef = useRef<HTMLInputElement>(null);
@@ -196,7 +197,8 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
   const [section, setSection] = useState<"basics" | "ingredients" | "steps">("basics");
   const [speakOpen, setSpeakOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
-  const [socialOpen, setSocialOpen] = useState(false);
+  const [socialOpen, setSocialOpen] = useState(initialImport === "link");
+  const [photoOpen, setPhotoOpen] = useState(initialImport === "photo");
   const [organized, setOrganized] = useState("");
   const [ingredientQuery, setIngredientQuery] = useState("");
   const [pantryTab, setPantryTab] = useState<(typeof CATALOG_TABS)[number]["id"]>("popular");
@@ -460,14 +462,17 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
         <SectionEyebrow icon={<MicIcon size={14} />} label="Quick Import" />
         <div className="rounded-[20px] bg-paper p-3">
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="inline-flex min-w-[9.5rem] flex-1 items-center justify-center gap-2 rounded-full bg-chip px-3 py-2.5 text-sm font-semibold" onClick={() => { setSpeakOpen(true); setNotesOpen(false); setSocialOpen(false); }}>
+            <button type="button" className="inline-flex min-w-[9.5rem] flex-1 items-center justify-center gap-2 rounded-full bg-chip px-3 py-2.5 text-sm font-semibold" onClick={() => { setSpeakOpen(true); setNotesOpen(false); setSocialOpen(false); setPhotoOpen(false); }}>
               <MicIcon size={16} /> Speak a Recipe
             </button>
-            <button type="button" className="inline-flex min-w-[9.5rem] flex-1 items-center justify-center gap-2 rounded-full bg-chip px-3 py-2.5 text-sm font-semibold" onClick={() => { setNotesOpen(true); setSpeakOpen(false); setSocialOpen(false); }}>
+            <button type="button" className="inline-flex min-w-[9.5rem] flex-1 items-center justify-center gap-2 rounded-full bg-chip px-3 py-2.5 text-sm font-semibold" onClick={() => { setNotesOpen(true); setSpeakOpen(false); setSocialOpen(false); setPhotoOpen(false); }}>
               Paste Notes
             </button>
-            <button type="button" className="inline-flex min-w-[9.5rem] flex-1 items-center justify-center gap-2 rounded-full bg-chip px-3 py-2.5 text-sm font-semibold" onClick={() => { setSocialOpen(true); setSpeakOpen(false); setNotesOpen(false); }}>
-              <LinkIcon size={16} /> IG / TikTok
+            <button type="button" className="inline-flex min-w-[9.5rem] flex-1 items-center justify-center gap-2 rounded-full bg-chip px-3 py-2.5 text-sm font-semibold" onClick={() => { setSocialOpen(true); setSpeakOpen(false); setNotesOpen(false); setPhotoOpen(false); }}>
+              <LinkIcon size={16} /> Paste a link
+            </button>
+            <button type="button" className="inline-flex min-w-[9.5rem] flex-1 items-center justify-center gap-2 rounded-full bg-chip px-3 py-2.5 text-sm font-semibold" onClick={() => { setPhotoOpen(true); setSpeakOpen(false); setNotesOpen(false); setSocialOpen(false); }}>
+              Snap a photo
             </button>
           </div>
           {speakOpen ? <div className="mt-3"><DictatePanel hideTrigger open={speakOpen} onOpenChange={setSpeakOpen} onOrganize={applyOrganized} /></div> : null}
@@ -481,6 +486,11 @@ export function RecipeForm({ draft, challengeOpen, editing = false }: { draft: R
                   setNotesOpen(true);
                 }}
               />
+            </div>
+          ) : null}
+          {photoOpen ? (
+            <div className="mt-3">
+              <PhotoImportPanel onOrganize={(recipe, source) => applyOrganized(recipe, source, recipe.difficulty)} />
             </div>
           ) : null}
           {organized ? (
