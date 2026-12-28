@@ -26,13 +26,13 @@ export function SocialImportPanel({
   async function importLink() {
     const text = url.trim();
     if (!text) {
-      setError("Paste an Instagram or TikTok link.");
+      setError("Paste a recipe link.");
       return;
     }
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/recipes/import-social", {
+      const res = await fetch("/api/recipes/import-link", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ url: text }),
@@ -55,7 +55,7 @@ export function SocialImportPanel({
     <div className="space-y-3">
       <input
         className="field font-normal"
-        placeholder="Paste an Instagram or TikTok link"
+        placeholder="Paste a recipe link"
         value={url}
         onChange={(event) => setUrl(event.target.value)}
         inputMode="url"

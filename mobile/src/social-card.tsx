@@ -26,13 +26,13 @@ export function SocialCard({
   async function importLink() {
     const text = url.trim();
     if (!text) {
-      setError("Paste an Instagram or TikTok link.");
+      setError("Paste a recipe link.");
       return;
     }
     setBusy(true);
     setError("");
     try {
-      const data = await api<{ recipe?: SpokenRecipe; source?: "ai" | "local"; error?: string }>("/api/recipes/import-social", {
+      const data = await api<{ recipe?: SpokenRecipe; source?: "ai" | "local"; error?: string }>("/api/recipes/import-link", {
         method: "POST",
         body: JSON.stringify({ url: text }),
       });
@@ -49,7 +49,7 @@ export function SocialCard({
     <View style={styles.card}>
       <TextInput
         style={styles.input}
-        placeholder="Paste an Instagram or TikTok link"
+        placeholder="Paste a recipe link"
         placeholderTextColor={colors.muted}
         autoCapitalize="none"
         autoCorrect={false}

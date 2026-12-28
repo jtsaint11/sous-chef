@@ -119,7 +119,7 @@ export function SignInForm({ next }: { next: string }) {
   );
 }
 
-export function SignUpForm({ next }: { next: string }) {
+export function SignUpForm() {
   const router = useRouter();
   const [form, setForm] = useState({
     firstName: "",
@@ -144,7 +144,7 @@ export function SignUpForm({ next }: { next: string }) {
     setError("");
     try {
       await postJson("/api/auth/sign-up", form);
-      router.push(safeNextPath(next));
+      router.push("/onboarding");
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create that account.");

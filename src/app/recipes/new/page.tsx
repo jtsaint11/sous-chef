@@ -6,7 +6,7 @@ import { getChallenge, getRecipe } from "@/lib/data";
 
 export const metadata = { title: "New recipe" };
 
-export default function Page({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
+export default function Page({ searchParams }: { searchParams: Promise<{ from?: string; import?: string }> }) {
   return (
     <Suspense fallback={<div className="h-96 animate-pulse rounded-[1.75rem] bg-chip" />}>
       <Editor searchParams={searchParams} />
@@ -14,10 +14,10 @@ export default function Page({ searchParams }: { searchParams: Promise<{ from?: 
   );
 }
 
-async function Editor({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
+async function Editor({ searchParams }: { searchParams: Promise<{ from?: string; import?: string }> }) {
   const user = await getCurrentUser();
   const challenge = user ? await getChallenge(user) : null;
-  const { from } = await searchParams;
+  const { from, import: importMode } = await searchParams;
   const source = from && /^[a-z0-9-]{1,80}$/.test(from) ? from : "";
   const next = source ? `/recipes/new?from=${source}` : "/recipes/new";
   if (!user) redirect(`/sign-in?next=${encodeURIComponent(next)}`);
@@ -78,7 +78,7 @@ async function Editor({ searchParams }: { searchParams: Promise<{ from?: string 
     <div className="mx-auto max-w-3xl">
       <h1 className="font-display text-3xl">{draft.forkedFromId ? "Remix this recipe" : "New recipe"}</h1>
       <p className="mt-1 mb-3 text-sm text-muted">Tap a starting point. Type only the parts that are actually yours.</p>
-      <RecipeForm draft={draft} challengeOpen={Boolean(challenge?.open)} />
+      <RecipeForm draft={draft} challengeOpen={Boolean(challenge?.open)} initialImport={importMode === "link" || importMode === "photo" ? importMode : ""} />
     </div>
   );
 }

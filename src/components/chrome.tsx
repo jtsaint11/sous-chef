@@ -53,11 +53,14 @@ export function SiteChrome({
     router.refresh();
     if (params.get("feed") !== "following") event.preventDefault();
   }
+  useEffect(() => {
+    if (user && user.onboardingCompleted === false && path !== "/onboarding") router.replace("/onboarding");
+  }, [path, router, user]);
   const menu = menuPath === path;
   const profile = user ? `/u/${user.username}` : "/sign-in";
   const following = path === "/" && params.get("feed") === "following";
   const followingHref = user ? "/?feed=following" : "/sign-in?next=%2F%3Ffeed%3Dfollowing";
-  if (path === "/sign-in" || path === "/sign-up" || path === "/login" || path === "/signup") return <>{children}</>;
+  if (path === "/sign-in" || path === "/sign-up" || path === "/login" || path === "/signup" || path === "/onboarding") return <>{children}</>;
   return (
     <div className="lg:grid lg:grid-cols-[188px_minmax(0,1fr)] xl:mx-auto xl:max-w-[1120px] xl:grid-cols-[188px_560px_272px]">
       <aside className="sticky top-0 hidden h-screen flex-col border-r border-line bg-bg px-3 py-6 lg:flex">

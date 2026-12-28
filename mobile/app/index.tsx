@@ -13,5 +13,6 @@ export default function Index() {
       </View>
     );
   }
+  if (user && user.onboardingCompleted === false) return <Redirect href="/onboarding" />;
   return <Redirect href={user ? "/(tabs)" : "/sign-in"} />;
 }

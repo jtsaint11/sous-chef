@@ -10,6 +10,7 @@ export type SessionUser = {
   bio: string;
   avatarUrl: string;
   isDemo: boolean;
+  onboardingCompleted: boolean;
 };
 
 export type DemoCook = {

@@ -33,7 +33,7 @@ export function AuthScreen({
           {mode === "sign-up" ? <span className="absolute inset-x-6 -bottom-px h-px bg-ink" /> : null}
         </Link>
       </div>
-      <div className="mt-6">{mode === "sign-in" ? <SignInForm next={next} /> : <SignUpForm next={next} />}</div>
+      <div className="mt-6">{mode === "sign-in" ? <SignInForm next={next} /> : <SignUpForm />}</div>
       {mode === "sign-in" && demos.length ? (
         <div className="mt-8">
           <p className="text-sm text-muted">Or step in as a sample cook.</p>

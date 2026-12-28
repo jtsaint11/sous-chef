@@ -75,6 +75,7 @@ function mapUser(row: Record<string, unknown>): SessionUser {
     bio: String(row.bio ?? ""),
     avatarUrl: String(row.avatar_url ?? ""),
     isDemo: asFlag(row.is_demo),
+    onboardingCompleted: row.onboarding_completed == null ? true : asFlag(row.onboarding_completed),
   };
 }
 
@@ -82,7 +83,7 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   const token = await ready();
   if (!/^[a-f0-9]{64}$/.test(token)) return null;
   const row = await one<Record<string, unknown>>(
-    `select id, username, display_name, role, neighborhood, hue, bio, avatar_url, is_demo
+    `select id, username, display_name, role, neighborhood, hue, bio, avatar_url, is_demo, onboarding_completed
      from users u
      where exists (
        select 1 from sessions s
@@ -151,8 +152,8 @@ export async function signUpUser(input: {
   const hue = (username.charCodeAt(0) * 17 + username.charCodeAt(1)) % 360;
   try {
     await sql(
-      `insert into users (id, email, username, password_hash, display_name, first_name, last_name, bio, role, neighborhood, hue, is_demo)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,false)`,
+      `insert into users (id, email, username, password_hash, display_name, first_name, last_name, bio, role, neighborhood, hue, is_demo, onboarding_completed)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,false,false)`,
       [crypto.randomUUID(), email, username, passwordHash, displayName, firstName, lastName, bio, role, neighborhood, hue],
     );
   } catch (error) {

@@ -11,6 +11,7 @@ export type User = {
   bio: string;
   avatarUrl: string;
   isDemo: boolean;
+  onboardingCompleted?: boolean;
 };
 
 export type FeedItem = {
