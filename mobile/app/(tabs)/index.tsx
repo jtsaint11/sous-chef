@@ -11,6 +11,7 @@ import { useTheme, fonts } from "../../src/theme";
 import type { FeedItem, Slide } from "../../src/types";
 import { useScreenTop } from "../../src/back-button";
 import { Avatar, FeedMuteButton, SlideView, Wordmark } from "../../src/ui";
+import { prefetchClip } from "../../src/video-cache";
 import { BitesTray, type BiteTrayData } from "../../src/bites";
 import { LikeHat, likeHaptic } from "../../src/like-hat";
 import { SaveBook, saveHaptic } from "../../src/save-book";
@@ -198,6 +199,13 @@ const FeedCard = memo(function FeedCard({ item, signedIn, onChange, playing, war
     setSaved(item.bookmarked);
   }, [item.bookmarked, item.likeCount, item.liked]);
   const slides: Slide[] = item.media.length ? item.media : [{ url: item.image, kind: "image" }];
+  useEffect(() => {
+    if (!warm) return;
+    const media = item.media.length ? item.media : [{ url: item.image, kind: "image" as const }];
+    for (const slide of media) {
+      if (slide.kind === "video") void prefetchClip(slide.url);
+    }
+  }, [item.image, item.media, warm]);
   const recipeHref = item.recipeSlug ? `/recipe/${item.recipeSlug}` : `/user/${item.username}`;
   const detailHref = item.kind === "recipe" && item.recipeSlug ? `/recipe/${item.recipeSlug}` : item.recipeSlug ? `/recipe/${item.recipeSlug}` : `/user/${item.username}`;
 

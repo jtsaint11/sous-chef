@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
-import { createVideoPlayer, useVideoPlayer, VideoView } from "expo-video";
+import { useVideoPlayer, VideoView } from "expo-video";
 import { Maximize2, Minimize2, Pause, Play, Volume2, VolumeX, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
@@ -9,7 +9,7 @@ import { useTheme } from "./theme";
 import { RecipeThumb } from "./thumb";
 import type { StepClip } from "./types";
 import { MediaEditor, MediaReview, emptyMobileEdits, type MobileEdits } from "./media-editor";
-import { cachedClipUri, prefetchClip } from "./video-cache";
+import { cachedClipDuration, cachedClipUri, prefetchClip } from "./video-cache";
 import { claimPlayer, preparePlayer, registerPlayer } from "./video-player";
 
 function clipPoster(videoUrl: string, posterUrl?: string | null) {
@@ -122,32 +122,10 @@ function probeClipDuration(videoUrl: string) {
   const task = durationChain.then(async () => {
     const known = durationCache.get(videoUrl);
     if (known) return known;
-    await new Promise((resolve) => setTimeout(resolve, 700));
-    const remote = mediaUrl(videoUrl);
-    if (!remote) return "";
-    const local = await cachedClipUri(videoUrl);
-    const source = local || remote;
-    const player = createVideoPlayer(source.startsWith("file:") ? source : { uri: source, useCaching: true });
-    try {
-      const seconds = await new Promise<number>((resolve) => {
-        if (player.duration > 0) {
-          resolve(player.duration);
-          return;
-        }
-        const timer = setTimeout(() => resolve(player.duration || 0), 4000);
-        const sub = player.addListener("statusChange", ({ status }) => {
-          if (status !== "readyToPlay" && !(player.duration > 0)) return;
-          clearTimeout(timer);
-          sub.remove();
-          resolve(player.duration || 0);
-        });
-      });
-      const label = seconds > 0 ? clipDurationLabel(seconds) : "";
-      if (label) durationCache.set(videoUrl, label);
-      return label;
-    } finally {
-      player.release();
-    }
+    const seconds = await cachedClipDuration(videoUrl);
+    const label = seconds > 0 ? clipDurationLabel(seconds) : "";
+    if (label) durationCache.set(videoUrl, label);
+    return label;
   });
   durationChain = task.then(() => undefined, () => undefined);
   return task;

@@ -1,5 +1,5 @@
 import { useKeepAwake } from "expo-keep-awake";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
@@ -16,6 +16,7 @@ export default function CookScreen() {
   const styles = makeStyles(colors);
   useKeepAwake();
   const { slug } = useLocalSearchParams<{ slug: string }>();
+  const router = useRouter();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [error, setError] = useState("");
   const [index, setIndex] = useState(0);
@@ -104,7 +105,13 @@ export default function CookScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={finished ? "Done" : "Next"}
-          onPress={() => setIndex((value) => Math.min(last + 1, value + 1))}
+          onPress={() => {
+            if (finished) {
+              router.back();
+              return;
+            }
+            setIndex((value) => Math.min(last + 1, value + 1));
+          }}
           style={[styles.navBtn, styles.navNext]}
         >
           <Text style={styles.navNextText}>{finished ? "Done" : "Next"}</Text>

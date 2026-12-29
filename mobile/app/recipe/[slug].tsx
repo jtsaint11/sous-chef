@@ -12,7 +12,7 @@ import { Avatar, Button, SlideView } from "../../src/ui";
 import { List, MessageCircle, ListOrdered } from "lucide-react-native";
 import { LikeHat, likeHaptic } from "../../src/like-hat";
 import { SaveBook, saveHaptic } from "../../src/save-book";
-import { prefetchRecipeClips } from "../../src/video-cache";
+import { prefetchRecipeMedia } from "../../src/video-cache";
 import { RemixAttribution, RemixButton, RemixList } from "../../src/remix";
 
 export default function RecipeScreen() {
@@ -31,7 +31,7 @@ export default function RecipeScreen() {
   async function load() {
     const data = await api<{ recipe: Recipe }>(`/api/mobile/recipes/${slug}`);
     setRecipe(data.recipe);
-    void prefetchRecipeClips(data.recipe);
+    void prefetchRecipeMedia(data.recipe);
   }
 
   useEffect(() => {
