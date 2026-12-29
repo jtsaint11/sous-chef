@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { useIsFocused } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { Volume2, VolumeX } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
@@ -6,6 +7,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { mediaUrl, posterUrl } from "./api";
 import { setFeedMuted, useFeedMuted } from "./feed-sound";
+import { cachedClipUri, prefetchClip } from "./video-cache";
 import { claimPlayer, preparePlayer, registerPlayer } from "./video-player";
 import { useTheme, fonts } from "./theme";
 import type { Slide } from "./types";
@@ -120,8 +122,40 @@ export function SlideView({
 function VideoSlide({ uri, poster, active, sound }: { uri: string; poster: string; active: boolean; sound: boolean }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
+  const [source, setSource] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    setSource("");
+    void (async () => {
+      const local = await cachedClipUri(uri);
+      if (!live) return;
+      if (local) {
+        setSource(local);
+        return;
+      }
+      const downloaded = await prefetchClip(uri);
+      if (!live) return;
+      setSource(downloaded || uri);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [uri]);
+
+  if (!source) {
+    return poster ? <Image source={{ uri: poster }} style={styles.slide} contentFit="cover" /> : <View style={styles.slide} />;
+  }
+  return <ReadyVideoSlide key={source} source={source} poster={poster} active={active} sound={sound} />;
+}
+
+function ReadyVideoSlide({ source, poster, active, sound }: { source: string; poster: string; active: boolean; sound: boolean }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const muted = useFeedMuted();
-  const player = useVideoPlayer({ uri, useCaching: true }, (instance) => {
+  const focused = useIsFocused();
+  const playing = active && focused;
+  const player = useVideoPlayer(source.startsWith("file:") ? source : { uri: source, useCaching: true }, (instance) => {
     preparePlayer(instance, true);
   });
   const [framed, setFramed] = useState(false);
@@ -132,14 +166,14 @@ function VideoSlide({ uri, poster, active, sound }: { uri: string; poster: strin
   }, [muted, player, sound]);
   useEffect(() => {
     started.current = false;
-    if (active) {
+    if (playing) {
       claimPlayer(player);
       player.play();
     } else player.pause();
-  }, [active, player]);
+  }, [playing, player]);
   useEffect(() => {
     const status = player.addListener("statusChange", ({ status: next }) => {
-      if (next !== "readyToPlay" || !active || started.current || player.playing) return;
+      if (next !== "readyToPlay" || !playing || started.current || player.playing) return;
       claimPlayer(player);
       player.play();
     });
@@ -150,7 +184,7 @@ function VideoSlide({ uri, poster, active, sound }: { uri: string; poster: strin
       status.remove();
       playingChange.remove();
     };
-  }, [active, player]);
+  }, [playing, player]);
   return (
     <View style={styles.slide}>
       <VideoView

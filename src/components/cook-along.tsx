@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { act } from "@/lib/client";
 import { clock, ingredientLine } from "@/lib/format";
@@ -28,6 +29,7 @@ export function CookAlong({
   signedIn: boolean;
   author: string;
 }) {
+  const router = useRouter();
   const last = steps.length + 1;
   const [index, setIndex] = useState(0);
   const [timerState, setTimerState] = useState({ index: -1, left: 0, running: false });
@@ -270,8 +272,13 @@ export function CookAlong({
         <button
           type="button"
           className="min-h-[52px] rounded-full bg-[#E65F29] py-3 text-lg font-semibold text-white disabled:opacity-40"
-          disabled={index >= last}
-          onClick={() => setIndex((value) => Math.min(last, value + 1))}
+          onClick={() => {
+            if (index >= last) {
+              router.replace(`/recipes/${slug}`);
+              return;
+            }
+            setIndex((value) => Math.min(last, value + 1));
+          }}
         >
           {index >= last ? "Done" : "Next"}
         </button>
