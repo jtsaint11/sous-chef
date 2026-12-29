@@ -57,7 +57,7 @@ export function emptyMobileEdits(): MobileEdits {
     vignette: 0,
     trimStart: 0,
     trimEnd: 0,
-    muted: false,
+    muted: true,
     coverSec: 0,
   };
 }
@@ -234,6 +234,7 @@ export function MediaEditor({
                   {edits.muted ? <VolumeX size={14} color="#f6f3ee" /> : <Volume2 size={14} color="#f6f3ee" />}
                   <Text style={styles.chipText}>{edits.muted ? "Keep audio" : "Mute"}</Text>
                 </Pressable>
+                <Text style={{ color: "#a8a097", fontSize: 12, marginTop: 8 }}>Audio is muted by default to avoid unlicensed music. Unmute only if the sound is your own voiceover.</Text>
                 <Slider label="Cover" value={Math.round(edits.coverSec * 10)} min={Math.round(edits.trimStart * 10)} max={Math.max(1, Math.round((edits.trimEnd || duration || 1) * 10))} display={`${edits.coverSec.toFixed(1)}s`} onChange={(value) => patch({ coverSec: value / 10 })} />
               </>
             ) : null}

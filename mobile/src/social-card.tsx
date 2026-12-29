@@ -9,7 +9,7 @@ export function SocialCard({
   onOrganize,
   onUseNotes,
 }: {
-  onOrganize: (recipe: SpokenRecipe, source: "ai" | "local") => void;
+  onOrganize: (recipe: SpokenRecipe, source: "ai" | "local", meta?: { sourceUrl?: string; sourceCreatorName?: string; sourcePlatform?: string }) => void;
   onUseNotes: () => void;
 }) {
   const { colors } = useTheme();
@@ -32,12 +32,16 @@ export function SocialCard({
     setBusy(true);
     setError("");
     try {
-      const data = await api<{ recipe?: SpokenRecipe; source?: "ai" | "local"; error?: string }>("/api/recipes/import-link", {
+      const data = await api<{ recipe?: SpokenRecipe; source?: "ai" | "local"; error?: string; sourceUrl?: string; sourceCreatorName?: string; sourcePlatform?: string }>("/api/recipes/import-link", {
         method: "POST",
         body: JSON.stringify({ url: text }),
       });
       if (!data.recipe) throw new Error(data.error || "Could not import that recipe.");
-      onOrganize(data.recipe, data.source === "ai" ? "ai" : "local");
+      onOrganize(data.recipe, data.source === "ai" ? "ai" : "local", {
+        sourceUrl: data.sourceUrl,
+        sourceCreatorName: data.sourceCreatorName,
+        sourcePlatform: data.sourcePlatform,
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not import that recipe.");
     } finally {

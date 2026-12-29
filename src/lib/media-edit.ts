@@ -71,8 +71,32 @@ async function shrinkJpeg(bytes: Uint8Array) {
 }
 
 export async function bakeVideo(bytes: Uint8Array, mime: string, edits: MediaEdits | null) {
-  if (!edits || editsAreOriginal(edits)) return null;
-  return runVideo(bytes, mime, edits);
+  const next = edits ?? { ...emptyVideoEdits(), muted: true };
+  if (editsAreOriginal(next) && !next.muted) return null;
+  return runVideo(bytes, mime, next);
+}
+
+function emptyVideoEdits(): MediaEdits {
+  return {
+    aspect: "original",
+    zoom: 1,
+    offsetX: 0,
+    offsetY: 0,
+    rotate: 0,
+    flipH: false,
+    fit: "fill",
+    filter: "original",
+    filterIntensity: 100,
+    brightness: 0,
+    contrast: 0,
+    saturation: 0,
+    warmth: 0,
+    vignette: 0,
+    trimStart: 0,
+    trimEnd: 0,
+    muted: true,
+    coverSec: 0,
+  };
 }
 
 export async function posterAt(bytes: Uint8Array, mime: string, coverSec: number) {

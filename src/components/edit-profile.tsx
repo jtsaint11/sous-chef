@@ -9,6 +9,7 @@ import { CloseIcon, ImageIcon, MessageIcon, MinusIcon, PlusIcon, SettingsIcon } 
 import { ShareProfile } from "@/components/share-profile";
 import { Avatar, Badge } from "@/components/ui";
 import { act } from "@/lib/client";
+import { ENABLE_MESSAGES } from "@/lib/flags";
 import { looksLikeVideo, posterPath } from "@/lib/media-url";
 import type { Role } from "@/lib/types";
 
@@ -138,10 +139,12 @@ export function ProfileHeader({
           ) : (
             <>
               {blockedByMe ? null : <FollowButton username={username} following={following} signedIn={signedIn} />}
-              <Link href={signedIn ? `/messages/new?to=${username}` : `/sign-in?next=${encodeURIComponent(`/messages/new?to=${username}`)}`} className="btn btn-ghost">
-                <MessageIcon size={16} />
-                Message
-              </Link>
+              {ENABLE_MESSAGES ? (
+                <Link href={signedIn ? `/messages/new?to=${username}` : `/sign-in?next=${encodeURIComponent(`/messages/new?to=${username}`)}`} className="btn btn-ghost">
+                  <MessageIcon size={16} />
+                  Message
+                </Link>
+              ) : null}
               <ShareProfile username={username} compact />
               <BlockButton username={username} blocked={blockedByMe} signedIn={signedIn} />
             </>

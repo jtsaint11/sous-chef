@@ -9,6 +9,7 @@ import { ProfileLibrary } from "./profile-library";
 import { useSession } from "./session";
 import { useTheme, fonts } from "./theme";
 import { Avatar, Button } from "./ui";
+import { ENABLE_MESSAGES } from "./flags";
 
 export type CreatorProfile = {
   username: string;
@@ -189,13 +190,15 @@ export function ProfileScreen({ username, own = false }: { username: string; own
                 <View style={styles.actionGrow}>
                   <Button label={profile.following ? "Following" : "Follow"} tone={profile.following ? "ghost" : "accent"} onPress={() => void follow()} />
                 </View>
-                <Pressable
-                  onPress={() => router.push(user ? `/messages/new?to=${profile.username}` : "/sign-in")}
-                  style={styles.messagePill}
-                >
-                  <MessageCircle size={16} color={colors.ink} />
-                  <Text style={styles.shareText}>Message</Text>
-                </Pressable>
+                {ENABLE_MESSAGES ? (
+                  <Pressable
+                    onPress={() => router.push(user ? `/messages/new?to=${profile.username}` : "/sign-in")}
+                    style={styles.messagePill}
+                  >
+                    <MessageCircle size={16} color={colors.ink} />
+                    <Text style={styles.shareText}>Message</Text>
+                  </Pressable>
+                ) : null}
               </>
             )}
           </View>

@@ -11,6 +11,7 @@ import type { BiteTrayData } from "../../src/bites";
 import { useSession } from "../../src/session";
 import { useLightStatusBar, useTheme, fonts } from "../../src/theme";
 import { MediaEditor, emptyMobileEdits, type MobileEdits } from "../../src/media-editor";
+import { ENABLE_BITES } from "../../src/flags";
 
 export default function NewBiteScreen() {
   const { colors } = useTheme();
@@ -18,6 +19,10 @@ export default function NewBiteScreen() {
   const router = useRouter();
   const top = useScreenTop();
   const { user } = useSession();
+  if (!ENABLE_BITES) {
+    router.replace("/");
+    return null;
+  }
   useLightStatusBar();
   const [uri, setUri] = useState("");
   const [kind, setKind] = useState<"image" | "video">("image");

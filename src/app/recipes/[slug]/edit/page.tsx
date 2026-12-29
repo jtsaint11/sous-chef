@@ -63,6 +63,11 @@ async function Editor({ params }: { params: Promise<{ slug: string }> }) {
     attribution: null,
     media,
     slug: recipe.slug,
+    visibility: recipe.visibility === "private" ? "private" : "public",
+    imported: Boolean(recipe.imported),
+    sourceUrl: recipe.sourceUrl,
+    sourceCreatorName: recipe.sourceCreatorName,
+    sourcePlatform: recipe.sourcePlatform,
   };
   return (
     <div className="mx-auto max-w-3xl">

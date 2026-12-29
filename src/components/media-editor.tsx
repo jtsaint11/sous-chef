@@ -209,6 +209,7 @@ export function MediaEditor({
                 {edits.muted ? <VolumeOffIcon size={14} /> : <VolumeIcon size={14} />}
                 {edits.muted ? "Keep audio" : "Mute"}
               </button>
+              <p className="text-xs text-[#a8a097]">Audio is muted by default to avoid unlicensed music. Unmute only if the sound is your own voiceover.</p>
               <Slider
                 label="Cover"
                 value={Math.round(edits.coverSec * 10)}

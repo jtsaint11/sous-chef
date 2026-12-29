@@ -949,4 +949,13 @@ async function insertAll(q: Querier) {
      on conflict do nothing`,
   );
   await seedLaunch(q);
+  await q(`update users set is_admin = true where username = 'maya'`);
+  await q(`update recipes set is_curated = true, curated_order = 1 where slug = 'skillet-roast-chicken'`);
+  await q(`update recipes set is_curated = true, curated_order = 2 where slug = 'lemon-gulf-shrimp'`);
+  await q(`update recipes set is_curated = true, curated_order = 3 where slug = 'citrus-grove-salad'`);
+  await q(`update recipes set is_curated = true, curated_order = 4 where slug = 'bay-grain-bowl'`);
+  await q(`update recipes set is_curated = true, curated_order = 5 where slug = 'pistachio-raspberry-cake'`);
+  await q(`update recipes set is_curated = true, curated_order = 6 where slug = 'citrus-cream-salmon'`);
+  await q(`update recipes set is_curated = true, curated_order = 7 where slug = 'ybor-shrimp-gumbo'`);
+  await q(`update recipes set is_curated = true, curated_order = 8 where slug = 'coconut-lime-noodles'`);
 }

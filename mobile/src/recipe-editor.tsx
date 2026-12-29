@@ -35,6 +35,13 @@ export type RecipeEditorValue = {
   slides: DraftSlide[];
   ingredients: Ingredient[];
   steps: StepDraft[];
+  visibility: "public" | "private";
+  imported: boolean;
+  sourceUrl: string;
+  sourceCreatorName: string;
+  sourcePlatform: string;
+  aiParsed: boolean;
+  quantitiesConfirmed: boolean;
 };
 
 export function draftFromRecipe(recipe: Recipe): RecipeEditorValue {
@@ -47,6 +54,13 @@ export function draftFromRecipe(recipe: Recipe): RecipeEditorValue {
     difficulty: recipe.difficulty === "medium" || recipe.difficulty === "chef" ? recipe.difficulty : "easy",
     tags: visibleRecipeTags(recipe.tags).join(", "),
     slides: recipe.media.map((slide) => ({ url: slide.url, kind: slide.kind })),
+    visibility: recipe.visibility === "private" ? "private" : "public",
+    imported: Boolean(recipe.imported),
+    sourceUrl: recipe.sourceUrl ?? "",
+    sourceCreatorName: recipe.sourceCreatorName ?? "",
+    sourcePlatform: recipe.sourcePlatform ?? "",
+    aiParsed: false,
+    quantitiesConfirmed: true,
     ingredients: recipe.ingredients.length ? recipe.ingredients : [{ amount: "", unit: "", name: "", note: "" }],
     steps: recipe.steps.length
       ? recipe.steps.map((step) => ({
@@ -70,6 +84,13 @@ export function emptyDraft(): RecipeEditorValue {
     slides: [],
     ingredients: [{ amount: "", unit: "", name: "", note: "" }],
     steps: [{ body: "", timerSeconds: null, clips: [] }],
+    visibility: "public",
+    imported: false,
+    sourceUrl: "",
+    sourceCreatorName: "",
+    sourcePlatform: "",
+    aiParsed: false,
+    quantitiesConfirmed: false,
   };
 }
 
@@ -87,6 +108,13 @@ export function recipePayload(draft: RecipeEditorValue) {
     steps: draft.steps
       .filter((step) => step.body.trim())
       .map((step) => ({ body: step.body, timerSeconds: step.timerSeconds, clips: step.clips, videoUrl: step.clips[0]?.url ?? "" })),
+    visibility: draft.visibility,
+    imported: draft.imported,
+    sourceUrl: draft.sourceUrl,
+    sourceCreatorName: draft.sourceCreatorName,
+    sourcePlatform: draft.sourcePlatform,
+    aiParsed: draft.aiParsed,
+    quantitiesConfirmed: draft.quantitiesConfirmed,
   };
 }
 
@@ -140,7 +168,10 @@ export function RecipeEditor({
     setSection(next);
   }
 
-  function applyRecipe(recipe: { title: string; description: string; prep: number; cook: number; servings: number; difficulty?: "easy" | "medium" | "chef"; tags: string[]; ingredients: Ingredient[]; steps: { body: string; minutes: string }[] }) {
+  function applyRecipe(
+    recipe: { title: string; description: string; prep: number; cook: number; servings: number; difficulty?: "easy" | "medium" | "chef"; tags: string[]; ingredients: Ingredient[]; steps: { body: string; minutes: string }[] },
+    meta?: { imported?: boolean; sourceUrl?: string; sourceCreatorName?: string; sourcePlatform?: string },
+  ) {
     setUndo(value);
     onChange({
       ...value,
@@ -159,6 +190,13 @@ export function RecipeEditor({
             clips: [],
           }))
         : value.steps,
+      aiParsed: true,
+      quantitiesConfirmed: false,
+      imported: meta?.imported ?? value.imported,
+      visibility: meta?.imported ? "private" : value.visibility,
+      sourceUrl: meta?.sourceUrl ?? value.sourceUrl,
+      sourceCreatorName: meta?.sourceCreatorName ?? value.sourceCreatorName,
+      sourcePlatform: meta?.sourcePlatform ?? value.sourcePlatform,
     });
     setOrganized(`Organized: ${recipe.title || "recipe"}, ${recipe.ingredients.length} ingredients, ${recipe.steps.length} steps`);
   }
@@ -238,6 +276,18 @@ export function RecipeEditor({
   }
 
   async function submit() {
+    if (value.aiParsed && !value.quantitiesConfirmed) {
+      setError("Confirm the quantities before saving.");
+      return;
+    }
+    if (value.title.trim().length < 3 || namedCount < 1 || stepCount < 1) {
+      setError("Add a title, at least one ingredient, and one step.");
+      return;
+    }
+    if (!value.slides.length && value.visibility !== "private" && !value.imported) {
+      setError("Add a photo or a video.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -304,7 +354,7 @@ export function RecipeEditor({
             {notesOpen ? <NotesCard onOrganize={(recipe) => applyRecipe(recipe)} /> : null}
             {socialOpen ? (
               <SocialCard
-                onOrganize={(recipe) => applyRecipe(recipe)}
+                onOrganize={(recipe, _source, meta) => applyRecipe(recipe, { imported: true, ...meta })}
                 onUseNotes={() => {
                   setSocialOpen(false);
                   setNotesOpen(true);
@@ -489,6 +539,29 @@ export function RecipeEditor({
             </View>
           ))}
           <Button label="Add step" tone="ghost" onPress={() => patch({ steps: [...value.steps, { body: "", timerSeconds: null, clips: [] }] })} />
+        </View>
+      ) : null}
+      <View style={styles.panel}>
+        <Text style={[styles.fieldLabel, { color: colors.ink }]}>{value.visibility === "private" ? "Private in your Cookbook" : "Public recipe"}</Text>
+        <Text style={{ color: colors.muted, marginTop: 4 }}>
+          {value.imported
+            ? "Imports default to private in your Cookbook. Only you can open this recipe until you share it."
+            : "Private recipes stay in your Cookbook and stay out of Home, Search, and profiles."}
+        </Text>
+        <Button label={value.visibility === "private" ? "Make public" : "Keep private"} tone="ghost" onPress={() => patch({ visibility: value.visibility === "private" ? "public" : "private" })} />
+      </View>
+      {value.aiParsed ? (
+        <View style={styles.panel}>
+          <Text style={[styles.fieldLabel, { color: colors.ink }]}>Confirm quantities</Text>
+          <Text style={{ color: colors.muted, marginTop: 4 }}>Parsed recipes can mix up 1 tbsp and 1 tsp. Check every amount, unit, and food-safety step before saving.</Text>
+          {value.ingredients.filter((item) => item.name.trim()).map((item, index) => (
+            <Text key={`${item.name}-${index}`} style={{ color: colors.ink, marginTop: 6 }}>
+              {[item.amount, item.unit].filter(Boolean).join(" ") || "No amount"} {item.name}
+            </Text>
+          ))}
+          <Pressable onPress={() => patch({ quantitiesConfirmed: !value.quantitiesConfirmed })} style={{ marginTop: 10 }}>
+            <Text style={{ color: colors.ink, fontWeight: "700" }}>{value.quantitiesConfirmed ? "Checked the quantities" : "I've checked the quantities"}</Text>
+          </Pressable>
         </View>
       ) : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}

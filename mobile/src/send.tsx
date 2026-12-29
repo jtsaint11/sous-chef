@@ -5,6 +5,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import { api } from "./api";
 import { useTheme, fonts } from "./theme";
 import { Avatar, Button } from "./ui";
+import { ENABLE_MESSAGES } from "./flags";
 
 type Cook = { username: string; display_name: string; hue: number; avatar_url?: string };
 type Thread = { username: string; displayName: string; avatarUrl: string };
@@ -19,6 +20,7 @@ export function SendButton({
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   const [open, setOpen] = useState(false);
+  if (!ENABLE_MESSAGES) return null;
   return (
     <>
       <Pressable

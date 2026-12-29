@@ -5,6 +5,7 @@ import { SiteChrome } from "@/components/chrome";
 import { appearanceBootScript } from "@/lib/appearance";
 import { getCurrentUser } from "@/lib/auth";
 import { getRail, getSuggested, listDemos, unreadCount } from "@/lib/data";
+import { ENABLE_MESSAGES } from "@/lib/flags";
 import { unreadMessages } from "@/lib/social";
 import { getKitchen } from "@/lib/progress";
 import "./globals.css";
@@ -52,7 +53,7 @@ async function Frame({ children }: { children: React.ReactNode }) {
   const [demos, unread, messages, kitchen, rail, suggested] = await Promise.all([
     listDemos(),
     user ? unreadCount(user.id) : Promise.resolve(0),
-    user ? unreadMessages(user.id) : Promise.resolve(0),
+    user && ENABLE_MESSAGES ? unreadMessages(user.id) : Promise.resolve(0),
     user ? getKitchen(user.id) : Promise.resolve(null),
     getRail(user?.id ?? ""),
     getSuggested(user?.id ?? ""),

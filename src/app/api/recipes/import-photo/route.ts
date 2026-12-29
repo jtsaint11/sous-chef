@@ -27,7 +27,7 @@ export async function POST(req: Request) {
     const payload = text ? await recipeFromText(text) : null;
     if (!payload) throw new HttpError(422, "No recipe was found in that photo. Try a clearer picture.");
     if (!recipeOnlyPayload(payload)) throw new HttpError(500, "Could not import that recipe.");
-    return NextResponse.json(payload);
+    return NextResponse.json({ ...payload, imported: false, aiParsed: true });
   } catch (error) {
     return jsonError(error);
   }

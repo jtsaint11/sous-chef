@@ -6,6 +6,8 @@ import { HttpError } from "./http";
 import { asNum } from "./format";
 import type { SessionUser } from "./types";
 import { withQuickMealTag } from "./cook-time";
+import { enqueueModeration, hideForUser, rejectObviousSpam, scanContent } from "./moderation";
+import { recipeReadable } from "./visibility";
 
 type Body = Record<string, unknown>;
 
@@ -169,7 +171,10 @@ export async function performAction(user: SessionUser, body: Body) {
   if (type === "bookmark") return bookmark(user, body, true);
   if (type === "unbookmark") return bookmark(user, body, false);
   if (type === "seeStory") return seeStory(user, required(body.username, 20, "Choose a cook."));
-  if (type === "finishCook") return finishCook(user, required(body.recipeId, 80, "Missing the recipe."));
+  if (type === "startCook") return startCook(user, required(body.recipeId, 80, "Missing the recipe."), text(body.source, 40) || "cook_mode");
+  if (type === "progressCook") return progressCook(user, required(body.recipeId, 80, "Missing the recipe."), body.stepIndex);
+  if (type === "finishCook") return finishCook(user, required(body.recipeId, 80, "Missing the recipe."), text(body.source, 40) || "cook_mode");
+  if (type === "setRecipeVisibility") return setRecipeVisibility(user, body);
   if (type === "view") return recordView(user, body);
   if (type === "createCollection") return createCollection(user, required(body.name, 40, "Name the collection."));
   if (type === "renameCollection") return renameCollection(user, body);
@@ -273,6 +278,8 @@ async function comment(user: SessionUser, body: Body) {
   const target = await targetInfo(targetType, targetId);
   if (!target) throw new HttpError(404, "That's no longer here.");
   if (await blockedEither(user.id, target.ownerId)) throw new HttpError(403, "You can't interact with this cook.");
+  rejectObviousSpam(message);
+  const scan = scanContent(message);
   const count = await one<{ n: number }>(
     `select count(*)::int as n from comments where author_id = $1 and target_type = $2 and target_id = $3`,
     [user.id, targetType, targetId],
@@ -283,6 +290,7 @@ async function comment(user: SessionUser, body: Body) {
     `insert into comments (id, author_id, target_type, target_id, body) values ($1,$2,$3,$4,$5)`,
     [id, user.id, targetType, targetId, message],
   );
+  if (scan) await enqueueModeration("comment", id, scan);
   await notify(
     target.ownerId,
     user,
@@ -293,7 +301,7 @@ async function comment(user: SessionUser, body: Body) {
   return { ok: true, id };
 }
 
-const REPORT_REASONS = new Set(["spam", "harassment", "misleading", "attribution", "other"]);
+const REPORT_REASONS = new Set(["spam", "harassment", "misleading", "attribution", "copyright", "unsafe", "inappropriate", "other"]);
 
 async function report(user: SessionUser, body: Body) {
   const targetType = body.targetType === "recipe" || body.targetType === "post" || body.targetType === "comment" || body.targetType === "user" ? body.targetType : "";
@@ -301,9 +309,11 @@ async function report(user: SessionUser, body: Body) {
   const reason = text(body.reason, 40);
   const details = text(body.details, 500);
   if (!targetType || !REPORT_REASONS.has(reason)) throw new HttpError(400, "Choose a reason.");
+  let hideId = targetId;
   if (targetType === "user") {
     const other = await userByUsername(targetId);
     if (other.id === user.id) throw new HttpError(400, "You can't report yourself.");
+    hideId = other.id;
   } else if (targetType === "comment") {
     const row = await one<{ author_id: string }>(`select author_id from comments where id = $1`, [targetId]);
     if (!row) throw new HttpError(404, "That comment is gone.");
@@ -319,6 +329,7 @@ async function report(user: SessionUser, body: Body) {
      on conflict (reporter_id, target_type, target_id) do nothing`,
     [crypto.randomUUID(), user.id, targetType, targetId, reason, details],
   );
+  await hideForUser(user.id, targetType, hideId);
   return { ok: true };
 }
 
@@ -347,9 +358,14 @@ async function createRecipe(user: SessionUser, body: Body) {
   const title = required(body.title, 100, "Give the recipe a title.");
   if (title.length < 3) throw new HttpError(400, "Give the recipe a title.");
   const description = text(body.description, 2000);
+  const imported = body.imported === true || Boolean(text(body.sourceUrl, 400));
+  const visibility = imported ? (body.visibility === "public" ? "public" : "private") : body.visibility === "private" ? "private" : "public";
+  if (body.aiParsed === true && body.quantitiesConfirmed !== true) {
+    throw new HttpError(400, "Confirm the quantities before saving.");
+  }
   const slides = await slidesFrom(user.id, body);
-  const cover = slides[0]?.url;
-  if (!cover) throw new HttpError(400, "Add a photo or a video.");
+  const cover = slides[0]?.url ?? "";
+  if (!cover && visibility !== "private") throw new HttpError(400, "Add a photo or a video.");
   const prep = numberIn(body.prepMinutes, 0, 1440, "Prep time looks off.");
   const cook = numberIn(body.cookMinutes, 0, 1440, "Cook time looks off.");
   const servings = numberIn(body.servings, 1, 50, "Servings should be between 1 and 50.");
@@ -357,7 +373,11 @@ async function createRecipe(user: SessionUser, body: Body) {
   const ingredients = listOf(body.ingredients, 40, "Add at least one ingredient.");
   const steps = listOf(body.steps, 30, "Add at least one step.");
   const tags = withQuickMealTag(cleanTags(body.tags), prep, cook);
-  if (body.enterChallenge === true && !tags.includes("florida citrus") && tags.length < 8) tags.push("florida citrus");
+  if (body.enterChallenge === true && visibility === "public" && !tags.includes("florida citrus") && tags.length < 8) tags.push("florida citrus");
+  const sourceUrl = text(body.sourceUrl, 400);
+  const sourceCreatorName = text(body.sourceCreatorName, 80);
+  const sourcePlatform = text(body.sourcePlatform, 40);
+  rejectObviousSpam(`${title} ${description}`);
   let forkedFrom: string | null = null;
   let rootId: string | null = null;
   let parentAuthor = "";
@@ -367,10 +387,13 @@ async function createRecipe(user: SessionUser, body: Body) {
   if (body.forkedFromId) {
     const parentId = required(body.forkedFromId, 80, "That remix source is missing.");
     parent = await one<Record<string, unknown>>(
-      `select id, author_id, title, root_id, prep_minutes, cook_minutes from recipes where id = $1`,
+      `select id, author_id, title, root_id, prep_minutes, cook_minutes, source_url, source_creator_name, source_platform, visibility from recipes where id = $1`,
       [parentId],
     );
     if (!parent) throw new HttpError(404, "The original recipe is gone.");
+    if (parent.visibility === "private" && String(parent.author_id) !== user.id) {
+      throw new HttpError(404, "The original recipe is gone.");
+    }
     if (await blockedEither(user.id, String(parent.author_id))) {
       throw new HttpError(403, "You can't remix this cook.");
     }
@@ -394,11 +417,14 @@ async function createRecipe(user: SessionUser, body: Body) {
     note: text(item.note, 80),
   }));
   const preparedSteps = await prepareSteps(steps);
+  const inheritedUrl = sourceUrl || (parent?.source_url ? String(parent.source_url) : "");
+  const inheritedCreator = sourceCreatorName || (parent?.source_creator_name ? String(parent.source_creator_name) : "");
+  const inheritedPlatform = sourcePlatform || (parent?.source_platform ? String(parent.source_platform) : "");
   await transaction(async (q) => {
     await q(
-      `insert into recipes (id, author_id, slug, title, description, cover_url, image_alt, prep_minutes, cook_minutes, servings, difficulty, forked_from_id, root_id)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-      [id, user.id, slug, title, description, cover, title, prep, cook, servings, difficulty, forkedFrom, rootId],
+      `insert into recipes (id, author_id, slug, title, description, cover_url, image_alt, prep_minutes, cook_minutes, servings, difficulty, forked_from_id, root_id, visibility, imported, source_url, source_creator_name, source_platform)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+      [id, user.id, slug, title, description, cover, title, prep, cook, servings, difficulty, forkedFrom, rootId, visibility, imported, inheritedUrl, inheritedCreator, inheritedPlatform],
     );
     for (let i = 0; i < preparedIngredients.length; i++) {
       const item = preparedIngredients[i];
@@ -432,6 +458,8 @@ async function createRecipe(user: SessionUser, body: Body) {
       await q(`insert into recipe_tweaks (recipe_id, position, label) values ($1,$2,$3)`, [id, i + 1, labels[i]]);
     }
   });
+  const scan = scanContent(`${title} ${description} ${preparedSteps.map((step) => step.body).join(" ")}`);
+  if (scan) await enqueueModeration("recipe", id, scan);
   if (parentAuthor) {
     await notify(parentAuthor, user, "remix", `/recipes/${slug}`, `${user.displayName} remixed your ${parentTitle}.`);
   }
@@ -460,15 +488,16 @@ async function createRecipe(user: SessionUser, body: Body) {
 
 async function updateRecipe(user: SessionUser, body: Body) {
   const slug = required(body.slug, 80, "That recipe is missing.");
-  const existing = await one<{ id: string; author_id: string }>(`select id, author_id from recipes where slug = $1`, [slug]);
+  const existing = await one<{ id: string; author_id: string; visibility: string }>(`select id, author_id, visibility from recipes where slug = $1`, [slug]);
   if (!existing) throw new HttpError(404, "That recipe is gone.");
   if (existing.author_id !== user.id) throw new HttpError(403, "Only the author can edit this recipe.");
   const title = required(body.title, 100, "Give the recipe a title.");
   if (title.length < 3) throw new HttpError(400, "Give the recipe a title.");
   const description = text(body.description, 2000);
+  const visibility = body.visibility === "private" || body.visibility === "public" ? body.visibility : existing.visibility === "private" ? "private" : "public";
   const slides = await slidesFrom(user.id, body);
-  const cover = slides[0]?.url;
-  if (!cover) throw new HttpError(400, "Add a photo or a video.");
+  const cover = slides[0]?.url ?? "";
+  if (!cover && visibility !== "private") throw new HttpError(400, "Add a photo or a video.");
   const prep = numberIn(body.prepMinutes, 0, 1440, "Prep time looks off.");
   const cook = numberIn(body.cookMinutes, 0, 1440, "Cook time looks off.");
   const servings = numberIn(body.servings, 1, 50, "Servings should be between 1 and 50.");
@@ -487,9 +516,9 @@ async function updateRecipe(user: SessionUser, body: Body) {
   await transaction(async (q) => {
     await q(
       `update recipes
-       set title = $2, description = $3, cover_url = $4, image_alt = $5, prep_minutes = $6, cook_minutes = $7, servings = $8, difficulty = $9
+       set title = $2, description = $3, cover_url = $4, image_alt = $5, prep_minutes = $6, cook_minutes = $7, servings = $8, difficulty = $9, visibility = $11
        where id = $1 and author_id = $10`,
-      [id, title, description, cover, title, prep, cook, servings, difficulty, user.id],
+      [id, title, description, cover, title, prep, cook, servings, difficulty, user.id, visibility],
     );
     await q(`delete from ingredients where recipe_id = $1`, [id]);
     await q(`delete from steps where recipe_id = $1`, [id]);
@@ -579,10 +608,13 @@ async function createPost(user: SessionUser, body: Body) {
   if (!photo) throw new HttpError(400, "Add a photo or a video of what you cooked.");
   const notes = text(body.notes, 1000);
   const recipe = await one<Record<string, unknown>>(
-    `select id, author_id, slug, title from recipes where id = $1`,
+    `select id, author_id, slug, title, visibility from recipes where id = $1`,
     [recipeId],
   );
   if (!recipe) throw new HttpError(404, "That recipe is gone.");
+  if (recipe.visibility === "private" && String(recipe.author_id) !== user.id) {
+    throw new HttpError(404, "That recipe is gone.");
+  }
   if (await blockedEither(user.id, String(recipe.author_id))) {
     throw new HttpError(403, "You can't cook from this cook right now.");
   }
@@ -734,12 +766,77 @@ async function seeStory(user: SessionUser, username: string) {
   return { ok: true };
 }
 
-async function finishCook(user: SessionUser, recipeId: string) {
-  const recipe = await one(`select id from recipes where id = $1`, [recipeId]);
+async function readableRecipe(userId: string, recipeId: string) {
+  const recipe = await one<{ id: string }>(
+    `select id from recipes r where r.id = $1 and ${recipeReadable("r", "$2")}`,
+    [recipeId, userId],
+  );
   if (!recipe) throw new HttpError(404, "That recipe is gone.");
+  return recipe;
+}
+
+async function startCook(user: SessionUser, recipeId: string, source: string) {
+  await readableRecipe(user.id, recipeId);
+  const open = await one<{ id: string }>(
+    `select id from cook_events where user_id = $1 and recipe_id = $2 and completed_at is null order by started_at desc limit 1`,
+    [user.id, recipeId],
+  );
+  if (open) return { ok: true, id: open.id };
+  const id = crypto.randomUUID();
+  await sql(
+    `insert into cook_events (id, user_id, recipe_id, source, step_index) values ($1,$2,$3,$4,0)`,
+    [id, user.id, recipeId, source.slice(0, 40) || "cook_mode"],
+  );
+  return { ok: true, id };
+}
+
+async function progressCook(user: SessionUser, recipeId: string, stepIndex: unknown) {
+  await readableRecipe(user.id, recipeId);
+  const step = typeof stepIndex === "number" ? Math.max(0, Math.round(stepIndex)) : 0;
+  await sql(
+    `update cook_events set step_index = $3
+     where id = (
+       select id from cook_events
+       where user_id = $1 and recipe_id = $2 and completed_at is null
+       order by started_at desc limit 1
+     )`,
+    [user.id, recipeId, step],
+  );
+  return { ok: true };
+}
+
+async function finishCook(user: SessionUser, recipeId: string, source = "cook_mode") {
+  await readableRecipe(user.id, recipeId);
+  const open = await one<{ id: string }>(
+    `select id from cook_events where user_id = $1 and recipe_id = $2 and completed_at is null order by started_at desc limit 1`,
+    [user.id, recipeId],
+  );
+  if (open) {
+    await sql(`update cook_events set completed_at = now(), source = $2 where id = $1`, [open.id, source.slice(0, 40) || "cook_mode"]);
+  } else {
+    await sql(
+      `insert into cook_events (id, user_id, recipe_id, completed_at, source, step_index) values ($1,$2,$3,now(),$4,0)`,
+      [crypto.randomUUID(), user.id, recipeId, source.slice(0, 40) || "cook_mode"],
+    );
+  }
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
   const reward = await awardXp(user.id, "cookalong", 25, `cookalong:${recipeId}:${day}`, true);
   return { ok: true, ...reward };
+}
+
+async function setRecipeVisibility(user: SessionUser, body: Body) {
+  const slug = required(body.slug, 80, "That recipe is missing.");
+  const visibility = body.visibility === "private" ? "private" : body.visibility === "public" ? "public" : "";
+  if (!visibility) throw new HttpError(400, "Choose public or private.");
+  const existing = await one<{ id: string; author_id: string; cover_url: string }>(
+    `select id, author_id, cover_url from recipes where slug = $1`,
+    [slug],
+  );
+  if (!existing) throw new HttpError(404, "That recipe is gone.");
+  if (existing.author_id !== user.id) throw new HttpError(403, "Only the author can change privacy.");
+  if (visibility === "public" && !existing.cover_url) throw new HttpError(400, "Add a photo or a video before making this recipe public.");
+  await sql(`update recipes set visibility = $2 where id = $1`, [existing.id, visibility]);
+  return { ok: true, visibility };
 }
 
 async function slidesFrom(userId: string, body: Body) {

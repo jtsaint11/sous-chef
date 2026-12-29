@@ -2,6 +2,7 @@ import { Tabs } from "expo-router";
 import { Home, MessageCircle, Plus, User } from "lucide-react-native";
 import { requestHomeRefresh } from "../../src/home-refresh";
 import { OpenBookIcon } from "../../src/save-book";
+import { ENABLE_MESSAGES } from "../../src/flags";
 import { useTheme } from "../../src/theme";
 
 export default function TabsLayout() {
@@ -33,7 +34,14 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen name="create" options={{ title: "Create", tabBarIcon: ({ color }) => <Plus color={color} size={22} strokeWidth={1.6} /> }} />
-      <Tabs.Screen name="messages" options={{ title: "Messages", tabBarIcon: ({ color }) => <MessageCircle color={color} size={22} strokeWidth={1.6} /> }} />
+      <Tabs.Screen
+        name="messages"
+        options={{
+          title: "Messages",
+          href: ENABLE_MESSAGES ? undefined : null,
+          tabBarIcon: ({ color }) => <MessageCircle color={color} size={22} strokeWidth={1.6} />,
+        }}
+      />
       <Tabs.Screen name="profile" options={{ title: "Profile", tabBarIcon: ({ color }) => <User color={color} size={22} strokeWidth={1.6} /> }} />
     </Tabs>
   );

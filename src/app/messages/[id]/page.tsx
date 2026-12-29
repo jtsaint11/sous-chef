@@ -5,6 +5,7 @@ import { BackLink } from "@/components/back-link";
 import { Chat, ThreadIntro } from "@/components/messages";
 import { Avatar } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
+import { ENABLE_MESSAGES } from "@/lib/flags";
 import { getThread } from "@/lib/social";
 
 export const metadata = { title: "Message" };
@@ -18,6 +19,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
 }
 
 async function Thread({ params }: { params: Promise<{ id: string }> }) {
+  if (!ENABLE_MESSAGES) redirect("/");
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in?next=/messages");
   const { id } = await params;

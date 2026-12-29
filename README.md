@@ -1,6 +1,6 @@
 # Sous Chef
 
-Sous Chef is a social kitchen: a For You feed of plates and recipes, multi-photo and video carousels, a Virtual Cookbook, and Messenger. Profiles, structured recipes, “I cooked this” plates, remixes with lineage, cook-along mode, a weekly ingredient challenge, and basic moderation sit on the same app.
+Sous Chef is a social kitchen: a curated feed of plates and recipes, multi-photo and video carousels, and a Virtual Cookbook. Profiles, structured recipes, “I cooked this” plates, remixes with lineage, cook-along mode, a weekly ingredient challenge, and moderation sit on the same app. Bites and Messages stay in the codebase behind feature flags (`ENABLE_BITES`, `ENABLE_MESSAGES`), both off by default.
 
 ## Stack
 

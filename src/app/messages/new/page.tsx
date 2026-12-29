@@ -4,6 +4,7 @@ import { BackLink } from "@/components/back-link";
 import { Chat, ThreadIntro } from "@/components/messages";
 import { Avatar } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
+import { ENABLE_MESSAGES } from "@/lib/flags";
 import { findConversation, getMessagePerson } from "@/lib/social";
 import Link from "next/link";
 
@@ -18,6 +19,7 @@ export default function Page({ searchParams }: { searchParams: Promise<{ to?: st
 }
 
 async function Draft({ searchParams }: { searchParams: Promise<{ to?: string }> }) {
+  if (!ENABLE_MESSAGES) redirect("/");
   const user = await getCurrentUser();
   const { to } = await searchParams;
   const username = to && /^[a-z0-9_]{3,20}$/.test(to) ? to : "";

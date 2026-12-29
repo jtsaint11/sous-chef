@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { COOKIE } from "@/lib/auth";
 import { one } from "@/lib/db";
+import { ENABLE_MESSAGES } from "@/lib/flags";
 import { ensureSeeded } from "@/lib/seed";
 
 const AUTH_PAGES = new Set(["/sign-in", "/sign-up", "/login", "/signup"]);
@@ -16,7 +17,10 @@ export async function proxy(request: NextRequest) {
     if (pathname === "/signup") return NextResponse.redirect(authUrl(request, "/sign-up"));
     return NextResponse.next();
   }
-  if (pathname === "/privacy" || pathname === "/terms") return NextResponse.next();
+  if (pathname === "/privacy" || pathname === "/terms" || pathname === "/claim") return NextResponse.next();
+  if (!ENABLE_MESSAGES && pathname.startsWith("/messages")) {
+    return NextResponse.redirect(new URL("/", request.url));
+  }
   if (signedIn) return NextResponse.next();
 
   const next = `${pathname}${search}`;

@@ -13,7 +13,7 @@ export type FriendProfile = {
 export async function suggestedFriends(userId: string) {
   const rows = await sql<Record<string, unknown>>(
     `select u.id, u.display_name, u.username, u.avatar_url,
-            (select count(*)::int from recipes r where r.author_id = u.id) as recipe_count,
+            (select count(*)::int from recipes r where r.author_id = u.id and coalesce(r.visibility, 'public') = 'public' and coalesce(r.hidden, false) = false) as recipe_count,
             exists(select 1 from follows f where f.follower_id = $1 and f.following_id = u.id) as is_following
      from users u
      where u.id <> $1
@@ -28,7 +28,7 @@ export async function matchContactHashes(userId: string, hashes: string[]) {
   if (!hashes.length) return [];
   const rows = await sql<Record<string, unknown>>(
     `select u.id, u.display_name, u.username, u.avatar_url,
-            (select count(*)::int from recipes r where r.author_id = u.id) as recipe_count,
+            (select count(*)::int from recipes r where r.author_id = u.id and coalesce(r.visibility, 'public') = 'public' and coalesce(r.hidden, false) = false) as recipe_count,
             exists(select 1 from follows f where f.follower_id = $1 and f.following_id = u.id) as is_following
      from users u
      where u.id <> $1 and u.phone_hash = any($2::text[])

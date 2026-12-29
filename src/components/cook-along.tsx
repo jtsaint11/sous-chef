@@ -119,9 +119,19 @@ export function CookAlong({
   }, [last]);
 
   useEffect(() => {
+    if (!signedIn) return;
+    act({ type: "startCook", recipeId, source: "cook_mode" }).catch(() => undefined);
+  }, [recipeId, signedIn]);
+
+  useEffect(() => {
+    if (!signedIn) return;
+    act({ type: "progressCook", recipeId, stepIndex: index }).catch(() => undefined);
+  }, [index, recipeId, signedIn]);
+
+  useEffect(() => {
     if (index <= steps.length || !signedIn || finished.current) return;
     finished.current = true;
-    act({ type: "finishCook", recipeId }).catch(() => undefined);
+    act({ type: "finishCook", recipeId, source: "cook_mode" }).catch(() => undefined);
   }, [index, recipeId, signedIn, steps.length]);
 
   useEffect(() => {

@@ -19,6 +19,9 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ slug: string 
     const user = await requireMobileUser();
     const { slug } = await ctx.params;
     const body = await mobileBody(req);
+    if ((body.visibility === "public" || body.visibility === "private") && !body.title) {
+      return performAction(user, { ...body, type: "setRecipeVisibility", slug });
+    }
     return performAction(user, { ...body, type: "updateRecipe", slug });
   });
 }

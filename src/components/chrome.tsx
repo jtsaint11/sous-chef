@@ -21,6 +21,7 @@ import type { DemoCook, Kitchen, Rail, SessionUser } from "@/lib/types";
 import { RewardHost } from "./reward";
 import { AppearanceToggle } from "./appearance";
 import { Avatar } from "./ui";
+import { ENABLE_MESSAGES } from "@/lib/flags";
 
 export function SiteChrome({
   user,
@@ -72,10 +73,12 @@ export function SiteChrome({
           <RailLink href="/explore" active={path.startsWith("/explore")} icon={<SearchIcon size={22} />}>Explore</RailLink>
           <RailLink href="/new" active={path === "/new"} icon={<PlusIcon size={22} />}>Create</RailLink>
           <RailLink href="/cookbook" active={path.startsWith("/cookbook")} icon={<CookbookIcon size={22} filled={path.startsWith("/cookbook")} />}>Cookbook</RailLink>
-          <RailLink href="/messages" active={path.startsWith("/messages")} icon={<MessageIcon size={22} />}>
-            Messages
-            {messages ? <span className="nums ml-auto text-xs font-semibold text-terra">{messages}</span> : null}
-          </RailLink>
+          {ENABLE_MESSAGES ? (
+            <RailLink href="/messages" active={path.startsWith("/messages")} icon={<MessageIcon size={22} />}>
+              Messages
+              {messages ? <span className="nums ml-auto text-xs font-semibold text-terra">{messages}</span> : null}
+            </RailLink>
+          ) : null}
           <RailLink href={profile} active={Boolean(user) && path === profile} icon={user ? <Avatar name={user.displayName} hue={user.hue} size={22} src={user.avatarUrl} /> : <span className="h-[22px] w-[22px] rounded-full border border-line" />}>
             Profile
           </RailLink>
@@ -93,6 +96,7 @@ export function SiteChrome({
           <p className="flex gap-3 px-2 pt-2 text-xs text-muted">
             <Link href="/privacy">Privacy</Link>
             <Link href="/terms">Terms</Link>
+            <Link href="/claim">Claim</Link>
           </p>
         </div>
       </aside>
@@ -120,7 +124,7 @@ export function SiteChrome({
           </div>
           {path === "/" ? (
             <div className="flex justify-center gap-8 text-[13px] font-semibold">
-              <FeedTab href="/" active={!following}>For You</FeedTab>
+              <FeedTab href="/" active={!following}>Curated</FeedTab>
               <FeedTab href={followingHref} active={following}>Following</FeedTab>
             </div>
           ) : null}
@@ -134,7 +138,7 @@ export function SiteChrome({
       </aside>
 
       <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-bg/92 backdrop-blur-md lg:hidden">
-        <div className="grid h-16 grid-cols-5 items-center pb-[env(safe-area-inset-bottom)]">
+        <div className={`grid h-16 items-center pb-[env(safe-area-inset-bottom)] ${ENABLE_MESSAGES ? "grid-cols-5" : "grid-cols-4"}`}>
           <Tab href="/" label="Home" active={path === "/"} onClick={onHomeClick}><HomeIcon size={22} /></Tab>
           <Tab href="/cookbook" label="Cookbook" active={path.startsWith("/cookbook")}><CookbookIcon size={22} filled={path.startsWith("/cookbook")} /></Tab>
           <Link href="/new" className="grid place-items-center gap-0.5 text-[10px] font-semibold text-ink" aria-label="Create" onClick={() => tap(8)}>
@@ -143,12 +147,14 @@ export function SiteChrome({
             </span>
             Create
           </Link>
-          <Tab href="/messages" label="Messages" active={path.startsWith("/messages")}>
-            <span className="relative">
-              <MessageIcon size={22} />
-              {messages ? <span className="nums absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-terra px-1 text-[9px] font-semibold text-white">{messages > 9 ? "9+" : messages}</span> : null}
-            </span>
-          </Tab>
+          {ENABLE_MESSAGES ? (
+            <Tab href="/messages" label="Messages" active={path.startsWith("/messages")}>
+              <span className="relative">
+                <MessageIcon size={22} />
+                {messages ? <span className="nums absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-terra px-1 text-[9px] font-semibold text-white">{messages > 9 ? "9+" : messages}</span> : null}
+              </span>
+            </Tab>
+          ) : null}
           <Tab href={profile} label="Profile" active={Boolean(user) && path === profile}>
             {user ? <Avatar name={user.displayName} hue={user.hue} size={22} src={user.avatarUrl} /> : <span className="h-5 w-5 rounded-full border border-line" />}
           </Tab>
@@ -256,10 +262,12 @@ function MobileMenu({
           <RailLink href="/explore" active={path.startsWith("/explore")} icon={<SearchIcon size={22} />}>Explore</RailLink>
           <RailLink href="/new" active={path === "/new"} icon={<PlusIcon size={22} />}>Create</RailLink>
           <RailLink href="/cookbook" active={path.startsWith("/cookbook")} icon={<CookbookIcon size={22} filled={path.startsWith("/cookbook")} />}>Cookbook</RailLink>
-          <RailLink href="/messages" active={path.startsWith("/messages")} icon={<MessageIcon size={22} />}>
-            Messages
-            {messages ? <span className="nums ml-auto text-xs font-semibold text-terra">{messages}</span> : null}
-          </RailLink>
+          {ENABLE_MESSAGES ? (
+            <RailLink href="/messages" active={path.startsWith("/messages")} icon={<MessageIcon size={22} />}>
+              Messages
+              {messages ? <span className="nums ml-auto text-xs font-semibold text-terra">{messages}</span> : null}
+            </RailLink>
+          ) : null}
           <RailLink href={profile} active={Boolean(user) && path === profile} icon={user ? <Avatar name={user.displayName} hue={user.hue} size={22} src={user.avatarUrl} /> : <span className="h-[22px] w-[22px] rounded-full border border-line" />}>
             Profile
           </RailLink>
@@ -274,6 +282,7 @@ function MobileMenu({
         <p className="mt-4 flex gap-3 text-xs text-muted">
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
+          <Link href="/claim">Claim</Link>
         </p>
         {user ? (
           <div className="mt-auto border-t border-line pt-4">

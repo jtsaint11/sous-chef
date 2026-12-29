@@ -8,7 +8,7 @@ export async function GET(req: Request) {
     const url = new URL(req.url);
     const q = url.searchParams.get("q") ?? "";
     const scope = url.searchParams.get("scope");
-    const vibe = url.searchParams.get("vibe") ?? "foryou";
+    const vibe = url.searchParams.get("vibe") ?? "curated";
     const user = await getCurrentUser();
     const result = await searchKitchen(q, user?.id ?? "", scope === "recipes" || scope === "people" ? scope : "all", vibe);
     return NextResponse.json(result);

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { CloseIcon, CookbookIcon, SendIcon } from "@/components/icons";
 import { act } from "@/lib/client";
+import { ENABLE_MESSAGES } from "@/lib/flags";
 import { tap } from "@/lib/haptics";
 
 type Cook = { username: string; display_name: string; hue: number; avatar_url?: string };
@@ -145,6 +146,7 @@ export function SendButton({
 }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
+  if (!ENABLE_MESSAGES) return null;
   return (
     <>
       <button

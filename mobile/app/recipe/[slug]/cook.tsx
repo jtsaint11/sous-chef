@@ -31,6 +31,7 @@ export default function CookScreen() {
         setRecipe(data.recipe);
         setError("");
         void prefetchRecipeClips(data.recipe);
+        void api("/api/mobile/cook-event", { method: "POST", body: JSON.stringify({ recipeId: data.recipe.id, phase: "start", source: "cook_mode" }) }).catch(() => undefined);
       })
       .catch((err) => setError(err instanceof Error ? err.message : "That recipe is gone."));
   }, [slug]);
@@ -40,6 +41,9 @@ export default function CookScreen() {
     const next = recipe.steps[index];
     const upcoming = next ? clipsOf(next).find((clip) => clip.kind !== "image") : undefined;
     if (upcoming?.videoUrl) void prefetchClip(upcoming.videoUrl);
+    if (recipe) {
+      void api("/api/mobile/cook-event", { method: "POST", body: JSON.stringify({ recipeId: recipe.id, phase: "progress", stepIndex: index, source: "cook_mode" }) }).catch(() => undefined);
+    }
   }, [index, recipe]);
 
   const steps = recipe?.steps ?? [];
@@ -107,6 +111,9 @@ export default function CookScreen() {
           accessibilityLabel={finished ? "Done" : "Next"}
           onPress={() => {
             if (finished) {
+              if (recipe) {
+                void api("/api/mobile/cook-event", { method: "POST", body: JSON.stringify({ recipeId: recipe.id, phase: "complete", source: "cook_mode" }) }).catch(() => undefined);
+              }
               router.back();
               return;
             }

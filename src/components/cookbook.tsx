@@ -6,6 +6,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { CookbookIcon, SearchIcon, TimerIcon, UtensilsIcon } from "@/components/icons";
 import { MediaThumb } from "@/components/media-thumb";
 import { Avatar, Photo } from "@/components/ui";
+import { TypeCover } from "@/components/type-cover";
 import type { OwnRecipe } from "@/lib/social";
 import { act } from "@/lib/client";
 import { minutesLabel } from "@/lib/format";
@@ -25,7 +26,7 @@ export function MyRecipesCard({ recipes }: { recipes: OwnRecipe[] }) {
       <div className="grid aspect-[4/3] grid-cols-2 gap-px bg-line">
         {[0, 1, 2, 3].map((index) =>
           recipes[index] ? (
-            <Photo key={recipes[index].id} src={recipes[index].image} alt="" video={recipes[index].video} className="h-full w-full" />
+            recipes[index].image ? <Photo key={recipes[index].id} src={recipes[index].image} alt="" video={recipes[index].video} className="h-full w-full" /> : <TypeCover key={recipes[index].id} title={recipes[index].title} className="h-full px-2 py-2" />
           ) : (
             <span key={index} className="bg-chip" />
           ),

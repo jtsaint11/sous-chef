@@ -17,6 +17,7 @@ import { LikeHat, likeHaptic } from "../../src/like-hat";
 import { SaveBook, saveHaptic } from "../../src/save-book";
 import { onHomeRefresh } from "../../src/home-refresh";
 import { RemixAttribution, RemixButton } from "../../src/remix";
+import { ENABLE_BITES, ENABLE_MESSAGES } from "../../src/flags";
 
 function ago(iso?: string) {
   if (!iso) return "";
@@ -52,7 +53,7 @@ export default function HomeScreen() {
   const router = useRouter();
   const top = useScreenTop(8);
   const unread = useUnreadCount();
-  const [tab, setTab] = useState<"for-you" | "following">("for-you");
+  const [tab, setTab] = useState<"curated" | "following">("curated");
   const [items, setItems] = useState<FeedItem[]>([]);
   const [bites, setBites] = useState<BiteTrayData | null>(null);
   const [error, setError] = useState("");
@@ -81,7 +82,7 @@ export default function HomeScreen() {
     try {
       const [data, tray] = await Promise.all([
         api<{ items: FeedItem[] }>(`/api/mobile/feed?tab=${wanted}`),
-        api<BiteTrayData>("/api/mobile/bites"),
+        ENABLE_BITES ? api<BiteTrayData>("/api/mobile/bites") : Promise.resolve(null),
       ]);
       if (ticket !== request.current) return;
       setItems(data.items);
@@ -143,9 +144,9 @@ export default function HomeScreen() {
           </View>
         </View>
         <View style={styles.tabs}>
-          <Pressable onPress={() => setTab("for-you")} style={styles.tab}>
-            <Text style={[styles.tabText, tab === "for-you" && styles.tabOn]}>For You</Text>
-            {tab === "for-you" ? <View style={styles.underline} /> : null}
+          <Pressable onPress={() => setTab("curated")} style={styles.tab}>
+            <Text style={[styles.tabText, tab === "curated" && styles.tabOn]}>Curated</Text>
+            {tab === "curated" ? <View style={styles.underline} /> : null}
           </Pressable>
           <Pressable onPress={() => setTab("following")} style={styles.tab}>
             <Text style={[styles.tabText, tab === "following" && styles.tabOn]}>Following</Text>
@@ -161,7 +162,7 @@ export default function HomeScreen() {
         contentContainerStyle={styles.list}
         ItemSeparatorComponent={() => <View style={{ height: 16 }} />}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refreshHome()} />}
-        ListHeaderComponent={<BitesTray tray={bites} signedIn={Boolean(user)} />}
+        ListHeaderComponent={ENABLE_BITES ? <BitesTray tray={bites} signedIn={Boolean(user)} /> : undefined}
         initialNumToRender={5}
         maxToRenderPerBatch={4}
         windowSize={9}
@@ -325,7 +326,7 @@ const FeedCard = memo(function FeedCard({ item, signedIn, onChange, playing, war
           <SaveBook saved={saved} color={ink} size={20} />
         </Pressable>
         {item.recipeSlug ? <RemixButton slug={item.recipeSlug} compact /> : null}
-        <SendButton targetType={item.kind} targetId={item.id} />
+        {ENABLE_MESSAGES ? <SendButton targetType={item.kind} targetId={item.id} /> : null}
       </View>
     </View>
   );

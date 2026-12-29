@@ -23,7 +23,7 @@ export async function POST(req: Request) {
     } catch (error) {
       throw new HttpError(422, error instanceof Error ? error.message : "Could not read that link.");
     }
-    const payload = await recipeFromText(text);
+    const payload = await recipeFromText(text, raw);
     if (!payload) throw new HttpError(422, "No recipe was found at that link. Paste the recipe text into Notes instead.");
     if (!recipeOnlyPayload(payload)) throw new HttpError(500, "Could not import that recipe.");
     return NextResponse.json(payload);

@@ -45,7 +45,7 @@ const RECENT_KEY = "souschef.recent-searches";
 const RECENT_EVENT = "souschef-recent-searches";
 const EMPTY_RECENT: string[] = [];
 const FALLBACK_VIBES: Vibe[] = [
-  { id: "foryou", label: "For You" },
+  { id: "curated", label: "Curated" },
   { id: "trending", label: "Trending" },
   { id: "quick", label: "Quick" },
   { id: "pasta", label: "Pasta" },
@@ -96,7 +96,7 @@ function subscribeRecent(onStoreChange: () => void) {
 export function SearchPanel({ initialQuery = "" }: { initialQuery?: string }) {
   const [query, setQuery] = useState(initialQuery);
   const [scope, setScope] = useState<"all" | "recipes" | "people">("all");
-  const [vibe, setVibe] = useState("foryou");
+  const [vibe, setVibe] = useState("curated");
   const [result, setResult] = useState<SearchResult | null>(null);
   const [error, setError] = useState("");
   const recent = useSyncExternalStore(subscribeRecent, readRecent, () => EMPTY_RECENT);

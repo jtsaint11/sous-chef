@@ -20,6 +20,7 @@ export async function POST(req: Request) {
     const parsed = !withinBudget(user.id) ? { recipe: organizeNotes(spoken), source: "local" as const } : await parseVoice(spoken);
     return NextResponse.json({
       ...parsed,
+      aiParsed: true,
       summary: {
         title: parsed.recipe.title,
         description: parsed.recipe.description,
