@@ -15,8 +15,8 @@ export function AuthScreen({
 }) {
   const nextQuery = `next=${encodeURIComponent(next)}`;
   return (
-    <div className="auth-screen flex min-h-dvh justify-center px-6 py-8 sm:items-center sm:px-8 sm:py-12">
-      <div className="flex w-full max-w-[26.5rem] flex-col sm:rounded-[1.75rem] sm:border sm:border-line sm:bg-paper sm:px-8 sm:py-9">
+    <div className="auth-screen flex min-h-dvh justify-center px-6 py-8 sm:px-8 sm:py-12">
+      <div className="flex w-full max-w-[26.5rem] flex-col sm:my-auto sm:rounded-[1.75rem] sm:border sm:border-line sm:bg-paper sm:px-8 sm:py-9">
         <Wordmark mark={26} />
         <h1 className="mt-7 font-display text-[2.05rem] leading-[1.08] tracking-[-0.03em] sm:mt-8 sm:text-[2.4rem]">
           {mode === "sign-in" ? "Welcome back" : "Pull up a chair"}
