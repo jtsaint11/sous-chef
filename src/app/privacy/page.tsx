@@ -3,9 +3,9 @@ export const metadata = { title: "Privacy" };
 export default function PrivacyPage() {
   return (
     <article className="mx-auto max-w-[640px]">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Sous Chef</p>
+      <p className="font-display text-[15px] tracking-[-0.03em] text-muted">passata</p>
       <h1 className="mt-2 font-display text-4xl tracking-[-0.03em]">Privacy</h1>
-      <p className="mt-4 font-display text-xl italic leading-relaxed">What the kitchen at souschefsocial.com keeps, and what you can take back.</p>
+      <p className="mt-4 font-display text-xl italic leading-relaxed">What the kitchen at passataapp.com keeps, and what you can take back.</p>
       <div className="mt-8 space-y-6 text-[15px] leading-relaxed">
         <section>
           <h2 className="font-display text-2xl">What we store</h2>
@@ -17,7 +17,7 @@ export default function PrivacyPage() {
         </section>
         <section>
           <h2 className="font-display text-2xl">Who can see it</h2>
-          <p className="mt-2 text-muted">Recipes, plates, profiles, and comments are visible to people who can open Sous Chef, unless a block hides a cook from you. Messages are visible to the people in that conversation. Cookbook notes stay with the person who wrote them.</p>
+          <p className="mt-2 text-muted">Recipes, plates, profiles, and comments are visible to people who can open passata, unless a block hides a cook from you. Messages are visible to the people in that conversation. Cookbook notes stay with the person who wrote them.</p>
         </section>
         <section>
           <h2 className="font-display text-2xl">Blocking, reports, and deletion</h2>
@@ -29,7 +29,7 @@ export default function PrivacyPage() {
         </section>
         <section>
           <h2 className="font-display text-2xl">Contact</h2>
-          <p className="mt-2 text-muted">Sous Chef is published at souschefsocial.com. Questions about this policy can go to <a className="font-semibold text-terra" href="mailto:support@souschefsocial.com">support@souschefsocial.com</a>.</p>
+          <p className="mt-2 text-muted">passata is published at passataapp.com. Questions about this policy can go to <a className="font-semibold text-terra" href="mailto:support@passataapp.com">support@passataapp.com</a>.</p>
         </section>
       </div>
     </article>

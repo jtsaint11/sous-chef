@@ -15,7 +15,7 @@ type Person = {
   is_following: boolean;
 };
 
-const INVITE = "Join me on Sous Chef — share recipes and see what friends are cooking: https://souschefsocial.com";
+const INVITE = "Join me on passata — share recipes and see what friends are cooking: https://passataapp.com";
 
 export function OnboardingFlow() {
   const router = useRouter();
@@ -62,7 +62,7 @@ export function OnboardingFlow() {
   async function invite() {
     try {
       if (navigator.share) {
-        await navigator.share({ text: INVITE, url: "https://souschefsocial.com" });
+        await navigator.share({ text: INVITE, url: "https://passataapp.com" });
         return;
       }
     } catch {
@@ -82,7 +82,7 @@ export function OnboardingFlow() {
     <main className="mx-auto min-h-screen max-w-lg bg-bg px-5 py-10 text-ink">
       {step === 1 ? (
         <section>
-          <Header icon="people" title="Friends on Sous Chef" />
+          <Header icon="people" title="Friends on passata" />
           <div className="mt-6 rounded-[24px] bg-chip p-4">
             <p className="font-semibold">Let friends find you</p>
             <p className="mt-1 text-sm text-muted">Save a private match code for your number. The number itself is not stored.</p>
@@ -112,7 +112,7 @@ export function OnboardingFlow() {
               <LinkMark />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block font-semibold text-terra">Invite friends to Sous Chef</span>
+              <span className="block font-semibold text-terra">Invite friends to passata</span>
               <span className="block text-sm text-muted">Share a link so they can join you</span>
             </span>
             <span className="text-muted">›</span>

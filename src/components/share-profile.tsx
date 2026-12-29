@@ -10,7 +10,7 @@ export function ShareProfile({ username, compact = false }: { username: string; 
     const url = `${window.location.origin}/u/${username}`;
     try {
       if (navigator.share) {
-        await navigator.share({ title: `@${username} on Sous Chef`, url });
+        await navigator.share({ title: `@${username} on passata`, url });
         return;
       }
     } catch (err) {

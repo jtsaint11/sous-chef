@@ -22,7 +22,7 @@ type Person = {
   is_following: boolean;
 };
 
-const INVITE = "Join me on Sous Chef — share recipes and see what friends are cooking: https://souschefsocial.com";
+const INVITE = "Join me on passata — share recipes and see what friends are cooking: https://passataapp.com";
 
 export default function OnboardingScreen() {
   const { colors } = useTheme();
@@ -97,7 +97,7 @@ export default function OnboardingScreen() {
       body: JSON.stringify({ hashes }),
     });
     setMatches(data.people ?? []);
-    setContactNote(data.people?.length ? "" : "No contacts are on Sous Chef yet.");
+    setContactNote(data.people?.length ? "" : "No contacts are on passata yet.");
   }
 
   async function finish(next: "feed" | "create" | "link" | "photo") {
@@ -115,10 +115,10 @@ export default function OnboardingScreen() {
       {step === 1 ? (
         <>
           <View style={styles.icon}><Users size={28} color={colors.accent} /></View>
-          <Text style={styles.title}>Friends on Sous Chef</Text>
+          <Text style={styles.title}>Friends on passata</Text>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>See which friends are already here</Text>
-            <Text style={styles.body}>Sous Chef checks the phone numbers in your contacts for matches. We never keep them.</Text>
+            <Text style={styles.body}>passata checks the phone numbers in your contacts for matches. We never keep them.</Text>
             <Pressable style={styles.primary} onPress={() => void checkContacts()}><Text style={styles.primaryText}>Check my contacts</Text></Pressable>
             {contactNote ? <Text style={styles.note}>{contactNote}</Text> : null}
           </View>
@@ -131,7 +131,7 @@ export default function OnboardingScreen() {
           </View>
           {matches.length ? (
             <>
-              <Text style={styles.section}>CONTACTS ON SOUS CHEF</Text>
+              <Text style={styles.section}>CONTACTS ON passata</Text>
               {matches.map((person) => (
                 <PersonRow key={person.id} person={person} onFollow={() => void follow(person, matches, setMatches)} />
               ))}
@@ -147,7 +147,7 @@ export default function OnboardingScreen() {
           <Pressable style={styles.invite} onPress={() => void Share.share({ message: INVITE })}>
             <View style={styles.inviteIcon}><Link size={18} color={colors.accent} /></View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.inviteTitle}>Invite friends to Sous Chef</Text>
+              <Text style={styles.inviteTitle}>Invite friends to passata</Text>
               <Text style={styles.body}>Share a link so they can join you</Text>
             </View>
             <ChevronRight size={18} color={colors.muted} />

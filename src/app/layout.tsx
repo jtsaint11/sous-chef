@@ -14,9 +14,22 @@ const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakart
 const newsreader = Newsreader({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-newsreader" });
 
 export const metadata: Metadata = {
-  title: { default: "Sous Chef", template: "%s · Sous Chef" },
+  metadataBase: new URL("https://passataapp.com"),
+  title: { default: "passata", template: "%s · passata" },
   description: "A kitchen for what you cooked and how you cooked it.",
-  applicationName: "Sous Chef",
+  applicationName: "passata",
+  openGraph: {
+    title: "passata",
+    description: "A kitchen for what you cooked and how you cooked it.",
+    url: "https://passataapp.com",
+    siteName: "passata",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "passata",
+    description: "A kitchen for what you cooked and how you cooked it.",
+  },
   manifest: "/manifest.webmanifest?v=hat41",
   icons: {
     icon: [

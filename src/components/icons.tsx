@@ -26,7 +26,7 @@ export function Wordmark({ className = "", mark = 30 }: { className?: string; ma
     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap ${className}`}>
       <ChefHatMark size={mark} />
       <span className="font-display font-medium leading-none tracking-[-0.03em] text-ink" style={{ fontSize: mark * 0.72 }}>
-        Sous Chef
+        passata
       </span>
     </span>
   );
