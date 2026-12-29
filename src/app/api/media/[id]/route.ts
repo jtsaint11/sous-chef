@@ -68,6 +68,7 @@ function cacheHeaders(mime: string, length: number, etag: string, ready = true) 
     "accept-ranges": "bytes",
     "cache-control": ready ? "public, max-age=31536000, immutable" : "public, max-age=30",
     etag,
+    vary: "Range",
     "x-content-type-options": "nosniff",
   });
 }

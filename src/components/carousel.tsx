@@ -5,6 +5,7 @@ import { ChevronIcon, VolumeIcon, VolumeOffIcon } from "@/components/icons";
 import { setFeedMuted, useFeedMuted } from "@/lib/feed-sound";
 import { tap } from "@/lib/haptics";
 import { posterPath } from "@/lib/media-url";
+import { claimStepVideo, registerStepVideo } from "@/lib/step-playback";
 import type { Slide } from "@/lib/types";
 
 export function Carousel({ slides, label, playing }: { slides: Slide[]; label: string; playing?: boolean }) {
@@ -93,13 +94,21 @@ function FeedVideo({ src, active, gated, label }: { src: string; active: boolean
   const poster = posterPath(src);
 
   useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    return registerStepVideo(video);
+  }, [src]);
+
+  useEffect(() => {
     const node = box.current;
     const video = ref.current;
     if (!node || !video) return;
     const sync = (visible: boolean) => {
       const allowed = visible && active && document.visibilityState === "visible";
-      if (allowed) void video.play().catch(() => undefined);
-      else video.pause();
+      if (allowed) {
+        claimStepVideo(video);
+        void video.play().catch(() => undefined);
+      } else video.pause();
     };
     const onVisibility = () => sync(gated ? active : node.getBoundingClientRect().bottom > 0 && node.getBoundingClientRect().top < window.innerHeight);
     document.addEventListener("visibilitychange", onVisibility);
