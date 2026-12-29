@@ -108,17 +108,26 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
           <IngredientList items={recipe.ingredients} />
         </RecipeSection>
         <RecipeSection title="Steps" count={`${recipe.steps.length} ${recipe.steps.length === 1 ? "step" : "steps"}`} icon={<StepsIcon size={20} />}>
-          <ol className="space-y-8">
-            {recipe.steps.map((step, index) => (
-              <li key={index} className="flex gap-4">
-                <span className="font-display text-2xl leading-none text-terra">{index + 1}</span>
-                <div>
-                  <p className="text-lg leading-relaxed">{step.body}</p>
-                  {step.timerSeconds ? <p className="nums mt-1 text-sm text-muted">Timer {clock(step.timerSeconds)}</p> : null}
-                  <StepClipStrip clips={stepClips(step)} />
-                </div>
-              </li>
-            ))}
+          <ol>
+            {recipe.steps.map((step, index) => {
+              const clips = stepClips(step);
+              return (
+                <li
+                  key={index}
+                  className="flex items-start gap-3 py-5"
+                  style={{ borderBottom: index === recipe.steps.length - 1 ? undefined : "1px solid var(--hairline)" }}
+                >
+                  <span className="font-display w-8 shrink-0 pt-0.5 text-[22px] font-semibold leading-none tracking-[-0.03em] text-terra nums">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[17px] leading-[25px] text-ink">{step.body}</p>
+                    {step.timerSeconds ? <p className="nums mt-1.5 text-sm text-muted">Timer {clock(step.timerSeconds)}</p> : null}
+                  </div>
+                  {clips.length ? <StepClipStrip clips={clips} /> : null}
+                </li>
+              );
+            })}
           </ol>
         </RecipeSection>
       </div>

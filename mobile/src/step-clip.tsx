@@ -1,9 +1,9 @@
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
-import { useVideoPlayer, VideoView } from "expo-video";
-import { Pause, Play, Volume2, VolumeX } from "lucide-react-native";
+import { createVideoPlayer, useVideoPlayer, VideoView } from "expo-video";
+import { Pause, Play, Volume2, VolumeX, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { mediaPath, mediaUrl, posterUrl as mediaPosterUrl, uploadPhoto, uploadVideo } from "./api";
 import { useTheme } from "./theme";
 import { RecipeThumb } from "./thumb";
@@ -106,19 +106,104 @@ export function StepClipPreload({ videoUrl }: { videoUrl: string }) {
   return null;
 }
 
+function clipDurationLabel(seconds: number) {
+  const total = Math.max(0, Math.round(seconds));
+  const minutes = Math.floor(total / 60);
+  const rest = total % 60;
+  return `${minutes}:${rest.toString().padStart(2, "0")}`;
+}
+
+function useClipDuration(videoUrl: string, enabled: boolean) {
+  const [label, setLabel] = useState("");
+  useEffect(() => {
+    if (!enabled || !videoUrl) return;
+    const remote = mediaUrl(videoUrl);
+    if (!remote) return;
+    const player = createVideoPlayer(remote.startsWith("file:") ? remote : { uri: remote, useCaching: true });
+    const apply = () => {
+      if (player.duration > 0) setLabel(clipDurationLabel(player.duration));
+    };
+    apply();
+    const status = player.addListener("statusChange", ({ status: next }) => {
+      if (next === "readyToPlay") apply();
+    });
+    return () => {
+      status.remove();
+      player.release();
+    };
+  }, [enabled, videoUrl]);
+  return label;
+}
+
 export function StepClipStrip({ clips }: { clips: StepClip[] }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
-  if (!clips.length) return null;
-  if (clips.length === 1) return <StepMediaView clip={clips[0]} />;
+  const [open, setOpen] = useState(false);
+  const [index, setIndex] = useState(0);
+  const clip = clips[0];
+  const duration = useClipDuration(clip?.videoUrl ?? "", clip?.kind !== "image");
+  if (!clip) return null;
+  const active = clips[index] ?? clip;
+
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
-      {clips.map((clip, index) => (
-        <View key={`${clip.videoUrl}-${index}`} style={styles.stripItem}>
-          <StepMediaView clip={clip} />
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={clip.kind === "image" ? "View step photo" : "Play step clip"}
+        onPress={() => {
+          setIndex(0);
+          setOpen(true);
+        }}
+        style={styles.thumb}
+      >
+        <RecipeThumb uri={clip.kind === "image" ? clip.videoUrl : clip.posterUrl || clip.videoUrl} video={clip.kind !== "image"} style={styles.thumbMedia} />
+        {clip.kind !== "image" ? (
+          <>
+            <View pointerEvents="none" style={styles.thumbPlayWrap}>
+              <View style={styles.thumbPlay}>
+                <Play size={16} color="#1c1917" fill="#1c1917" />
+              </View>
+            </View>
+            {duration ? (
+              <View pointerEvents="none" style={styles.durationPill}>
+                <Text style={styles.durationText}>{duration}</Text>
+              </View>
+            ) : null}
+          </>
+        ) : null}
+        {clips.length > 1 ? (
+          <View pointerEvents="none" style={styles.countPill}>
+            <Text style={styles.durationText}>{clips.length}</Text>
+          </View>
+        ) : null}
+      </Pressable>
+      <Modal visible={open} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => setOpen(false)}>
+        <View style={styles.lightbox}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setOpen(false)} style={styles.closeBtn}>
+            <X size={18} color="#fff" />
+          </Pressable>
+          <View style={styles.lightboxBody}>
+            {active.kind === "image" ? (
+              <Image source={{ uri: mediaUrl(active.videoUrl) }} style={styles.lightboxPhoto} contentFit="contain" />
+            ) : (
+              <StepClipPlayer key={active.videoUrl} videoUrl={active.videoUrl} posterUrl={active.posterUrl} autoPlay />
+            )}
+          </View>
+          {clips.length > 1 ? (
+            <View style={styles.dots}>
+              {clips.map((item, itemIndex) => (
+                <Pressable
+                  key={`${item.videoUrl}-${itemIndex}`}
+                  accessibilityLabel={item.kind === "image" ? `Show photo ${itemIndex + 1}` : `Play clip ${itemIndex + 1}`}
+                  onPress={() => setIndex(itemIndex)}
+                  style={[styles.dot, itemIndex === index && styles.dotOn]}
+                />
+              ))}
+            </View>
+          ) : null}
         </View>
-      ))}
-    </ScrollView>
+      </Modal>
+    </>
   );
 }
 
@@ -172,12 +257,14 @@ export function StepClipPlayer({
   posterUrl,
   cook = false,
   loop = cook,
+  autoPlay = false,
   onEnded,
 }: {
   videoUrl: string;
   posterUrl?: string | null;
   cook?: boolean;
   loop?: boolean;
+  autoPlay?: boolean;
   onEnded?: () => void;
 }) {
   const remote = mediaUrl(videoUrl);
@@ -187,7 +274,7 @@ export function StepClipPlayer({
 
   useEffect(() => {
     let live = true;
-    locked.current = false;
+    locked.current = autoPlay;
     setSource(remote);
     void (async () => {
       const local = await cachedClipUri(videoUrl);
@@ -198,7 +285,7 @@ export function StepClipPlayer({
     return () => {
       live = false;
     };
-  }, [remote, videoUrl]);
+  }, [autoPlay, remote, videoUrl]);
 
   return (
     <ReadyClipPlayer
@@ -207,6 +294,7 @@ export function StepClipPlayer({
       poster={poster}
       cook={cook}
       loop={loop}
+      autoPlay={autoPlay}
       onEnded={onEnded}
       onEngage={() => {
         locked.current = true;
@@ -220,6 +308,7 @@ function ReadyClipPlayer({
   poster,
   cook,
   loop,
+  autoPlay = false,
   onEnded,
   onEngage,
 }: {
@@ -227,15 +316,16 @@ function ReadyClipPlayer({
   poster: string;
   cook: boolean;
   loop: boolean;
+  autoPlay?: boolean;
   onEnded?: () => void;
   onEngage?: () => void;
 }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   const player = useVideoPlayer(source.startsWith("file:") ? source : { uri: source, useCaching: true }, (instance) => {
-    preparePlayer(instance, loop, cook);
+    preparePlayer(instance, loop, cook && !autoPlay);
   });
-  const [muted, setMuted] = useState(cook);
+  const [muted, setMuted] = useState(cook && !autoPlay);
   const [playing, setPlaying] = useState(false);
   const [framed, setFramed] = useState(false);
   const [ratio, setRatio] = useState(cook ? 16 / 9 : 16 / 9);
@@ -261,6 +351,11 @@ function ReadyClipPlayer({
   }, [cook, player, source]);
 
   useEffect(() => {
+    if (!autoPlay || cook) return;
+    playNow();
+  }, [autoPlay, cook, player, source]);
+
+  useEffect(() => {
     const applyRatio = () => {
       const size = player.videoTrack?.size;
       if (size?.width && size?.height) setRatio(size.width / size.height);
@@ -269,7 +364,7 @@ function ReadyClipPlayer({
     const status = player.addListener("statusChange", ({ status: next }) => {
       if (next !== "readyToPlay") return;
       applyRatio();
-      if (((cook && !holdPause.current) || pendingPlay.current) && !player.playing) {
+      if ((((cook || autoPlay) && !holdPause.current) || pendingPlay.current) && !player.playing) {
         claimPlayer(player);
         player.play();
       }
@@ -293,7 +388,7 @@ function ReadyClipPlayer({
       playingChange.remove();
       end.remove();
     };
-  }, [cook, loop, player]);
+  }, [autoPlay, cook, loop, player]);
 
   function playNow() {
     engage.current?.();
@@ -370,6 +465,17 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   ctrl: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.55)" },
   strip: { gap: 10, paddingVertical: 8 },
   stripItem: { width: 280 },
+  thumb: { width: 104, height: 138, borderRadius: 18, overflow: "hidden", backgroundColor: "#1c1917" },
+  thumbMedia: { width: "100%", height: "100%" },
+  thumbPlayWrap: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
+  thumbPlay: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.82)" },
+  durationPill: { position: "absolute", left: 6, bottom: 6, borderRadius: 999, backgroundColor: "rgba(0,0,0,0.55)", paddingHorizontal: 6, paddingVertical: 2 },
+  durationText: { color: "#fff", fontSize: 10, fontWeight: "700" },
+  countPill: { position: "absolute", right: 6, top: 6, minWidth: 18, borderRadius: 999, backgroundColor: "rgba(0,0,0,0.55)", paddingHorizontal: 6, paddingVertical: 2, alignItems: "center" },
+  lightbox: { flex: 1, backgroundColor: "#0c0b0a", paddingTop: 54, paddingHorizontal: 16, paddingBottom: 28 },
+  closeBtn: { alignSelf: "flex-end", width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.12)" },
+  lightboxBody: { flex: 1, justifyContent: "center" },
+  lightboxPhoto: { width: "100%", height: "80%", backgroundColor: "transparent" },
   dots: { flexDirection: "row", gap: 6, marginTop: 8 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.35)" },
   dotOn: { width: 18, backgroundColor: "#fff" },
