@@ -43,6 +43,7 @@ type SearchResult = {
 
 const RECENT_KEY = "souschef.recent-searches";
 const RECENT_EVENT = "souschef-recent-searches";
+const EMPTY_RECENT: string[] = [];
 const FALLBACK_VIBES: Vibe[] = [
   { id: "foryou", label: "For You" },
   { id: "trending", label: "Trending" },
@@ -62,7 +63,7 @@ let recentCache: string[] = [];
 let recentRaw = "";
 
 function readRecent() {
-  if (typeof window === "undefined") return recentCache;
+  if (typeof window === "undefined") return EMPTY_RECENT;
   try {
     const raw = window.localStorage.getItem(RECENT_KEY) ?? "";
     if (raw === recentRaw) return recentCache;
@@ -98,22 +99,29 @@ export function SearchPanel({ initialQuery = "" }: { initialQuery?: string }) {
   const [vibe, setVibe] = useState("foryou");
   const [result, setResult] = useState<SearchResult | null>(null);
   const [error, setError] = useState("");
-  const recent = useSyncExternalStore(subscribeRecent, readRecent, () => [] as string[]);
+  const recent = useSyncExternalStore(subscribeRecent, readRecent, () => EMPTY_RECENT);
   const searching = query.trim().length > 0;
 
   useEffect(() => {
+    const controller = new AbortController();
     const handle = window.setTimeout(() => {
       const params = new URLSearchParams({ q: query, scope, vibe });
-      fetch(`/api/search?${params}`)
+      fetch(`/api/search?${params}`, { signal: controller.signal })
         .then(async (res) => {
           const data = (await res.json()) as SearchResult & { error?: string };
           if (!res.ok) throw new Error(data.error || "Search failed.");
           setResult(data);
           setError("");
         })
-        .catch((err) => setError(err instanceof Error ? err.message : "Search failed."));
+        .catch((err) => {
+          if (err instanceof DOMException && err.name === "AbortError") return;
+          setError(err instanceof Error ? err.message : "Search failed.");
+        });
     }, 180);
-    return () => window.clearTimeout(handle);
+    return () => {
+      controller.abort();
+      window.clearTimeout(handle);
+    };
   }, [query, scope, vibe]);
 
   function runSearch(next: string) {

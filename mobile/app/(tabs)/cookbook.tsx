@@ -18,6 +18,7 @@ type Saved = {
   image: string;
   video?: boolean;
   href: string;
+  slug?: string;
   note: string;
   username: string;
   displayName?: string;
@@ -208,8 +209,8 @@ export default function CookbookScreen() {
                 </Text>
               </Pressable>
               <View style={styles.cardActions}>
-                {item.href.startsWith("/recipes/") ? (
-                  <Pressable onPress={() => router.push(`/recipe/${item.href.slice(9)}/cook`)}>
+                {item.slug || item.href.startsWith("/recipes/") ? (
+                  <Pressable onPress={() => router.push(`/recipe/${item.slug || item.href.slice(9)}/cook`)}>
                     <Text style={styles.cook}>Cook Mode</Text>
                   </Pressable>
                 ) : (

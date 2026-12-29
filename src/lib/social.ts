@@ -153,6 +153,7 @@ export type SavedItem = {
   image: string;
   video: boolean;
   href: string;
+  slug: string;
   minutes: number;
   tags: string[];
   note: string;
@@ -258,6 +259,7 @@ export async function listSaved(userId: string, collectionId?: string): Promise<
               end
             ) as cover_video,
             case when i.target_type = 'recipe' then '/recipes/' || r.slug else '/p/' || p.id end as href,
+            coalesce(r.slug, pr.slug, '') as slug,
             coalesce(r.prep_minutes + r.cook_minutes, pr.prep_minutes + pr.cook_minutes, 0) as minutes,
             coalesce((select string_agg(t.tag, ',' order by t.tag) from recipe_tags t where t.recipe_id = coalesce(r.id, p.recipe_id)), '') as tags,
             u.username, u.display_name, u.hue, u.avatar_url
@@ -288,6 +290,7 @@ export async function listSaved(userId: string, collectionId?: string): Promise<
               end
             ) as cover_video,
             case when b.target_type = 'recipe' then '/recipes/' || r.slug else '/p/' || p.id end as href,
+            coalesce(r.slug, pr.slug, '') as slug,
             coalesce(r.prep_minutes + r.cook_minutes, pr.prep_minutes + pr.cook_minutes, 0) as minutes,
             coalesce((select string_agg(t.tag, ',' order by t.tag) from recipe_tags t where t.recipe_id = coalesce(r.id, p.recipe_id)), '') as tags,
             u.username, u.display_name, u.hue, u.avatar_url
@@ -311,6 +314,7 @@ function mapSaved(row: Record<string, unknown>): SavedItem {
     image: String(row.image ?? ""),
     video: asFlag(row.cover_video),
     href: String(row.href ?? "/"),
+    slug: String(row.slug ?? ""),
     minutes: asNum(row.minutes),
     tags: String(row.tags ?? "")
       .split(",")

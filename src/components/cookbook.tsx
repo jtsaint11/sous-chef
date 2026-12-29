@@ -224,7 +224,7 @@ function SavedCard({
   const router = useRouter();
   const [note, setNote] = useState(item.note);
   const [busy, setBusy] = useState(false);
-  const cookHref = item.href.startsWith("/recipes/") ? `${item.href}/cook` : "";
+  const cookHref = item.slug ? `/recipes/${item.slug}/cook` : item.href.startsWith("/recipes/") ? `${item.href}/cook` : "";
 
   async function membership() {
     const res = await fetch(`/api/cookbook?targetType=${item.kind}&targetId=${item.id}`);
