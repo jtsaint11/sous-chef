@@ -91,6 +91,7 @@ function FeedVideo({ src, active, gated, label }: { src: string; active: boolean
   const [progress, setProgress] = useState(0);
   const [ready, setReady] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const started = useRef(false);
   const poster = posterPath(src);
 
   useEffect(() => {
@@ -103,6 +104,7 @@ function FeedVideo({ src, active, gated, label }: { src: string; active: boolean
     const node = box.current;
     const video = ref.current;
     if (!node || !video) return;
+    started.current = false;
     const sync = (visible: boolean) => {
       const allowed = visible && active && document.visibilityState === "visible";
       if (allowed) {
@@ -110,11 +112,25 @@ function FeedVideo({ src, active, gated, label }: { src: string; active: boolean
         void video.play().catch(() => undefined);
       } else video.pause();
     };
+    const onReady = () => {
+      const visible = gated ? active : node.getBoundingClientRect().bottom > 0 && node.getBoundingClientRect().top < window.innerHeight;
+      if (started.current) return;
+      if (visible && active && document.visibilityState === "visible" && video.paused) {
+        claimStepVideo(video);
+        void video.play().catch(() => undefined);
+      }
+    };
+    video.addEventListener("canplay", onReady);
+    video.addEventListener("loadeddata", onReady);
     const onVisibility = () => sync(gated ? active : node.getBoundingClientRect().bottom > 0 && node.getBoundingClientRect().top < window.innerHeight);
     document.addEventListener("visibilitychange", onVisibility);
     if (gated) {
       sync(active);
-      return () => document.removeEventListener("visibilitychange", onVisibility);
+      return () => {
+        video.removeEventListener("canplay", onReady);
+        video.removeEventListener("loadeddata", onReady);
+        document.removeEventListener("visibilitychange", onVisibility);
+      };
     }
     const observer = new IntersectionObserver(
       ([entry]) => sync(Boolean(entry?.isIntersecting)),
@@ -123,6 +139,8 @@ function FeedVideo({ src, active, gated, label }: { src: string; active: boolean
     observer.observe(node);
     return () => {
       observer.disconnect();
+      video.removeEventListener("canplay", onReady);
+      video.removeEventListener("loadeddata", onReady);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [active, gated]);
@@ -139,7 +157,10 @@ function FeedVideo({ src, active, gated, label }: { src: string; active: boolean
         preload="auto"
         aria-label={label}
         className="aspect-[4/5] w-full object-cover md:aspect-square"
-        onPlaying={() => setReady(true)}
+        onPlaying={() => {
+          started.current = true;
+          setReady(true);
+        }}
         onWaiting={() => setReady(false)}
         onTimeUpdate={(event) => {
           const video = event.currentTarget;

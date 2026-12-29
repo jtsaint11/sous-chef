@@ -165,6 +165,9 @@ export function CookAlong({
 
   const wakeLabel =
     wake === "on" ? "Screen stays awake" : wake === "unsupported" ? "Wake lock unavailable" : wake === "denied" ? "Tap to keep the screen awake" : "Checking screen";
+  const clips = step ? stepClips(step) : [];
+  const hasMedia = clips.length > 0;
+  const progress = last <= 0 ? 0 : Math.min(1, index / last);
 
   return (
     <div className="fixed inset-0 z-[80] flex flex-col bg-[#121110] text-[#f6efe6]" onPointerDown={wake === "denied" ? armWake : undefined}>
@@ -177,15 +180,15 @@ export function CookAlong({
           {index === 0 ? "Ingredients" : index > steps.length ? "Done" : `${index} / ${steps.length}`}
         </p>
       </header>
-      <div className="flex gap-1 px-4 sm:px-8">
-        {Array.from({ length: last + 1 }, (_, stepIndex) => (
-          <span key={stepIndex} className={`h-1 flex-1 rounded-full ${stepIndex <= index ? "bg-[#F59E0B]" : "bg-white/15"}`} />
-        ))}
+      <div className="px-4 sm:px-8">
+        <div className="h-[3px] overflow-hidden rounded-full bg-white/12">
+          <div className="h-full rounded-full bg-[#E65F29] transition-[width] duration-200" style={{ width: `${Math.max(6, progress * 100)}%` }} />
+        </div>
       </div>
-      <main className="flex flex-1 flex-col justify-start overflow-auto px-5 py-4 sm:justify-center sm:px-16 sm:py-8">
+      <main className={`flex min-h-0 flex-1 flex-col overflow-auto px-5 py-4 sm:px-16 sm:py-6 ${step && !hasMedia ? "justify-center" : "justify-start"}`}>
         {index === 0 ? (
           <div>
-            <p className="text-sm uppercase tracking-[0.18em] text-[#e0ae55]">Before you start</p>
+            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#E65F29]">Before you start</p>
             <h1 className="mt-2 font-display text-4xl sm:text-6xl">Ingredients</h1>
             <ul className="mt-8 grid gap-3 sm:grid-cols-2">
               {ingredients.map((item, i) => (
@@ -197,14 +200,18 @@ export function CookAlong({
           </div>
         ) : null}
         {step ? (
-          <div>
-            <p className="text-sm uppercase tracking-[0.18em] text-[#e0ae55]">Step {index}</p>
-            {stepClips(step).length ? <StepClipReel key={index} clips={stepClips(step)} nextClips={steps[index] ? stepClips(steps[index]) : []} /> : null}
-            <h1 className="mt-3 max-w-4xl font-display text-4xl leading-tight sm:text-6xl">{step.body}</h1>
+          <div className={`mx-auto flex w-full max-w-3xl flex-col ${hasMedia ? "" : "items-center text-center"}`}>
+            {hasMedia ? (
+              <div className="h-[min(44vh,400px)] w-full overflow-hidden rounded-[20px] border border-white/10 bg-[#1c1917] shadow-[0_12px_40px_rgba(0,0,0,0.35)] sm:h-[min(47vh,420px)]">
+                <StepClipReel key={index} clips={clips} nextClips={steps[index] ? stepClips(steps[index]) : []} />
+              </div>
+            ) : null}
+            <p className={`text-sm font-semibold uppercase tracking-[0.18em] text-[#E65F29] ${hasMedia ? "mt-5" : ""}`}>Step {index}</p>
+            <h1 className="mt-2 max-w-4xl font-display text-[2rem] leading-tight sm:text-5xl">{step.body}</h1>
             {timer ? (
-              <div className="mt-10">
-                <p className="nums font-display text-7xl text-[#E85D04] sm:text-8xl">{clock(left)}</p>
-                <div className="mt-4 flex flex-wrap gap-3">
+              <div className="mt-8">
+                <p className="nums font-display text-7xl text-[#E65F29] sm:text-8xl">{clock(left)}</p>
+                <div className={`mt-4 flex flex-wrap gap-3 ${hasMedia ? "" : "justify-center"}`}>
                   <button
                     type="button"
                     className="btn bg-[#f6efe6] text-[#1b1613]"
@@ -237,7 +244,7 @@ export function CookAlong({
         ) : null}
         {index > steps.length ? (
           <div className="relative mx-auto w-full max-w-xl text-[#241c17]">
-            <p className="text-sm uppercase tracking-[0.18em] text-[#E85D04]">You cooked it</p>
+            <p className="text-sm uppercase tracking-[0.18em] text-[#E65F29]">You cooked it</p>
             <h1 className="mt-2 font-display text-4xl text-[#f6efe6] sm:text-5xl">Post the plate.</h1>
             <ConfettiBurst />
             <div className="mt-6">
@@ -252,12 +259,17 @@ export function CookAlong({
         ) : null}
       </main>
       <footer className="grid grid-cols-2 gap-3 px-4 pb-6 pt-2 sm:px-8">
-        <button type="button" className="btn bg-white/10 py-5 text-lg text-[#f6efe6]" disabled={index === 0} onClick={() => setIndex((value) => Math.max(0, value - 1))}>
+        <button
+          type="button"
+          className="min-h-[52px] rounded-full border border-white/25 bg-white/[0.06] py-3 text-lg font-semibold text-[#f6efe6] disabled:opacity-40"
+          disabled={index === 0}
+          onClick={() => setIndex((value) => Math.max(0, value - 1))}
+        >
           Back
         </button>
         <button
           type="button"
-          className="btn bg-[#E85D04] py-5 text-lg text-white"
+          className="min-h-[52px] rounded-full bg-[#E65F29] py-3 text-lg font-semibold text-white disabled:opacity-40"
           disabled={index >= last}
           onClick={() => setIndex((value) => Math.min(last, value + 1))}
         >

@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { Volume2, VolumeX } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { mediaUrl, posterUrl } from "./api";
@@ -125,15 +125,31 @@ function VideoSlide({ uri, poster, active, sound }: { uri: string; poster: strin
     preparePlayer(instance, true);
   });
   const [framed, setFramed] = useState(false);
+  const started = useRef(false);
   useEffect(() => registerPlayer(player), [player]);
   useEffect(() => {
     player.muted = sound ? muted : true;
   }, [muted, player, sound]);
   useEffect(() => {
+    started.current = false;
     if (active) {
       claimPlayer(player);
       player.play();
     } else player.pause();
+  }, [active, player]);
+  useEffect(() => {
+    const status = player.addListener("statusChange", ({ status: next }) => {
+      if (next !== "readyToPlay" || !active || started.current || player.playing) return;
+      claimPlayer(player);
+      player.play();
+    });
+    const playingChange = player.addListener("playingChange", ({ isPlaying }) => {
+      if (isPlaying) started.current = true;
+    });
+    return () => {
+      status.remove();
+      playingChange.remove();
+    };
   }, [active, player]);
   return (
     <View style={styles.slide}>

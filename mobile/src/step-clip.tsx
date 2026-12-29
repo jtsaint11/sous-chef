@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
-import { useVideoPlayer, VideoView } from "expo-video";
+import { createVideoPlayer, useVideoPlayer, VideoView } from "expo-video";
 import { Maximize2, Minimize2, Pause, Play, Volume2, VolumeX, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
@@ -113,6 +113,61 @@ function clipDurationLabel(seconds: number) {
   return `${minutes}:${rest.toString().padStart(2, "0")}`;
 }
 
+const durationCache = new Map<string, string>();
+let durationChain = Promise.resolve();
+
+function probeClipDuration(videoUrl: string) {
+  const cached = durationCache.get(videoUrl);
+  if (cached) return Promise.resolve(cached);
+  const task = durationChain.then(async () => {
+    const known = durationCache.get(videoUrl);
+    if (known) return known;
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    const remote = mediaUrl(videoUrl);
+    if (!remote) return "";
+    const local = await cachedClipUri(videoUrl);
+    const source = local || remote;
+    const player = createVideoPlayer(source.startsWith("file:") ? source : { uri: source, useCaching: true });
+    try {
+      const seconds = await new Promise<number>((resolve) => {
+        if (player.duration > 0) {
+          resolve(player.duration);
+          return;
+        }
+        const timer = setTimeout(() => resolve(player.duration || 0), 4000);
+        const sub = player.addListener("statusChange", ({ status }) => {
+          if (status !== "readyToPlay" && !(player.duration > 0)) return;
+          clearTimeout(timer);
+          sub.remove();
+          resolve(player.duration || 0);
+        });
+      });
+      const label = seconds > 0 ? clipDurationLabel(seconds) : "";
+      if (label) durationCache.set(videoUrl, label);
+      return label;
+    } finally {
+      player.release();
+    }
+  });
+  durationChain = task.then(() => undefined, () => undefined);
+  return task;
+}
+
+function useClipDuration(videoUrl: string, enabled: boolean) {
+  const [label, setLabel] = useState(() => durationCache.get(videoUrl) ?? "");
+  useEffect(() => {
+    if (!enabled || !videoUrl) return;
+    let live = true;
+    void probeClipDuration(videoUrl).then((next) => {
+      if (live && next) setLabel(next);
+    });
+    return () => {
+      live = false;
+    };
+  }, [enabled, videoUrl]);
+  return label;
+}
+
 export function StepClipStrip({ clips }: { clips: StepClip[] }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
@@ -153,6 +208,57 @@ function StepMediaView({ clip, cook = false, compact = false }: { clip: StepClip
   return <StepClipPlayer videoUrl={clip.videoUrl} posterUrl={clip.posterUrl} cook={cook} compact={compact} />;
 }
 
+function CompactClipPoster({
+  videoUrl,
+  posterUrl,
+  onPlay,
+  onExpand,
+}: {
+  videoUrl: string;
+  posterUrl?: string | null;
+  onPlay: () => void;
+  onExpand: () => void;
+}) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
+  const poster = clipPoster(videoUrl, posterUrl);
+  const duration = useClipDuration(videoUrl, true);
+  useEffect(() => {
+    void prefetchClip(videoUrl);
+  }, [videoUrl]);
+  return (
+    <View style={styles.compactWrap}>
+      <View style={styles.compact}>
+        {poster ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} contentFit="cover" pointerEvents="none" /> : null}
+        <Pressable accessibilityRole="button" accessibilityLabel="Play clip" onPress={onPlay} style={StyleSheet.absoluteFill}>
+          <View style={styles.playWrap}>
+            <View style={styles.playBtnLight}>
+              <Play size={26} color="#1c1917" fill="#1c1917" />
+            </View>
+          </View>
+        </Pressable>
+        {duration ? (
+          <View pointerEvents="none" style={styles.durationPill}>
+            <Play size={10} color="#fff" fill="#fff" />
+            <Text style={styles.durationText}>{duration}</Text>
+          </View>
+        ) : null}
+        <Pressable accessibilityRole="button" accessibilityLabel="Expand clip" onPress={onExpand} style={styles.expandBtn}>
+          <Maximize2 size={15} color="#fff" />
+        </Pressable>
+        <View style={styles.controls}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Play clip" onPress={onPlay} style={styles.ctrl}>
+            <Play size={16} color="#fff" fill="#fff" />
+          </Pressable>
+          <View style={styles.ctrl}>
+            <VolumeX size={16} color="#fff" />
+          </View>
+        </View>
+      </View>
+    </View>
+  );
+}
+
 export function StepClipReel({ clips, nextUrl }: { clips: StepClip[]; nextUrl?: string }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
@@ -161,7 +267,7 @@ export function StepClipReel({ clips, nextUrl }: { clips: StepClip[]; nextUrl?: 
   const upcoming = clips[index + 1];
   if (!clip) return null;
   return (
-    <View>
+    <View style={styles.cookReel}>
       {clip.kind === "image" ? (
         <StepMediaView clip={clip} cook />
       ) : (
@@ -195,6 +301,8 @@ export function StepClipPlayer({
   cook = false,
   compact = false,
   loop = cook,
+  autoPlay = false,
+  startExpanded = false,
   onEnded,
 }: {
   videoUrl: string;
@@ -202,27 +310,55 @@ export function StepClipPlayer({
   cook?: boolean;
   compact?: boolean;
   loop?: boolean;
+  autoPlay?: boolean;
+  startExpanded?: boolean;
   onEnded?: () => void;
 }) {
   const remote = mediaUrl(videoUrl);
-  const [source, setSource] = useState(remote);
+  const [source, setSource] = useState("");
   const poster = clipPoster(videoUrl, posterUrl);
   const locked = useRef(false);
+  const [armed, setArmed] = useState(!compact || cook || autoPlay);
+  const [expandOnStart, setExpandOnStart] = useState(startExpanded);
 
   useEffect(() => {
     let live = true;
-    locked.current = false;
-    setSource(remote);
+    locked.current = armed;
     void (async () => {
       const local = await cachedClipUri(videoUrl);
       if (!live) return;
-      if (local && !locked.current) setSource(local);
-      else void prefetchClip(videoUrl);
+      if (local) setSource(local);
+      else {
+        setSource(remote);
+        void prefetchClip(videoUrl);
+      }
     })();
     return () => {
       live = false;
     };
-  }, [remote, videoUrl]);
+  }, [armed, remote, videoUrl]);
+
+  async function arm(expand = false) {
+    locked.current = true;
+    const local = await cachedClipUri(videoUrl);
+    setSource(local || remote);
+    setExpandOnStart(expand);
+    setArmed(true);
+  }
+
+  if (compact && !armed) {
+    return <CompactClipPoster videoUrl={videoUrl} posterUrl={posterUrl} onPlay={() => void arm(false)} onExpand={() => void arm(true)} />;
+  }
+
+  if (!source) {
+    return (
+      <View style={compact ? { width: "100%" } : undefined}>
+        <View style={compact ? { width: "100%", height: 252, borderRadius: 16, overflow: "hidden", backgroundColor: "#1c1917" } : { width: "100%", minHeight: cook ? 280 : 180, backgroundColor: "#1c1917" }}>
+          {poster ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} contentFit={compact ? "cover" : "contain"} /> : null}
+        </View>
+      </View>
+    );
+  }
 
   return (
     <ReadyClipPlayer
@@ -232,6 +368,8 @@ export function StepClipPlayer({
       cook={cook}
       compact={compact}
       loop={loop}
+      autoPlay={autoPlay || (compact && armed)}
+      startExpanded={expandOnStart}
       onEnded={onEnded}
       onEngage={() => {
         locked.current = true;
@@ -246,6 +384,8 @@ function ReadyClipPlayer({
   cook,
   compact,
   loop,
+  autoPlay = false,
+  startExpanded = false,
   onEnded,
   onEngage,
 }: {
@@ -254,6 +394,8 @@ function ReadyClipPlayer({
   cook: boolean;
   compact: boolean;
   loop: boolean;
+  autoPlay?: boolean;
+  startExpanded?: boolean;
   onEnded?: () => void;
   onEngage?: () => void;
 }) {
@@ -265,7 +407,7 @@ function ReadyClipPlayer({
   const [muted, setMuted] = useState(cook);
   const [playing, setPlaying] = useState(false);
   const [framed, setFramed] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(startExpanded);
   const [duration, setDuration] = useState("");
   const [ratio, setRatio] = useState(16 / 9);
   const pendingPlay = useRef(false);
@@ -283,11 +425,12 @@ function ReadyClipPlayer({
   }, [loop, muted, player]);
 
   useEffect(() => {
-    if (!cook) return;
+    if (!cook && !autoPlay) return;
     holdPause.current = false;
+    pendingPlay.current = true;
     claimPlayer(player);
     player.play();
-  }, [cook, player, source]);
+  }, [autoPlay, cook, player, source]);
 
   useEffect(() => {
     const applyMeta = () => {
@@ -299,7 +442,7 @@ function ReadyClipPlayer({
     const status = player.addListener("statusChange", ({ status: next }) => {
       if (next !== "readyToPlay") return;
       applyMeta();
-      if (((cook && !holdPause.current) || pendingPlay.current) && !player.playing) {
+      if ((((cook || autoPlay) && !holdPause.current) || pendingPlay.current) && !player.playing) {
         claimPlayer(player);
         player.play();
       }
@@ -323,7 +466,7 @@ function ReadyClipPlayer({
       playingChange.remove();
       end.remove();
     };
-  }, [cook, loop, player]);
+  }, [autoPlay, cook, loop, player]);
 
   function playNow() {
     engage.current?.();
@@ -347,7 +490,7 @@ function ReadyClipPlayer({
   }
 
   const frame = (
-    <View style={compact && !expanded ? styles.compact : [cook ? styles.cook : styles.inline, { aspectRatio: ratio, alignSelf: "center", width: cook ? undefined : "100%", height: cook ? 280 : undefined }]}>
+    <View style={compact && !expanded ? styles.compact : cook ? styles.cook : [styles.inline, { aspectRatio: ratio, alignSelf: "center", width: "100%" }]}>
       {poster && !framed ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} contentFit={compact && !expanded ? "cover" : "contain"} pointerEvents="none" /> : null}
       {!expanded ? (
         <VideoView player={player} style={StyleSheet.absoluteFill} contentFit={compact ? "cover" : "contain"} nativeControls={false} onFirstFrameRender={() => setFramed(true)} />
@@ -401,7 +544,7 @@ function ReadyClipPlayer({
   );
 
   return (
-    <View style={compact ? styles.compactWrap : styles.player}>
+    <View style={compact ? styles.compactWrap : cook ? styles.cookReel : styles.player}>
       {frame}
       <Modal visible={expanded} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => setExpanded(false)}>
         <View style={styles.lightbox}>
@@ -467,10 +610,10 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   error: { color: colors.accent },
   player: { marginTop: 10 },
   compactWrap: { width: "100%" },
-  compact: { width: "100%", height: 180, borderRadius: 16, overflow: "hidden", backgroundColor: "#1c1917" },
+  compact: { width: "100%", height: 252, borderRadius: 16, overflow: "hidden", backgroundColor: "#1c1917" },
   compactMedia: { width: "100%", height: "100%" },
   inline: { width: "100%", maxHeight: 520, backgroundColor: "#1c1917", overflow: "hidden" },
-  cook: { maxWidth: "100%", maxHeight: 280, backgroundColor: "#1c1917", overflow: "hidden" },
+  cook: { width: "100%", height: "100%", backgroundColor: "#1c1917", overflow: "hidden" },
   playWrap: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.12)" },
   playBtn: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.6)" },
   playBtnLight: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.86)" },
@@ -480,6 +623,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   durationPill: { position: "absolute", left: 10, bottom: 10, borderRadius: 999, backgroundColor: "rgba(0,0,0,0.55)", paddingHorizontal: 8, paddingVertical: 3, flexDirection: "row", alignItems: "center", gap: 4 },
   durationText: { color: "#fff", fontSize: 11, fontWeight: "700" },
   strip: { gap: 12 },
+  cookReel: { width: "100%", height: "100%" },
   lightbox: { flex: 1, backgroundColor: "#0c0b0a", paddingTop: 54, paddingHorizontal: 16, paddingBottom: 28 },
   closeBtn: { alignSelf: "flex-end", width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.12)" },
   lightboxBody: { flex: 1, justifyContent: "center" },
