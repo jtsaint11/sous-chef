@@ -82,6 +82,8 @@ export type StepClip = {
   videoUrl: string;
   posterUrl: string | null;
   kind: "image" | "video";
+  focalX: number;
+  focalY: number;
 };
 
 export type Step = {
