@@ -7,7 +7,7 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>$(DEVELOPMENT_LANGUAGE)</string>
     <key>CFBundleDisplayName</key>
-    <string>Sous Chef</string>
+    <string>passata</string>
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
     <key>CFBundleExecutable</key>
@@ -17,7 +17,7 @@
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>$(PRODUCT_NAME)</string>
+    <string>passata</string>
     <key>CFBundlePackageType</key>
     <string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
     <key>CFBundleShortVersionString</key>
@@ -48,17 +48,17 @@
       <true/>
     </dict>
     <key>NSCameraUsageDescription</key>
-    <string>Sous Chef uses the camera so you can photograph a dish or a profile picture.</string>
+    <string>passata uses the camera so you can photograph a dish or a profile picture.</string>
     <key>NSFaceIDUsageDescription</key>
-    <string>Allow $(PRODUCT_NAME) to access your Face ID biometric data.</string>
+    <string>Allow passata to access your Face ID biometric data.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Sous Chef uses the microphone so you can speak a recipe instead of typing it.</string>
+    <string>passata uses the microphone so you can speak a recipe instead of typing it.</string>
     <key>NSContactsUsageDescription</key>
-    <string>Sous Chef checks the phone numbers in your contacts to see which friends are already here. We never keep them.</string>
+    <string>passata checks the phone numbers in your contacts to see which friends are already here. We never keep them.</string>
     <key>NSPhotoLibraryUsageDescription</key>
-    <string>Sous Chef uses your photo library so you can add pictures and videos of what you cooked.</string>
+    <string>passata uses your photo library so you can add pictures and videos of what you cooked.</string>
     <key>NSSpeechRecognitionUsageDescription</key>
-    <string>Sous Chef uses speech recognition to turn a spoken recipe into ingredients and steps.</string>
+    <string>passata uses speech recognition to turn a spoken recipe into ingredients and steps.</string>
     <key>NSUserActivityTypes</key>
     <array>
       <string>$(PRODUCT_BUNDLE_IDENTIFIER).expo.index_route</string>

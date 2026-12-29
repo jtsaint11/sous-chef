@@ -40,7 +40,7 @@ export function DictateCard({ onOrganize }: { onOrganize: (recipe: SpokenRecipe,
       });
       if (!data.recipe?.title) throw new Error(data.error || "Could not organize that recipe.");
       onOrganize(data.recipe, data.source === "ai" ? "ai" : "local");
-      setNote(data.source === "ai" ? "Organized with Sous Chef AI" : "Organized on this phone");
+      setNote(data.source === "ai" ? "Organized with passata AI" : "Organized on this phone");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not organize that recipe.");
     } finally {

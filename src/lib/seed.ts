@@ -724,7 +724,7 @@ async function seedIfEmpty() {
       }
       await insertAll(q);
       await q("commit");
-      console.log("Sous Chef seed ready");
+      console.log("passata seed ready");
     } catch (error) {
       await q("rollback").catch(() => undefined);
       const now = await sql<{ n: number }>("select count(*)::int as n from users");

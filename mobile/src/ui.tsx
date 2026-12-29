@@ -28,13 +28,13 @@ export function ChefHatMark({ size = 28 }: { size?: number }) {
 export function Wordmark({ mark = 28, textSize = 20 }: { mark?: number; textSize?: number }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
-  // Newsreader leaves descender space under the baseline. "Sous Chef" has no
-  // descenders, so nudge the letters down until their baseline meets the hat rim.
-  const baselineDrop = Math.round(textSize * 0.28);
+  // Newsreader leaves descender space under the baseline. "passata" has a
+  // descender on p, so a smaller nudge keeps the letters sitting on the hat rim.
+  const baselineDrop = Math.round(textSize * 0.12);
   return (
     <View style={styles.wordmark}>
       <ChefHatMark size={mark} />
-      <Text style={[styles.word, { fontSize: textSize, lineHeight: textSize, transform: [{ translateY: baselineDrop }] }]}>Sous Chef</Text>
+      <Text style={[styles.word, { fontSize: textSize, lineHeight: textSize, transform: [{ translateY: baselineDrop }] }]}>passata</Text>
     </View>
   );
 }

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Sous Chef",
+    "name": "passata",
     "slug": "sous-chef",
     "scheme": "souschef",
     "version": "1.0.0",
@@ -11,14 +11,14 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.souschefsocial.app",
-      "associatedDomains": ["applinks:souschefsocial.com", "applinks:www.souschefsocial.com"],
+      "associatedDomains": ["applinks:passataapp.com", "applinks:www.passataapp.com"],
       "buildNumber": "1",
       "infoPlist": {
-        "NSContactsUsageDescription": "Sous Chef checks the phone numbers in your contacts to see which friends are already here. We never keep them.",
-        "NSPhotoLibraryUsageDescription": "Sous Chef uses your photo library so you can add pictures and videos of what you cooked.",
-        "NSCameraUsageDescription": "Sous Chef uses the camera so you can photograph a dish or a profile picture.",
-        "NSMicrophoneUsageDescription": "Sous Chef uses the microphone so you can speak a recipe instead of typing it.",
-        "NSSpeechRecognitionUsageDescription": "Sous Chef uses speech recognition to turn a spoken recipe into ingredients and steps.",
+        "NSContactsUsageDescription": "passata checks the phone numbers in your contacts to see which friends are already here. We never keep them.",
+        "NSPhotoLibraryUsageDescription": "passata uses your photo library so you can add pictures and videos of what you cooked.",
+        "NSCameraUsageDescription": "passata uses the camera so you can photograph a dish or a profile picture.",
+        "NSMicrophoneUsageDescription": "passata uses the microphone so you can speak a recipe instead of typing it.",
+        "NSSpeechRecognitionUsageDescription": "passata uses speech recognition to turn a spoken recipe into ingredients and steps.",
         "ITSAppUsesNonExemptEncryption": false,
         "UIUserInterfaceStyle": "Automatic",
         "UIViewControllerBasedStatusBarAppearance": true
@@ -29,7 +29,7 @@
       [
         "expo-contacts",
         {
-          "contactsPermission": "Sous Chef checks the phone numbers in your contacts to see which friends are already here. We never keep them."
+          "contactsPermission": "passata checks the phone numbers in your contacts to see which friends are already here. We never keep them."
         }
       ],
       "expo-secure-store",
@@ -37,8 +37,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Sous Chef uses your photo library so you can add pictures and videos of what you cooked.",
-          "cameraPermission": "Sous Chef uses the camera so you can photograph a dish or a profile picture."
+          "photosPermission": "passata uses your photo library so you can add pictures and videos of what you cooked.",
+          "cameraPermission": "passata uses the camera so you can photograph a dish or a profile picture."
         }
       ],
       [

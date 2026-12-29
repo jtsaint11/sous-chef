@@ -65,7 +65,7 @@ export function SiteChrome({
   return (
     <div className="lg:grid lg:grid-cols-[188px_minmax(0,1fr)] xl:mx-auto xl:max-w-[1120px] xl:grid-cols-[188px_560px_272px]">
       <aside className="sticky top-0 hidden h-screen flex-col border-r border-line bg-bg px-3 py-6 lg:flex">
-        <Link href="/" aria-label="Sous Chef" className="px-2" onClick={onHomeClick}>
+        <Link href="/" aria-label="passata" className="px-2" onClick={onHomeClick}>
           <Wordmark />
         </Link>
         <nav className="mt-8 grid gap-0.5 text-[15px]">
@@ -104,7 +104,7 @@ export function SiteChrome({
       <div className="flex h-dvh min-w-0 flex-col lg:block lg:h-auto">
         <header className="sticky top-0 z-40 shrink-0 border-b border-line bg-bg/90 backdrop-blur-md lg:hidden">
           <div className="flex h-12 items-center justify-between gap-2 px-3">
-            <Link href="/" aria-label="Sous Chef" className="min-w-0" onClick={onHomeClick}>
+            <Link href="/" aria-label="passata" className="min-w-0" onClick={onHomeClick}>
               <Wordmark mark={26} />
             </Link>
             <div className="flex items-center">
@@ -226,7 +226,7 @@ function MobileMenu({
         }}
       >
         <div className="flex items-center justify-between">
-          <Link href="/" aria-label="Sous Chef" onClick={onHomeClick}>
+          <Link href="/" aria-label="passata" onClick={onHomeClick}>
             <Wordmark mark={26} />
           </Link>
           <button type="button" data-keep-open className="grid h-10 w-10 place-items-center" aria-label="Close" onClick={onClose}>

@@ -1,6 +1,6 @@
-# Sous Chef for iPhone
+# passata for iPhone
 
-Native Xcode project for Sous Chef. The app talks to `https://sous-chef.apps.grok.bot` until DNS for `souschefsocial.com` is pointed. No Expo or EAS account is required.
+Native Xcode project for passata. The app talks to `https://sous-chef.apps.grok.bot` until DNS for `passataapp.com` is pointed. No Expo or EAS account is required.
 
 ## Open it in Xcode
 
@@ -28,4 +28,4 @@ open SousChef.xcworkspace
 
 The archive uses the App Store icon and the privacy strings already in the project. `ITSAppUsesNonExemptEncryption` is set to false, so App Store Connect should not stop the build on the export-compliance question.
 
-Support: `support@souschefsocial.com`
+Support: `support@passataapp.com`
