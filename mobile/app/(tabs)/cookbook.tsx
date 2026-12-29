@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { Play } from "lucide-react-native";
+import { Play, ShoppingBag } from "lucide-react-native";
 import { api, mediaUrl } from "../../src/api";
 import { useTheme, fonts } from "../../src/theme";
 import { useScreenTop } from "../../src/back-button";
@@ -46,6 +46,7 @@ export default function CookbookScreen() {
   const [filter, setFilter] = useState("all");
   const [sort, setSort] = useState<"recent" | "fastest">("recent");
   const [error, setError] = useState("");
+  const [groceryNote, setGroceryNote] = useState("");
   const top = useScreenTop();
 
   const load = useCallback(async () => {
@@ -108,7 +109,12 @@ export default function CookbookScreen() {
         </View>
         <Text style={styles.count}>{saved.length} saved</Text>
       </View>
+      <Pressable style={styles.groceryLink} onPress={() => router.push("/grocery")}>
+        <ShoppingBag size={16} color={colors.ink} />
+        <Text style={styles.groceryLinkText}>Grocery List</Text>
+      </Pressable>
       {error ? <Text style={styles.error}>{error}</Text> : null}
+      {groceryNote ? <Text style={styles.meta}>{groceryNote}</Text> : null}
 
       <View style={styles.row}>
         <TextInput style={styles.input} placeholder="New collection" placeholderTextColor={colors.muted} value={name} onChangeText={setName} />
@@ -216,6 +222,20 @@ export default function CookbookScreen() {
                 ) : (
                   <View />
                 )}
+                {item.kind === "recipe" ? (
+                  <Pressable
+                    onPress={() => {
+                      void api<{ message?: string }>("/api/mobile/grocery-list/add-recipe", {
+                        method: "POST",
+                        body: JSON.stringify({ recipeId: item.id, slug: item.slug }),
+                      })
+                        .then((data) => setGroceryNote(data.message || "Added to grocery list"))
+                        .catch((err) => setGroceryNote(err instanceof Error ? err.message : "Could not add that recipe."));
+                    }}
+                  >
+                    <Text style={styles.cook}>Grocery</Text>
+                  </Pressable>
+                ) : null}
                 <Pressable onPress={() => void unsave(item)}>
                   <Text style={styles.unsave}>Unsave</Text>
                 </Pressable>
@@ -268,6 +288,8 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     tileTitle: { marginTop: 8, paddingHorizontal: 10, fontFamily: fonts.display, fontSize: 18, color: colors.ink },
     cardActions: { marginTop: 8, paddingHorizontal: 10, flexDirection: "row", justifyContent: "space-between" },
     cook: { color: colors.accent, fontWeight: "600", fontSize: 13 },
+    groceryLink: { marginTop: 14, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.chip, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
+    groceryLinkText: { color: colors.ink, fontWeight: "700" },
     unsave: { color: colors.muted, fontWeight: "600", fontSize: 13 },
   });
 }

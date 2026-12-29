@@ -10,12 +10,15 @@ import { useLightStatusBar, useTheme, fonts } from "../../../src/theme";
 import { StepClipReel } from "../../../src/step-clip";
 import { clipsOf, type Recipe } from "../../../src/types";
 import { prefetchClip, prefetchRecipeClips } from "../../../src/video-cache";
+import { ServingsScale } from "../../../src/servings-scale";
+import { clampScale, ingredientLine, scaleIngredient } from "../../../src/quantity";
 
 export default function CookScreen() {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   useKeepAwake();
-  const { slug } = useLocalSearchParams<{ slug: string }>();
+  const { slug, scale: scaleParam } = useLocalSearchParams<{ slug: string; scale?: string }>();
+  const [scale, setScale] = useState(() => clampScale(Array.isArray(scaleParam) ? scaleParam[0] : scaleParam ?? 1));
   const router = useRouter();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [error, setError] = useState("");
@@ -80,8 +83,13 @@ export default function CookScreen() {
           <>
             <Text style={styles.kicker}>Before you start</Text>
             <Text style={styles.title}>Ingredients</Text>
+            {recipe ? (
+              <View style={{ marginTop: 16 }}>
+                <ServingsScale servings={recipe.servings} scale={scale} onChange={setScale} tone="cook" />
+              </View>
+            ) : null}
             {recipe?.ingredients.map((item, itemIndex) => (
-              <Text key={itemIndex} style={styles.item}>{[item.amount, item.unit, item.name].filter(Boolean).join(" ")}</Text>
+              <Text key={itemIndex} style={styles.item}>{ingredientLine(scaleIngredient(item, scale))}</Text>
             ))}
           </>
         ) : (

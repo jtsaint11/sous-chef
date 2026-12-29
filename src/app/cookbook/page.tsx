@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { CollectionGrid, MyRecipesCard, SavedBoard } from "@/components/cookbook";
+import { CollectionGrid, CookbookSwitch, MyRecipesCard, SavedBoard } from "@/components/cookbook";
 import { getCurrentUser } from "@/lib/auth";
 import { listCollections, listOwnRecipes, listSaved } from "@/lib/social";
 
@@ -26,6 +26,9 @@ async function Cookbook() {
           <p className="mt-1 font-display text-lg italic text-muted">Saved plates, filed like a private kitchen magazine.</p>
         </div>
         <p className="nums shrink-0 text-sm text-muted">{saved.length} saved</p>
+      </div>
+      <div className="mt-4">
+        <CookbookSwitch current="cookbook" />
       </div>
       <div className="mt-5">
         <CollectionGrid cards={cards} lead={<MyRecipesCard recipes={mine} />} />

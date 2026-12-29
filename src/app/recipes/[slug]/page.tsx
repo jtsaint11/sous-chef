@@ -3,11 +3,11 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Carousel } from "@/components/carousel";
 import { BlockButton, FollowButton, LikeButton, ReportButton, SubmitButton } from "@/components/engage";
-import { IngredientList } from "@/components/ingredients";
+import { RecipeKitchen } from "@/components/recipe-kitchen";
 import { SaveButton, SendButton } from "@/components/share";
 import { Thread } from "@/components/thread";
-import { ListIcon, MessageIcon, PencilIcon, StepsIcon } from "@/components/icons";
-import { RemixAttribution, RemixButton, RemixList } from "@/components/remix";
+import { MessageIcon, PencilIcon, StepsIcon } from "@/components/icons";
+import { RemixAttribution, RemixList } from "@/components/remix";
 import { RecipeSection } from "@/components/recipe-section";
 import { StepClipStrip } from "@/components/step-clip";
 import { stepClips } from "@/lib/step-clips";
@@ -108,12 +108,7 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
         {minutesLabel(recipe.prep)} prep · {minutesLabel(recipe.cook)} cook · {recipe.servings} servings
         {recipe.difficulty ? ` · ${recipe.difficulty === "chef" ? "Chef" : recipe.difficulty === "medium" ? "Medium" : "Easy"}` : ""}
       </p>
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <Link href={`/recipes/${recipe.slug}/cook`} className="btn btn-primary">
-          Start Cook-Along
-        </Link>
-        <RemixButton slug={recipe.slug} signedIn={signedIn} />
-      </div>
+      <RecipeKitchen slug={recipe.slug} recipeId={recipe.id} servings={recipe.servings} ingredients={recipe.ingredients} signedIn={signedIn} />
 
       {recipe.parent ? (
         <div className="mt-4">
@@ -122,9 +117,6 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
       ) : null}
 
       <div className="mt-10 flex flex-col gap-6">
-        <RecipeSection title="Ingredients" count={`${recipe.ingredients.length} ${recipe.ingredients.length === 1 ? "item" : "items"}`} icon={<ListIcon size={20} />}>
-          <IngredientList items={recipe.ingredients} />
-        </RecipeSection>
         <RecipeSection title="Steps" count={`${recipe.steps.length} ${recipe.steps.length === 1 ? "step" : "steps"}`} icon={<StepsIcon size={20} />}>
           <ol>
             {recipe.steps.map((step, index) => {
