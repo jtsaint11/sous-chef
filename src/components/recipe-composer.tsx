@@ -9,8 +9,9 @@ import { DictatePanel } from "@/components/dictate";
 import { NotesPanel } from "@/components/notes-panel";
 import { SocialImportPanel } from "@/components/social-import";
 import { PhotoImportPanel } from "@/components/photo-import";
-import { CheckIcon, ChevronIcon, CitrusIcon, LinkIcon, ListIcon, MicIcon, PlayIcon, PlusIcon, StepsIcon, TimerIcon } from "@/components/icons";
-import { posterPath } from "@/lib/media-url";
+import { ArrowDownIcon, ArrowUpIcon, CheckIcon, ChevronIcon, CitrusIcon, ImageIcon, LinkIcon, ListIcon, MicIcon, PlayIcon, PlusIcon, StepsIcon, TimerIcon, TrashIcon } from "@/components/icons";
+import { StepFrameControl } from "@/components/step-frame";
+import { clampFocal } from "@/lib/focal";
 import { isVideoFile } from "@/lib/media-type";
 import { compressPhoto, uploadPhoto, uploadVideo } from "@/lib/photos";
 import { MediaEditor, MediaReview } from "@/components/media-editor";
@@ -23,7 +24,7 @@ import type { OrganizedRecipe } from "@/lib/dictate";
 
 type Difficulty = "easy" | "medium" | "chef";
 type IngredientRow = { id: string; amount: string; unit: string; name: string; note: string };
-type StepMedia = { url: string; kind: "image" | "video" };
+type StepMedia = { url: string; kind: "image" | "video"; focalX?: number; focalY?: number };
 type StepRow = { id: string; body: string; minutes: string; seconds: string; clips: StepMedia[] };
 
 export type RecipeDraft = {
@@ -410,7 +411,12 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
         tweaks: tweaks.join(", "),
         enterChallenge: challenge,
         ingredients: namedIngredients.map(({ amount, unit, name, note }) => ({ amount, unit, name, note })),
-        steps: readySteps.map((step) => ({ body: step.body, timerSeconds: timerSeconds(step), clips: step.clips, videoUrl: step.clips[0]?.url ?? "" })),
+        steps: readySteps.map((step) => ({
+          body: step.body,
+          timerSeconds: timerSeconds(step),
+          clips: step.clips.map((clip) => ({ ...clip, focalX: clampFocal(clip.focalX), focalY: clampFocal(clip.focalY) })),
+          videoUrl: step.clips[0]?.url ?? "",
+        })),
         forkedFromId: draft.forkedFromId,
         visibility,
         imported,
@@ -886,10 +892,16 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
                     clips={step.clips}
                     onChange={(clips) => patchStep(step.id, { clips })}
                   />
-                  <div className="flex gap-3 text-xs font-semibold text-muted">
-                    <button type="button" aria-label="Move step up" disabled={index === 0} onClick={() => setSteps((list) => move(list, index, index - 1))}>Up</button>
-                    <button type="button" aria-label="Move step down" disabled={index === steps.length - 1} onClick={() => setSteps((list) => move(list, index, index + 1))}>Down</button>
-                    <button type="button" onClick={() => setSteps((list) => (list.length === 1 ? list : list.filter((row) => row.id !== step.id)))}>Delete</button>
+                  <div className="editor-actions">
+                    <button type="button" className="editor-btn" aria-label="Move step up" disabled={index === 0} onClick={() => setSteps((list) => move(list, index, index - 1))}>
+                      <ArrowUpIcon size={16} /> Up
+                    </button>
+                    <button type="button" className="editor-btn" aria-label="Move step down" disabled={index === steps.length - 1} onClick={() => setSteps((list) => move(list, index, index + 1))}>
+                      <ArrowDownIcon size={16} /> Down
+                    </button>
+                    <button type="button" className="editor-btn editor-btn-danger" onClick={() => setSteps((list) => (list.length === 1 ? list : list.filter((row) => row.id !== step.id)))}>
+                      <TrashIcon size={16} /> Delete step
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1045,7 +1057,11 @@ function stepRowsFrom(items: RecipeDraft["steps"], prefix: string): StepRow[] {
     body: item.body,
     minutes: item.minutes,
     seconds: item.seconds,
-    clips: item.clips?.length ? item.clips : item.videoUrl ? [{ url: item.videoUrl, kind: "video" as const }] : [],
+    clips: item.clips?.length
+      ? item.clips.map((clip) => ({ ...clip, focalX: clampFocal(clip.focalX), focalY: clampFocal(clip.focalY) }))
+      : item.videoUrl
+        ? [{ url: item.videoUrl, kind: "video" as const, focalX: 50, focalY: 50 }]
+        : [],
     id: `${prefix}-${index + 1}`,
   }));
 }
@@ -1072,11 +1088,11 @@ function StepClipField({ clips, onChange }: { clips: StepMedia[]; onChange: (cli
     try {
       if (isVideoFile(file)) {
         const url = await uploadVideo(file, setProgress, edits);
-        onChange([...clips, { url, kind: "video" }]);
+        onChange([...clips, { url, kind: "video", focalX: 50, focalY: 50 }]);
       } else if (file.type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)) {
         const prepared = await compressPhoto(file);
         const url = await uploadPhoto(prepared, setProgress, edits);
-        onChange([...clips, { url, kind: "image" }]);
+        onChange([...clips, { url, kind: "image", focalX: 50, focalY: 50 }]);
       } else {
         throw new Error("Use a photo or a video.");
       }
@@ -1100,20 +1116,34 @@ function StepClipField({ clips, onChange }: { clips: StepMedia[]; onChange: (cli
     <div className="mt-2 space-y-2">
       {clips.map((clip, index) => (
         <div key={`${clip.url}-${index}`}>
-          <div className="relative overflow-hidden bg-black">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={clip.kind === "video" ? posterPath(clip.url) || clip.url : clip.url} alt="" className="aspect-video w-full object-cover" />
-          </div>
-          <div className="mt-2 flex gap-3 text-xs font-semibold text-ink">
-            <button type="button" disabled={index === 0} onClick={() => moveClip(index, -1)}>Earlier</button>
-            <button type="button" disabled={index === clips.length - 1} onClick={() => moveClip(index, 1)}>Later</button>
-            <button type="button" onClick={() => onChange(clips.filter((_, item) => item !== index))}>Remove</button>
+          <StepFrameControl
+            url={clip.url}
+            kind={clip.kind}
+            focalX={clampFocal(clip.focalX)}
+            focalY={clampFocal(clip.focalY)}
+            onChange={(next) => onChange(clips.map((item, itemIndex) => (itemIndex === index ? { ...item, ...next } : item)))}
+          />
+          <div className="editor-actions mt-2">
+            <button type="button" className="editor-btn" disabled={index === 0} onClick={() => moveClip(index, -1)}>
+              <ArrowUpIcon size={16} /> Earlier
+            </button>
+            <button type="button" className="editor-btn" disabled={index === clips.length - 1} onClick={() => moveClip(index, 1)}>
+              <ArrowDownIcon size={16} /> Later
+            </button>
+            <button type="button" className="editor-btn editor-btn-danger" onClick={() => onChange(clips.filter((_, item) => item !== index))}>
+              <TrashIcon size={16} /> Remove clip
+            </button>
           </div>
         </div>
       ))}
-      <button type="button" className="inline-flex items-center gap-1.5 text-sm font-semibold text-terra" onClick={() => input.current?.click()} disabled={busy || clips.length >= 8}>
-        <PlayIcon size={14} /> {busy ? `Uploading ${progress}%` : "Add photo or clip"}
-      </button>
+      <div className="editor-actions">
+        <button type="button" className="editor-btn" onClick={() => input.current?.click()} disabled={busy || clips.length >= 8}>
+          <ImageIcon size={16} /> Add photo
+        </button>
+        <button type="button" className="editor-btn" onClick={() => input.current?.click()} disabled={busy || clips.length >= 8}>
+          <PlayIcon size={16} /> {busy ? `Uploading ${progress}%` : "Add clip"}
+        </button>
+      </div>
       {error ? <p className="mt-1 text-sm text-terra">{error}</p> : null}
       <input ref={input} className="sr-only" type="file" accept="image/*,video/*" onChange={(event) => void attach(event.target.files?.[0])} />
       {review && !editing

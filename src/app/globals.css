@@ -157,6 +157,74 @@ h3,
   background: var(--chip);
 }
 
+.editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.editor-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 40px;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--chip);
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.editor-btn:hover {
+  background: color-mix(in srgb, var(--chip) 70%, var(--paper));
+  border-color: color-mix(in srgb, var(--ink) 16%, var(--line));
+}
+
+.editor-btn:active {
+  transform: scale(0.97);
+}
+
+.editor-btn:disabled {
+  opacity: 0.42;
+  pointer-events: none;
+}
+
+.editor-btn-icon {
+  width: 40px;
+  min-width: 40px;
+  padding: 0;
+}
+
+.editor-btn-danger {
+  background: color-mix(in srgb, #b42318 10%, var(--chip));
+  border-color: color-mix(in srgb, #b42318 28%, var(--line));
+  color: #9f1d16;
+}
+
+.editor-btn-danger:hover {
+  background: color-mix(in srgb, #b42318 16%, var(--chip));
+  border-color: color-mix(in srgb, #b42318 40%, var(--line));
+}
+
+html[data-theme="dark"] .editor-btn-danger,
+html.dark .editor-btn-danger {
+  background: color-mix(in srgb, #f97066 14%, var(--chip));
+  border-color: color-mix(in srgb, #f97066 32%, var(--line));
+  color: #f3b4ae;
+}
+
+html[data-theme="dark"] .editor-btn-danger:hover,
+html.dark .editor-btn-danger:hover {
+  background: color-mix(in srgb, #f97066 22%, var(--chip));
+}
+
 .auth-screen .field {
   min-height: 3rem;
   border-radius: 16px;

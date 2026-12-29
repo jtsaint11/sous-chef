@@ -2,6 +2,7 @@ import { cache } from "react";
 import { one, sql } from "./db";
 import { prepareDb } from "./auth";
 import { asFlag, asIso, asNum, asRole } from "./format";
+import { clampFocal } from "./focal";
 import { bustMedia, looksLikeVideo, mediaKey, posterPath } from "./media-url";
 import { attachGallery } from "./social";
 import { notHiddenAuthor, notHiddenFor, recipeIsPublic } from "./visibility";
@@ -454,7 +455,7 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
       [id],
     ),
     sql<Record<string, unknown>>(
-      `select c.step_id, c.video_url, c.kind
+      `select c.step_id, c.video_url, c.kind, c.focal_x, c.focal_y
        from step_clips c
        join steps s on s.id = c.step_id
        where s.recipe_id = $1
@@ -541,7 +542,7 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
     steps: steps.map((step): Step => {
       const listed = clipRows
         .filter((clip) => String(clip.step_id) === String(step.id))
-        .map((clip) => clipOf(String(clip.video_url), clip.kind === "image" ? "image" : "video"));
+        .map((clip) => clipOf(String(clip.video_url), clip.kind === "image" ? "image" : "video", clip.focal_x, clip.focal_y));
       const clips = listed.length ? listed : step.video_url ? [clipOf(String(step.video_url), "video")] : [];
       return {
         body: String(step.body),
@@ -1059,7 +1060,13 @@ export async function getRail(viewerId: string): Promise<Rail> {
   };
 }
 
-function clipOf(videoUrl: string, kind: "image" | "video"): StepClip {
+function clipOf(videoUrl: string, kind: "image" | "video", focalX?: unknown, focalY?: unknown): StepClip {
   const url = mediaKey(videoUrl);
-  return { videoUrl: bustMedia(url), posterUrl: kind === "video" ? posterPath(url) || null : null, kind };
+  return {
+    videoUrl: bustMedia(url),
+    posterUrl: kind === "video" ? posterPath(url) || null : null,
+    kind,
+    focalX: clampFocal(focalX),
+    focalY: clampFocal(focalY),
+  };
 }

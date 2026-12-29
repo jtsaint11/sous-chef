@@ -4,6 +4,7 @@ import { awardXp } from "./progress";
 import { prepareDb } from "./auth";
 import { HttpError } from "./http";
 import { asNum } from "./format";
+import { clampFocal } from "./focal";
 import type { SessionUser } from "./types";
 import { withQuickMealTag } from "./cook-time";
 import { enqueueModeration, hideForUser, rejectObviousSpam, scanContent } from "./moderation";
@@ -62,11 +63,18 @@ async function prepareSteps(steps: Body[]) {
 
 async function stepClips(step: Body) {
   const raw = Array.isArray(step.clips) ? step.clips : step.videoUrl ? [step.videoUrl] : [];
-  const clips: { url: string; kind: "image" | "video" }[] = [];
+  const clips: { url: string; kind: "image" | "video"; focalX: number; focalY: number }[] = [];
   for (const item of raw.slice(0, 8)) {
     const source = typeof item === "string" ? item : ((item as Body)?.url ?? (item as Body)?.videoUrl);
     const clip = await stepMedia(source);
-    if (clip && !clips.some((saved) => saved.url === clip.url)) clips.push(clip);
+    if (clip && !clips.some((saved) => saved.url === clip.url)) {
+      const body = typeof item === "object" && item ? (item as Body) : null;
+      clips.push({
+        ...clip,
+        focalX: clampFocal(body?.focalX ?? body?.focal_x),
+        focalY: clampFocal(body?.focalY ?? body?.focal_y),
+      });
+    }
   }
   return clips;
 }
@@ -88,15 +96,17 @@ async function stepMedia(value: unknown) {
 async function insertClips(
   q: Querier,
   stepId: string,
-  clips: { url: string; kind: "image" | "video" }[],
+  clips: { url: string; kind: "image" | "video"; focalX: number; focalY: number }[],
 ) {
   for (let i = 0; i < clips.length; i++) {
-    await q(`insert into step_clips (id, step_id, position, video_url, kind) values ($1,$2,$3,$4,$5)`, [
+    await q(`insert into step_clips (id, step_id, position, video_url, kind, focal_x, focal_y) values ($1,$2,$3,$4,$5,$6,$7)`, [
       crypto.randomUUID(),
       stepId,
       i + 1,
       clips[i].url,
       clips[i].kind,
+      clips[i].focalX,
+      clips[i].focalY,
     ]);
   }
 }

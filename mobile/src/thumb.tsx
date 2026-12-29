@@ -3,16 +3,21 @@ import { useEffect, useState } from "react";
 import { Image, type ImageStyle } from "expo-image";
 import type { StyleProp } from "react-native";
 import { mediaPath, mediaUrl, posterUrl } from "./api";
+import { imagePosition } from "./focal";
 import { useTheme } from "./theme";
 
 export function RecipeThumb({
   uri,
   video = false,
   style,
+  focalX,
+  focalY,
 }: {
   uri: string;
   video?: boolean;
   style?: StyleProp<ImageStyle>;
+  focalX?: number;
+  focalY?: number;
 }) {
   const { colors } = useTheme();
   const remote = mediaUrl(uri);
@@ -43,6 +48,7 @@ export function RecipeThumb({
       source={{ uri: failed && src === poster ? remote : src }}
       style={[{ backgroundColor: colors.chip }, style]}
       contentFit="cover"
+      contentPosition={focalX == null && focalY == null ? "center" : imagePosition(focalX, focalY)}
       onError={() => setFailed(true)}
     />
   );
