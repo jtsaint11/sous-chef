@@ -26,7 +26,7 @@ async function Collection({ params }: { params: Promise<{ id: string }> }) {
   ]);
   if (!name) notFound();
   return (
-    <div className="mx-auto max-w-[640px] pb-2">
+    <div className="mx-auto max-w-[720px] pb-2">
       <BackLink href="/cookbook" label="Cookbook" />
       <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
         <div>

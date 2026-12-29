@@ -6,8 +6,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   BellIcon,
-  BookmarkIcon,
   CloseIcon,
+  CookbookIcon,
   HomeIcon,
   MenuIcon,
   MessageIcon,
@@ -71,7 +71,7 @@ export function SiteChrome({
           <RailLink href="/" active={path === "/"} icon={<HomeIcon size={22} />} onClick={onHomeClick}>Home</RailLink>
           <RailLink href="/explore" active={path.startsWith("/explore")} icon={<SearchIcon size={22} />}>Explore</RailLink>
           <RailLink href="/new" active={path === "/new"} icon={<PlusIcon size={22} />}>Create</RailLink>
-          <RailLink href="/cookbook" active={path.startsWith("/cookbook")} icon={<BookmarkIcon size={22} />}>Cookbook</RailLink>
+          <RailLink href="/cookbook" active={path.startsWith("/cookbook")} icon={<CookbookIcon size={22} filled={path.startsWith("/cookbook")} />}>Cookbook</RailLink>
           <RailLink href="/messages" active={path.startsWith("/messages")} icon={<MessageIcon size={22} />}>
             Messages
             {messages ? <span className="nums ml-auto text-xs font-semibold text-terra">{messages}</span> : null}
@@ -136,7 +136,7 @@ export function SiteChrome({
       <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-bg/92 backdrop-blur-md lg:hidden">
         <div className="grid h-16 grid-cols-5 items-center pb-[env(safe-area-inset-bottom)]">
           <Tab href="/" label="Home" active={path === "/"} onClick={onHomeClick}><HomeIcon size={22} /></Tab>
-          <Tab href="/cookbook" label="Cookbook" active={path.startsWith("/cookbook")}><BookmarkIcon size={22} /></Tab>
+          <Tab href="/cookbook" label="Cookbook" active={path.startsWith("/cookbook")}><CookbookIcon size={22} filled={path.startsWith("/cookbook")} /></Tab>
           <Link href="/new" className="grid place-items-center gap-0.5 text-[10px] font-semibold text-ink" aria-label="Create" onClick={() => tap(8)}>
             <span className="grid h-8 w-8 place-items-center rounded-full bg-terra text-white">
               <PlusIcon size={18} />
@@ -255,7 +255,7 @@ function MobileMenu({
           <RailLink href="/" active={path === "/"} icon={<HomeIcon size={22} />} onClick={onHomeClick}>Home</RailLink>
           <RailLink href="/explore" active={path.startsWith("/explore")} icon={<SearchIcon size={22} />}>Explore</RailLink>
           <RailLink href="/new" active={path === "/new"} icon={<PlusIcon size={22} />}>Create</RailLink>
-          <RailLink href="/cookbook" active={path.startsWith("/cookbook")} icon={<BookmarkIcon size={22} />}>Cookbook</RailLink>
+          <RailLink href="/cookbook" active={path.startsWith("/cookbook")} icon={<CookbookIcon size={22} filled={path.startsWith("/cookbook")} />}>Cookbook</RailLink>
           <RailLink href="/messages" active={path.startsWith("/messages")} icon={<MessageIcon size={22} />}>
             Messages
             {messages ? <span className="nums ml-auto text-xs font-semibold text-terra">{messages}</span> : null}

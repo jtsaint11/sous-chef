@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { CollectionGrid, MyRecipesCard, SavedBoard } from "@/components/cookbook";
@@ -20,19 +19,23 @@ async function Cookbook() {
   if (!user) redirect("/sign-in?next=/cookbook");
   const [cards, saved, mine] = await Promise.all([listCollections(user.id), listSaved(user.id), listOwnRecipes(user.id)]);
   return (
-    <div className="mx-auto max-w-[640px] pb-2">
-      <h1 className="font-display text-4xl tracking-[-0.03em]">Cookbook</h1>
-      <p className="mt-1 font-display text-lg italic text-muted">Saved plates, filed like a private bookshelf.</p>
+    <div className="mx-auto max-w-[720px] pb-2">
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display text-4xl tracking-[-0.03em]">Cookbook</h1>
+          <p className="mt-1 font-display text-lg italic text-muted">Saved plates, filed like a private kitchen magazine.</p>
+        </div>
+        <p className="nums shrink-0 text-sm text-muted">{saved.length} saved</p>
+      </div>
       <div className="mt-5">
         <CollectionGrid cards={cards} lead={<MyRecipesCard recipes={mine} />} />
         {cards.length ? null : <p className="mt-3 text-sm text-muted">Save a dish, then start a collection.</p>}
       </div>
-      <div className="mt-8 flex items-end justify-between">
+      <div className="mt-8">
         <h2 className="font-display text-3xl">All saved</h2>
-        <Link href="/cookbook" className="nums text-sm text-muted">{saved.length}</Link>
-      </div>
-      <div className="mt-3">
-        <SavedBoard items={saved} collections={cards.map((card) => ({ id: card.id, name: card.name }))} />
+        <div className="mt-3">
+          <SavedBoard items={saved} collections={cards.map((card) => ({ id: card.id, name: card.name }))} />
+        </div>
       </div>
     </div>
   );
