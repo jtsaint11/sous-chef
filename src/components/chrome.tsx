@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   BellIcon,
+  CalendarIcon,
   CloseIcon,
   CookbookIcon,
   GroceryIcon,
@@ -23,6 +24,7 @@ import { RewardHost } from "./reward";
 import { AppearanceToggle } from "./appearance";
 import { Avatar } from "./ui";
 import { ENABLE_MESSAGES } from "@/lib/flags";
+import { CookReminders } from "./cook-reminders";
 
 export function SiteChrome({
   user,
@@ -74,6 +76,7 @@ export function SiteChrome({
           <RailLink href="/explore" active={path.startsWith("/explore")} icon={<SearchIcon size={22} />}>Explore</RailLink>
           <RailLink href="/new" active={path === "/new"} icon={<PlusIcon size={22} />}>Create</RailLink>
           <RailLink href="/cookbook" active={path.startsWith("/cookbook")} icon={<CookbookIcon size={22} filled={path.startsWith("/cookbook")} />}>Cookbook</RailLink>
+          <RailLink href="/week" active={path.startsWith("/week")} icon={<CalendarIcon size={22} />}>This week</RailLink>
           <RailLink href="/grocery" active={path.startsWith("/grocery")} icon={<GroceryIcon size={22} />}>Grocery List</RailLink>
           {ENABLE_MESSAGES ? (
             <RailLink href="/messages" active={path.startsWith("/messages")} icon={<MessageIcon size={22} />}>
@@ -163,6 +166,7 @@ export function SiteChrome({
         </div>
       </nav>
       {menu ? <MobileMenu user={user} profile={profile} path={path} messages={messages} unread={unread} onClose={() => setMenuPath(null)} onHomeClick={onHomeClick} /> : null}
+      <CookReminders signedIn={Boolean(user)} />
       <RewardHost />
     </div>
   );
@@ -264,6 +268,7 @@ function MobileMenu({
           <RailLink href="/explore" active={path.startsWith("/explore")} icon={<SearchIcon size={22} />}>Explore</RailLink>
           <RailLink href="/new" active={path === "/new"} icon={<PlusIcon size={22} />}>Create</RailLink>
           <RailLink href="/cookbook" active={path.startsWith("/cookbook")} icon={<CookbookIcon size={22} filled={path.startsWith("/cookbook")} />}>Cookbook</RailLink>
+          <RailLink href="/week" active={path.startsWith("/week")} icon={<CalendarIcon size={22} />}>This week</RailLink>
           <RailLink href="/grocery" active={path.startsWith("/grocery")} icon={<GroceryIcon size={22} />}>Grocery List</RailLink>
           {ENABLE_MESSAGES ? (
             <RailLink href="/messages" active={path.startsWith("/messages")} icon={<MessageIcon size={22} />}>

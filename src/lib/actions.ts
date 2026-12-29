@@ -8,6 +8,7 @@ import type { SessionUser } from "./types";
 import { withQuickMealTag } from "./cook-time";
 import { enqueueModeration, hideForUser, rejectObviousSpam, scanContent } from "./moderation";
 import { recipeReadable } from "./visibility";
+import { markRecipeCookedThisWeek } from "./weekly-plan";
 
 type Body = Record<string, unknown>;
 
@@ -174,6 +175,7 @@ export async function performAction(user: SessionUser, body: Body) {
   if (type === "startCook") return startCook(user, required(body.recipeId, 80, "Missing the recipe."), text(body.source, 40) || "cook_mode");
   if (type === "progressCook") return progressCook(user, required(body.recipeId, 80, "Missing the recipe."), body.stepIndex);
   if (type === "finishCook") return finishCook(user, required(body.recipeId, 80, "Missing the recipe."), text(body.source, 40) || "cook_mode");
+  if (type === "markCooked") return markCooked(user, body);
   if (type === "setRecipeVisibility") return setRecipeVisibility(user, body);
   if (type === "view") return recordView(user, body);
   if (type === "createCollection") return createCollection(user, required(body.name, 40, "Name the collection."));
@@ -640,6 +642,7 @@ async function createPost(user: SessionUser, body: Body) {
     `${user.displayName} cooked your ${recipe.title}.`,
   );
   const reward = await awardXp(user.id, "plate", 25, `plate:${id}`);
+  await markRecipeCookedThisWeek(user.id, String(recipe.id)).catch(() => undefined);
   return { ok: true, id, ...reward };
 }
 
@@ -806,22 +809,45 @@ async function progressCook(user: SessionUser, recipeId: string, stepIndex: unkn
 }
 
 async function finishCook(user: SessionUser, recipeId: string, source = "cook_mode") {
+  return completeCookEvent(user, recipeId, source);
+}
+
+export async function completeCookEvent(user: SessionUser, recipeId: string, source = "cook_mode") {
   await readableRecipe(user.id, recipeId);
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+  const already = await one<{ id: string }>(
+    `select id from cook_events
+     where user_id = $1 and recipe_id = $2 and completed_at is not null
+       and to_char(completed_at at time zone 'America/New_York', 'YYYY-MM-DD') = $3
+     order by completed_at desc limit 1`,
+    [user.id, recipeId, day],
+  );
   const open = await one<{ id: string }>(
     `select id from cook_events where user_id = $1 and recipe_id = $2 and completed_at is null order by started_at desc limit 1`,
     [user.id, recipeId],
   );
-  if (open) {
+  let id = already?.id ?? "";
+  if (already) {
+    if (open) await sql(`delete from cook_events where id = $1`, [open.id]);
+  } else if (open) {
     await sql(`update cook_events set completed_at = now(), source = $2 where id = $1`, [open.id, source.slice(0, 40) || "cook_mode"]);
+    id = open.id;
   } else {
+    id = crypto.randomUUID();
     await sql(
       `insert into cook_events (id, user_id, recipe_id, completed_at, source, step_index) values ($1,$2,$3,now(),$4,0)`,
-      [crypto.randomUUID(), user.id, recipeId, source.slice(0, 40) || "cook_mode"],
+      [id, user.id, recipeId, source.slice(0, 40) || "cook_mode"],
     );
   }
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
   const reward = await awardXp(user.id, "cookalong", 25, `cookalong:${recipeId}:${day}`, true);
-  return { ok: true, ...reward };
+  return { ok: true, id, ...reward };
+}
+
+async function markCooked(user: SessionUser, body: Body) {
+  const recipeId = required(body.recipeId, 80, "Missing the recipe.");
+  const result = await completeCookEvent(user, recipeId, text(body.source, 40) || "private");
+  await markRecipeCookedThisWeek(user.id, recipeId, result.id);
+  return result;
 }
 
 async function setRecipeVisibility(user: SessionUser, body: Body) {

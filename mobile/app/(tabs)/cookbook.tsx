@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { Play, ShoppingBag } from "lucide-react-native";
+import { CalendarDays, Play, ShoppingBag } from "lucide-react-native";
 import { api, mediaUrl } from "../../src/api";
 import { useTheme, fonts } from "../../src/theme";
 import { useScreenTop } from "../../src/back-button";
@@ -26,6 +26,10 @@ type Saved = {
   tags?: string[];
 };
 type OwnRecipe = { id: string; slug: string; title: string; image: string; video: boolean };
+type WeekPreview = {
+  dinners: { id: string }[];
+  tonight: { recipe: { title: string; slug: string }; servings: number } | null;
+};
 
 const PRESETS = [
   { id: "all", label: "All" },
@@ -47,6 +51,7 @@ export default function CookbookScreen() {
   const [sort, setSort] = useState<"recent" | "fastest">("recent");
   const [error, setError] = useState("");
   const [groceryNote, setGroceryNote] = useState("");
+  const [week, setWeek] = useState<WeekPreview | null>(null);
   const top = useScreenTop();
 
   const load = useCallback(async () => {
@@ -55,6 +60,8 @@ export default function CookbookScreen() {
       setCollections(data.collections);
       setSaved(data.saved);
       setMine(data.mine?.recipes ?? []);
+      const plan = await api<WeekPreview>("/api/mobile/weekly-plan").catch(() => null);
+      setWeek(plan);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign in to open the cookbook.");
@@ -109,9 +116,26 @@ export default function CookbookScreen() {
         </View>
         <Text style={styles.count}>{saved.length} saved</Text>
       </View>
-      <Pressable style={styles.groceryLink} onPress={() => router.push("/grocery")}>
-        <ShoppingBag size={16} color={colors.ink} />
-        <Text style={styles.groceryLinkText}>Grocery List</Text>
+      <View style={styles.headerLinks}>
+        <Pressable style={styles.groceryLink} onPress={() => router.push("/week")}>
+          <CalendarDays size={16} color={colors.ink} />
+          <Text style={styles.groceryLinkText}>This week</Text>
+        </Pressable>
+        <Pressable style={styles.groceryLink} onPress={() => router.push("/grocery")}>
+          <ShoppingBag size={16} color={colors.ink} />
+          <Text style={styles.groceryLinkText}>Grocery List</Text>
+        </Pressable>
+      </View>
+      <Pressable style={styles.weekCard} onPress={() => router.push("/week")}>
+        <Text style={styles.weekKicker}>{week?.tonight ? "Cooking tonight" : "Sunday ritual"}</Text>
+        <Text style={styles.weekTitle}>{week?.tonight ? week.tonight.recipe.title : "Pick three dinners"}</Text>
+        <Text style={styles.weekBody}>
+          {week?.tonight
+            ? "A planned dinner is waiting. Cook it, or mark it quietly when you are done."
+            : week?.dinners.length
+              ? `${week.dinners.length} ${week.dinners.length === 1 ? "dinner" : "dinners"} on this week's plan.`
+              : "Choose three plates from your cookbook and shop once."}
+        </Text>
       </Pressable>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {groceryNote ? <Text style={styles.meta}>{groceryNote}</Text> : null}
@@ -288,8 +312,13 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     tileTitle: { marginTop: 8, paddingHorizontal: 10, fontFamily: fonts.display, fontSize: 18, color: colors.ink },
     cardActions: { marginTop: 8, paddingHorizontal: 10, flexDirection: "row", justifyContent: "space-between" },
     cook: { color: colors.accent, fontWeight: "600", fontSize: 13 },
-    groceryLink: { marginTop: 14, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.chip, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
+    headerLinks: { marginTop: 14, flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    groceryLink: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.chip, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
     groceryLinkText: { color: colors.ink, fontWeight: "700" },
+    weekCard: { marginTop: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, borderRadius: 22, padding: 16 },
+    weekKicker: { color: colors.accent, fontSize: 11, fontWeight: "700", letterSpacing: 1.4, textTransform: "uppercase" },
+    weekTitle: { marginTop: 6, fontFamily: fonts.display, fontSize: 28, color: colors.ink },
+    weekBody: { marginTop: 6, color: colors.muted, fontSize: 14, lineHeight: 20 },
     unsave: { color: colors.muted, fontWeight: "600", fontSize: 13 },
   });
 }
