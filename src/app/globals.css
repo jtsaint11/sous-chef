@@ -157,6 +157,24 @@ h3,
   background: var(--chip);
 }
 
+.auth-screen .field {
+  min-height: 3rem;
+  border-radius: 16px;
+  padding: 0.8rem 1rem;
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.auth-screen textarea.field {
+  min-height: 6.5rem;
+}
+
+.auth-screen .btn {
+  min-height: 3rem;
+  padding: 0.8rem 1.2rem;
+  font-size: 0.9375rem;
+}
+
 .card {
   overflow: hidden;
   border-radius: 20px;
