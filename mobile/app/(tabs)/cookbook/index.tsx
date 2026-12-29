@@ -1,14 +1,15 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { CalendarDays, Play, ShoppingBag } from "lucide-react-native";
-import { api, mediaUrl } from "../../src/api";
-import { useTheme, fonts } from "../../src/theme";
-import { useScreenTop } from "../../src/back-button";
-import { Button } from "../../src/ui";
+import { Play } from "lucide-react-native";
+import { api, mediaUrl } from "../../../src/api";
+import { useTheme, fonts } from "../../../src/theme";
+import { useScreenTop } from "../../../src/back-button";
+import { Button } from "../../../src/ui";
 import { Image } from "expo-image";
-import { OpenBookIcon } from "../../src/save-book";
-import { RecipeThumb } from "../../src/thumb";
+import { OpenBookIcon } from "../../../src/save-book";
+import { RecipeThumb } from "../../../src/thumb";
+import { CookbookTabs } from "../../../src/cookbook-tabs";
 
 type Collection = { id: string; name: string; count: number; covers: string[] };
 type Saved = {
@@ -116,17 +117,8 @@ export default function CookbookScreen() {
         </View>
         <Text style={styles.count}>{saved.length} saved</Text>
       </View>
-      <View style={styles.headerLinks}>
-        <Pressable style={styles.groceryLink} onPress={() => router.push("/week")}>
-          <CalendarDays size={16} color={colors.ink} />
-          <Text style={styles.groceryLinkText}>This week</Text>
-        </Pressable>
-        <Pressable style={styles.groceryLink} onPress={() => router.push("/grocery")}>
-          <ShoppingBag size={16} color={colors.ink} />
-          <Text style={styles.groceryLinkText}>Grocery List</Text>
-        </Pressable>
-      </View>
-      <Pressable style={styles.weekCard} onPress={() => router.push("/week")}>
+      <CookbookTabs current="recipes" />
+      <Pressable style={styles.weekCard} onPress={() => router.push("/cookbook/week")}>
         <Text style={styles.weekKicker}>{week?.tonight ? "Cooking tonight" : "Sunday ritual"}</Text>
         <Text style={styles.weekTitle}>{week?.tonight ? week.tonight.recipe.title : "Pick three dinners"}</Text>
         <Text style={styles.weekBody}>

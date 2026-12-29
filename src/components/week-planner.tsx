@@ -90,12 +90,13 @@ export function WeekPlanner({ initial }: { initial: WeeklyPlan }) {
   return (
     <div className="mx-auto max-w-[720px] pb-4">
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Sunday ritual</p>
-        <h1 className="mt-1 font-display text-4xl tracking-[-0.03em]">Pick three dinners</h1>
+        <h1 className="font-display text-4xl tracking-[-0.03em]">Cookbook</h1>
         <p className="mt-1 font-display text-lg italic text-muted">A quiet plan for the week. Three plates, no more.</p>
         <div className="mt-4">
           <CookbookSwitch current="week" />
         </div>
+        <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Sunday ritual</p>
+        <h2 className="mt-1 font-display text-3xl tracking-[-0.03em]">Pick three dinners</h2>
       </div>
 
       {plan.tonight ? (

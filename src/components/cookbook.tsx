@@ -18,7 +18,7 @@ export function CookbookSwitch({ current }: { current: "cookbook" | "grocery" | 
   return (
     <div className="flex max-w-full flex-wrap rounded-full bg-chip p-0.5 text-sm">
       <Link href="/cookbook" className={`rounded-full px-3 py-1.5 ${current === "cookbook" ? "bg-paper font-semibold text-ink" : "text-muted"}`}>
-        Cookbook
+        Recipes
       </Link>
       <Link href="/week" className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 ${current === "week" ? "bg-paper font-semibold text-ink" : "text-muted"}`}>
         <CalendarIcon size={14} />
@@ -26,7 +26,7 @@ export function CookbookSwitch({ current }: { current: "cookbook" | "grocery" | 
       </Link>
       <Link href="/grocery" className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 ${current === "grocery" ? "bg-paper font-semibold text-ink" : "text-muted"}`}>
         <GroceryIcon size={14} />
-        Grocery List
+        Grocery
       </Link>
     </div>
   );
