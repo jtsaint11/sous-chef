@@ -3,8 +3,8 @@ import { one, sql } from "./db";
 import { prepareDb } from "./auth";
 import { asFlag, asIso, asNum, asRole } from "./format";
 import { bustMedia, looksLikeVideo, mediaKey, posterPath } from "./media-url";
-import { rankFeed } from "./rank";
-import { attachGallery, loadSignals } from "./social";
+import { attachGallery } from "./social";
+import { notHiddenAuthor, notHiddenFor, recipeIsPublic } from "./visibility";
 import type {
   ChallengeEntry,
   Comment,
@@ -147,13 +147,16 @@ async function withStepMedia<T extends { kind: "post" | "recipe"; id: string; im
   });
 }
 
-export async function getFeed(mode: "foryou" | "following" | "explore", viewerId: string, limit = 30) {
+export async function getFeed(mode: "foryou" | "curated" | "following" | "explore", viewerId: string, limit = 30) {
   await prepareDb();
   const viewer = viewerId || "";
+  const curated = mode === "foryou" || mode === "curated";
   const scope =
     mode === "following"
       ? "u.id in (select following_id from follows where follower_id = $1)"
       : "true";
+  const recipePublic = `${recipeIsPublic("r")} and ${notHiddenFor("$1", "recipe", "r.id")} and ${notHiddenAuthor("$1", "u.id")}`;
+  const postPublic = `(p.recipe_id is null or ${recipeIsPublic("r")}) and ${notHiddenFor("$1", "post", "p.id")} and ${notHiddenAuthor("$1", "u.id")}`;
   const rows = await sql<Record<string, unknown>>(
     `select * from (
       select
@@ -202,7 +205,7 @@ export async function getFeed(mode: "foryou" | "following" | "explore", viewerId
       left join recipes r on r.id = p.recipe_id
       left join recipes parent on parent.id = r.forked_from_id
       left join users pu on pu.id = parent.author_id
-      where ${scope} and ${notBlocked("u.id")}
+      where ${scope} and ${notBlocked("u.id")} and ${postPublic}
       union all
       select
         'recipe'::text,
@@ -249,23 +252,41 @@ export async function getFeed(mode: "foryou" | "following" | "explore", viewerId
       join users u on u.id = r.author_id
       left join recipes parent on parent.id = r.forked_from_id
       left join users pu on pu.id = parent.author_id
-      where ${scope} and ${notBlocked("u.id")}
+      where ${scope} and ${notBlocked("u.id")} and ${recipePublic}
     ) feed
     order by created_at desc
     limit $2`,
-    [viewer, mode === "foryou" ? Math.max(limit, 48) : limit],
+    [viewer, curated ? Math.max(limit, 48) : limit],
   );
   const mapped = await withStepMedia(await attachGallery(rows.map(mapFeed)));
-  if (mode !== "foryou" || !viewer) {
+  if (!curated) {
     return mapped.slice(0, limit).map((item) => ({ ...item, tags: item.tags.slice(0, 3) }));
   }
-  const signals = await loadSignals(viewer);
-  const ranked = rankFeed(mapped, signals);
-  const byKey = new Map(mapped.map((item) => [`${item.kind}:${item.id}`, item]));
-  return ranked.slice(0, limit).map((item) => {
-    const full = byKey.get(`${item.kind}:${item.id}`)!;
-    return { ...full, reason: item.reason, tags: full.tags.slice(0, 3) };
-  });
+  const curatedRows = await sql<{ id: string; curated_order: number | null; is_curated: boolean; cover_url: string; steps: number }>(
+    `select r.id, r.curated_order, r.is_curated, r.cover_url,
+        (select count(*)::int from steps s where s.recipe_id = r.id) as steps
+     from recipes r
+     where r.id = any($1::text[])`,
+    [mapped.filter((item) => item.kind === "recipe").map((item) => item.id)],
+  );
+  const meta = new Map(curatedRows.map((row) => [row.id, row]));
+  const ranked = [...mapped].sort((a, b) => curatedScore(b, meta) - curatedScore(a, meta) || b.createdAt.localeCompare(a.createdAt));
+  return ranked.slice(0, limit).map((item) => ({
+    ...item,
+    reason: item.kind === "recipe" && meta.get(item.id)?.is_curated ? "Featured in the kitchen" : "From the curated table",
+    tags: item.tags.slice(0, 3),
+  }));
+}
+
+function curatedScore(
+  item: { kind: "post" | "recipe"; id: string; image: string },
+  meta: Map<string, { curated_order: number | null; is_curated: boolean; cover_url: string; steps: number }>,
+) {
+  if (item.kind !== "recipe") return 10;
+  const row = meta.get(item.id);
+  if (row?.is_curated) return 1000 - (row.curated_order ?? 99);
+  const quality = Boolean(item.image) && (row?.steps ?? 0) > 0 ? 40 : 0;
+  return 20 + quality;
 }
 
 export type FollowPerson = {
@@ -410,6 +431,18 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
   );
   if (!row) return null;
   if (viewerId && asFlag(row.blocked_me)) return { hidden: true as const };
+  const visibility = row.visibility === "private" ? "private" : "public";
+  const hidden = asFlag(row.hidden) || row.moderation_status === "removed";
+  const queued = row.moderation_status === "queued";
+  const isAuthor = viewer?.id === String(row.author_id);
+  if ((visibility === "private" || hidden || queued) && !isAuthor) return null;
+  if (viewerId && !isAuthor) {
+    const reported = await one(
+      `select 1 as ok from hidden_for where user_id = $1 and ((target_type = 'recipe' and target_id = $2) or (target_type = 'user' and target_id = $3))`,
+      [viewerId, String(row.id), String(row.author_id)],
+    );
+    if (reported) return { hidden: true as const };
+  }
   const id = String(row.id);
   const [ingredients, steps, clipRows, tags, lineage, remixRows, cooked, comments, entered] = await Promise.all([
     sql<Record<string, unknown>>(
@@ -440,7 +473,7 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
     sql<Record<string, unknown>>(
       `select r.id, r.slug, r.title, r.cover_url, r.image_alt, u.username, u.display_name
        from recipes r join users u on u.id = r.author_id
-       where r.forked_from_id = $2 and ${notBlocked("u.id")}
+       where r.forked_from_id = $2 and ${recipeIsPublic("r")} and ${notBlocked("u.id")}
        order by r.created_at desc
        limit 24`,
       [viewerId, id],
@@ -549,8 +582,13 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
     bookmarked: asFlag(row.bookmarked),
     following: asFlag(row.following),
     blockedByMe: asFlag(row.blocked_by_me),
-    isAuthor: viewer?.id === String(row.author_id),
+    isAuthor,
     entered: Boolean(entered),
+    visibility,
+    imported: asFlag(row.imported),
+    sourceUrl: String(row.source_url ?? ""),
+    sourceCreatorName: String(row.source_creator_name ?? ""),
+    sourcePlatform: String(row.source_platform ?? ""),
   };
 }
 
@@ -623,7 +661,7 @@ export async function getProfile(username: string, viewer: SessionUser | null) {
     `select u.*,
         (select count(*)::int from follows f where f.following_id = u.id) as followers,
         (select count(*)::int from follows f where f.follower_id = u.id) as following_count,
-        (select count(*)::int from recipes r where r.author_id = u.id) as recipe_count,
+        (select count(*)::int from recipes r where r.author_id = u.id and (u.id = $2 or ${recipeIsPublic("r")})) as recipe_count,
         (select count(*)::int from posts p where p.author_id = u.id) as cooked_count,
         (
           (select count(*)::int from likes l join recipes r on l.target_type = 'recipe' and l.target_id = r.id where r.author_id = u.id)
@@ -657,8 +695,8 @@ export async function getProfile(username: string, viewer: SessionUser | null) {
                 )
                 or cover_url ~* '\\.(mp4|mov|m4v|webm|3gp)$'
               ) as cover_video
-           from recipes where author_id = $1 order by created_at desc limit 40`,
-          [id],
+           from recipes where author_id = $1 and ($2 = $1 or ${recipeIsPublic("recipes")}) order by created_at desc limit 40`,
+          [id, viewerId],
         ),
         sql<Record<string, unknown>>(
           `select p.id, p.notes, p.photo_url, p.image_alt, p.created_at, u.username, u.display_name, u.hue, u.neighborhood
@@ -887,6 +925,7 @@ export async function listRecipeChoices() {
   const rows = await sql<Record<string, unknown>>(
     `select r.id, r.slug, r.title, u.display_name
      from recipes r join users u on u.id = r.author_id
+     where ${recipeIsPublic("r")}
      order by r.created_at desc
      limit 80`,
   );
@@ -924,6 +963,7 @@ export async function getStories(viewerId: string): Promise<StoryCook[]> {
        union all
        select r.author_id, 'recipe'::text, r.id, r.cover_url, r.image_alt, r.title, r.created_at, r.slug
        from recipes r
+       where ${recipeIsPublic("r")}
      ) item
      join users u on u.id = item.author_id
      left join story_seen s on s.viewer_id = $1 and s.author_id = u.id
@@ -994,7 +1034,7 @@ export async function getRail(viewerId: string): Promise<Rail> {
     sql<Record<string, unknown>>(
       `select r.slug, r.title, r.cover_url as image, u.username
        from recipes r join users u on u.id = r.author_id
-       where r.forked_from_id is not null and ${notBlocked("u.id")}
+       where r.forked_from_id is not null and ${recipeIsPublic("r")} and ${notBlocked("u.id")}
        order by r.created_at desc
        limit 4`,
       [viewer],

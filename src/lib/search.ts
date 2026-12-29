@@ -2,6 +2,7 @@ import { prepareDb } from "./auth";
 import { sql } from "./db";
 import { asFlag, asNum } from "./format";
 import { getSuggested } from "./data";
+import { notHiddenAuthor, notHiddenFor, recipeIsPublic } from "./visibility";
 
 export type SearchRecipe = {
   kind: "recipe" | "post";
@@ -50,7 +51,7 @@ export type SearchResult = {
 const SUGGESTIONS = ["citrus", "weeknight", "shrimp", "chicken", "salad", "pasta"];
 
 export const DISCOVERY_VIBES: DiscoveryVibe[] = [
-  { id: "foryou", label: "For You" },
+  { id: "curated", label: "Curated" },
   { id: "trending", label: "Trending" },
   { id: "quick", label: "Quick" },
   { id: "pasta", label: "Pasta" },
@@ -66,12 +67,13 @@ export async function searchKitchen(
   raw: string,
   viewerId: string,
   scope: "all" | "recipes" | "people" = "all",
-  vibe = "foryou",
+  vibe = "curated",
 ): Promise<SearchResult> {
   await prepareDb();
   const query = raw.trim().slice(0, 80);
   const viewer = viewerId || "";
-  const selected = VIBE_IDS.has(vibe) ? vibe : "foryou";
+  const normalized = vibe === "foryou" ? "curated" : vibe;
+  const selected = VIBE_IDS.has(normalized) ? normalized : "curated";
   if (!query) {
     const [suggested, discover] = await Promise.all([getSuggested(viewer), discoverKitchen(viewer, selected)]);
     const suggestedPeople = await peopleByUsernames(
@@ -133,6 +135,9 @@ async function searchRecipes(like: string, prefix: string, exact: string, viewer
         from recipes r
         join users u on u.id = r.author_id
         where ${visible("u.id")}
+          and ${recipeIsPublic("r")}
+          and ${notHiddenFor("$1", "recipe", "r.id")}
+          and ${notHiddenAuthor("$1", "u.id")}
           and (
             lower(r.title) like $2
             or lower(r.description) like $2
@@ -161,6 +166,9 @@ async function searchRecipes(like: string, prefix: string, exact: string, viewer
         join users u on u.id = p.author_id
         left join recipes r on r.id = p.recipe_id
         where ${visible("u.id")}
+          and (r.id is null or ${recipeIsPublic("r")})
+          and ${notHiddenFor("$1", "post", "p.id")}
+          and ${notHiddenAuthor("$1", "u.id")}
           and (
             lower(coalesce(p.notes, '')) like $2
             or lower(coalesce(r.title, '')) like $2
@@ -193,6 +201,9 @@ async function discoverKitchen(viewer: string, vibe: string) {
         from recipes r
         join users u on u.id = r.author_id
         where ${visible("u.id")}
+          and ${recipeIsPublic("r")}
+          and ${notHiddenFor("$1", "recipe", "r.id")}
+          and ${notHiddenAuthor("$1", "u.id")}
         union all
         select 'post' as kind, p.id, r.slug, coalesce(r.title, 'Cooked dish') as title, p.photo_url as image,
           (
@@ -213,6 +224,9 @@ async function discoverKitchen(viewer: string, vibe: string) {
         join users u on u.id = p.author_id
         left join recipes r on r.id = p.recipe_id
         where ${visible("u.id")}
+          and (r.id is null or ${recipeIsPublic("r")})
+          and ${notHiddenFor("$1", "post", "p.id")}
+          and ${notHiddenAuthor("$1", "u.id")}
       ) hits
       where coalesce(image, '') <> ''
       order by created_at desc
@@ -229,7 +243,7 @@ async function discoverKitchen(viewer: string, vibe: string) {
   const ranked =
     vibe === "trending"
       ? [...matched].sort((a, b) => b.likes + b.saves * 2 - (a.likes + a.saves * 2) || b.createdAt.localeCompare(a.createdAt))
-      : vibe === "foryou"
+      : vibe === "curated"
         ? mixDiscovery(matched)
         : matched;
   return ranked.slice(0, 36).map((item) => ({
@@ -292,7 +306,7 @@ function mapRecipe(row: Record<string, unknown>): SearchRecipe {
 async function searchPeople(like: string, prefix: string, viewer: string) {
   const rows = await sql<Record<string, unknown>>(
     `select u.username, u.display_name, u.first_name, u.last_name, u.bio, u.avatar_url, u.hue,
-        (select count(*)::int from recipes r where r.author_id = u.id) as recipe_count,
+        (select count(*)::int from recipes r where r.author_id = u.id and ${recipeIsPublic("r")}) as recipe_count,
         (select count(*)::int from follows f where f.following_id = u.id) as follower_count,
         exists(select 1 from follows f where f.follower_id = $1 and f.following_id = u.id) as following,
         (u.id = $1) as is_self,
@@ -324,7 +338,7 @@ async function peopleByUsernames(usernames: string[], viewer: string) {
   const placeholders = usernames.map((_, index) => `$${index + 2}`).join(", ");
   const rows = await sql<Record<string, unknown>>(
     `select u.username, u.display_name, u.first_name, u.last_name, u.bio, u.avatar_url, u.hue,
-        (select count(*)::int from recipes r where r.author_id = u.id) as recipe_count,
+        (select count(*)::int from recipes r where r.author_id = u.id and ${recipeIsPublic("r")}) as recipe_count,
         (select count(*)::int from follows f where f.following_id = u.id) as follower_count,
         exists(select 1 from follows f where f.follower_id = $1 and f.following_id = u.id) as following,
         (u.id = $1) as is_self

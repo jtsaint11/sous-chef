@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { BackLink } from "@/components/back-link";
 import { Photo } from "@/components/ui";
+import { TypeCover } from "@/components/type-cover";
 import { getCurrentUser } from "@/lib/auth";
 import { listOwnRecipes } from "@/lib/social";
 
@@ -36,9 +37,9 @@ async function Mine() {
       ) : (
         <ul className="mt-5 grid grid-cols-3 gap-px bg-line">
           {recipes.map((recipe) => (
-            <li key={recipe.id} className="bg-white">
-              <Link href={`/recipes/${recipe.slug}`} className="block">
-                <Photo src={recipe.image} alt={recipe.imageAlt} video={recipe.video} className="aspect-square" />
+            <li key={recipe.id} className="bg-paper">
+              <Link href={`/recipes/${recipe.slug}`} className="block aspect-square overflow-hidden">
+                {recipe.image ? <Photo src={recipe.image} alt={recipe.imageAlt} video={recipe.video} className="h-full w-full" /> : <TypeCover title={recipe.title} className="h-full px-3 py-3" />}
               </Link>
             </li>
           ))}

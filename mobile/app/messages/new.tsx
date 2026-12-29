@@ -4,6 +4,7 @@ import { Text, View } from "react-native";
 import { api } from "../../src/api";
 import { BackButton, useScreenTop } from "../../src/back-button";
 import { ThreadView, type ThreadPerson } from "../../src/thread-view";
+import { ENABLE_MESSAGES } from "../../src/flags";
 import { useTheme } from "../../src/theme";
 
 export default function NewThreadScreen() {
@@ -13,6 +14,10 @@ export default function NewThreadScreen() {
   const top = useScreenTop();
   const [person, setPerson] = useState<ThreadPerson | null>(null);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!ENABLE_MESSAGES) router.replace("/");
+  }, [router]);
 
   useEffect(() => {
     if (!to) return;

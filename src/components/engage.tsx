@@ -170,11 +170,11 @@ export function CommentForm({
 }
 
 const REASONS = [
+  ["copyright", "Copyright / Attribution"],
+  ["unsafe", "Unsafe cooking advice"],
   ["spam", "Spam"],
-  ["harassment", "Harassment"],
-  ["misleading", "Misleading or unsafe cooking info"],
-  ["attribution", "Missing credit"],
-  ["other", "Something else"],
+  ["inappropriate", "Inappropriate"],
+  ["other", "Other"],
 ] as const;
 
 export function ReportButton({
@@ -204,6 +204,7 @@ export function ReportButton({
     try {
       await act({ type: "report", targetType, targetId, reason, details });
       setDone(true);
+      router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send the report.");
     } finally {

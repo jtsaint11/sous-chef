@@ -39,7 +39,11 @@ export default function MyRecipesScreen() {
         <View style={styles.grid}>
           {(recipes ?? []).map((recipe) => (
             <Pressable key={recipe.id} style={styles.tile} onPress={() => router.push(`/recipe/${recipe.slug}`)}>
-              <RecipeThumb uri={recipe.image} video={recipe.video} style={styles.image} />
+              {recipe.image ? <RecipeThumb uri={recipe.image} video={recipe.video} style={styles.image} /> : (
+                <View style={[styles.image, { justifyContent: "flex-end", padding: 8, backgroundColor: colors.chip }]}>
+                  <Text style={{ fontFamily: fonts.display, color: colors.ink }} numberOfLines={3}>{recipe.title}</Text>
+                </View>
+              )}
             </Pressable>
           ))}
         </View>

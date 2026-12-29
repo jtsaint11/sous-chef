@@ -4,6 +4,7 @@ import { Text, View } from "react-native";
 import { api } from "../../src/api";
 import { BackButton, useScreenTop } from "../../src/back-button";
 import { ThreadView, type ThreadPerson } from "../../src/thread-view";
+import { ENABLE_MESSAGES } from "../../src/flags";
 import { useTheme } from "../../src/theme";
 
 type Share = { type: "recipe" | "post"; id: string; title: string; image: string; href: string; minutes: number; author: string };
@@ -17,6 +18,10 @@ export default function ThreadScreen() {
   const top = useScreenTop();
   const [thread, setThread] = useState<Thread | null>(null);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!ENABLE_MESSAGES) router.replace("/");
+  }, [router]);
 
   useEffect(() => {
     if (!id || id === "new") return;

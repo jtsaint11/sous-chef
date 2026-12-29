@@ -12,6 +12,7 @@ import { useSession } from "../../src/session";
 import { useLightStatusBar } from "../../src/theme";
 import { Avatar } from "../../src/ui";
 import { claimPlayer, preparePlayer, registerPlayer } from "../../src/video-player";
+import { ENABLE_BITES } from "../../src/flags";
 
 function ago(iso: string) {
   const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -23,6 +24,10 @@ function ago(iso: string) {
 export default function BiteViewerScreen() {
   const { username } = useLocalSearchParams<{ username: string }>();
   const router = useRouter();
+  if (!ENABLE_BITES) {
+    router.replace("/");
+    return null;
+  }
   const top = useScreenTop(8);
   const { user } = useSession();
   const [groups, setGroups] = useState<BiteGroup[]>([]);

@@ -14,6 +14,7 @@ import { LikeHat, likeHaptic } from "../../src/like-hat";
 import { SaveBook, saveHaptic } from "../../src/save-book";
 import { prefetchRecipeMedia } from "../../src/video-cache";
 import { RemixAttribution, RemixButton, RemixList } from "../../src/remix";
+import { Linking } from "react-native";
 
 export default function RecipeScreen() {
   const { colors } = useTheme();
@@ -70,9 +71,10 @@ export default function RecipeScreen() {
     await load();
   }
 
-  async function report() {
+  async function report(reason: string) {
     if (!recipe) return;
-    await api("/api/mobile/report", { method: "POST", body: JSON.stringify({ targetType: "recipe", targetId: recipe.id, reason: "other" }) });
+    await api("/api/mobile/report", { method: "POST", body: JSON.stringify({ targetType: "recipe", targetId: recipe.id, reason }) });
+    router.back();
   }
 
   async function block() {
@@ -90,7 +92,7 @@ export default function RecipeScreen() {
     );
   }
 
-  const slides = recipe.media.length ? recipe.media : [{ url: recipe.image, kind: "image" as const }];
+  const slides = recipe.media.length ? recipe.media : recipe.image ? [{ url: recipe.image, kind: "image" as const }] : [];
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={[styles.content, { paddingTop: top }]}>
@@ -101,19 +103,46 @@ export default function RecipeScreen() {
         <Avatar name={recipe.author.displayName} uri={recipe.author.avatarUrl} />
         <Text style={styles.author}>{recipe.author.displayName}</Text>
       </Pressable>
-      <ScrollView
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        scrollEventThrottle={16}
-        onScroll={(event) => setIndex(Math.round(event.nativeEvent.contentOffset.x / Math.max(1, width - 32)))}
-      >
-        {slides.map((slide, slideIndex) => (
-          <View key={`${slide.url}-${slideIndex}`} style={{ width: width - 32 }}>
-            <SlideView slide={slide} active={slideIndex === index} warm={Math.abs(slideIndex - index) <= 1} />
-          </View>
-        ))}
-      </ScrollView>
+      {slides.length ? (
+        <ScrollView
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onScroll={(event) => setIndex(Math.round(event.nativeEvent.contentOffset.x / Math.max(1, width - 32)))}
+        >
+          {slides.map((slide, slideIndex) => (
+            <View key={`${slide.url}-${slideIndex}`} style={{ width: width - 32 }}>
+              <SlideView slide={slide} active={slideIndex === index} warm={Math.abs(slideIndex - index) <= 1} />
+            </View>
+          ))}
+        </ScrollView>
+      ) : (
+        <View style={{ minHeight: 280, justifyContent: "flex-end", backgroundColor: colors.chip, padding: 20, borderRadius: 16 }}>
+          <Text style={styles.kicker}>{recipe.visibility === "private" ? "Private recipe" : "Recipe"}</Text>
+          <Text style={styles.title}>{recipe.title}</Text>
+        </View>
+      )}
+      {recipe.sourceUrl || recipe.sourceCreatorName || recipe.sourcePlatform ? (
+        <Pressable onPress={() => recipe.sourceUrl ? void Linking.openURL(recipe.sourceUrl) : undefined}>
+          <Text style={styles.meta}>
+            Originally from {recipe.sourceCreatorName || recipe.sourcePlatform || "the source"}
+            {recipe.sourceUrl ? " · View original" : ""}
+          </Text>
+        </Pressable>
+      ) : null}
+      {recipe.isAuthor ? (
+        <Button
+          label={recipe.visibility === "private" ? "Make public" : "Keep private"}
+          tone="ghost"
+          onPress={() => {
+            void api(`/api/mobile/recipes/${recipe.slug}`, {
+              method: "PATCH",
+              body: JSON.stringify({ visibility: recipe.visibility === "private" ? "public" : "private" }),
+            }).then(() => load());
+          }}
+        />
+      ) : null}
       <Text style={styles.headnote}>{recipe.description}</Text>
       <Text style={styles.meta}>{recipe.prep} min prep · {recipe.cook} min cook · {recipe.servings} servings</Text>
       {recipe.parent ? <RemixAttribution slug={recipe.parent.slug} title={recipe.parent.title} username={recipe.parent.username} /> : null}
@@ -131,7 +160,11 @@ export default function RecipeScreen() {
       </View>
       {recipe.isAuthor ? <Button label="Edit recipe" tone="ghost" onPress={() => router.push(`/recipe/${recipe.slug}/edit`)} /> : (
         <View style={styles.actions}>
-          <Button label="Report" tone="ghost" onPress={() => void report()} />
+          <Button label="Copyright" tone="ghost" onPress={() => void report("copyright")} />
+          <Button label="Unsafe advice" tone="ghost" onPress={() => void report("unsafe")} />
+          <Button label="Spam" tone="ghost" onPress={() => void report("spam")} />
+          <Button label="Inappropriate" tone="ghost" onPress={() => void report("inappropriate")} />
+          <Button label="Other" tone="ghost" onPress={() => void report("other")} />
           <Button label={recipe.blockedByMe ? "Unblock" : "Block"} tone="ghost" onPress={() => void block()} />
         </View>
       )}

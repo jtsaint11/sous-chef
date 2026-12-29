@@ -51,7 +51,7 @@ export function emptyEdits(): MediaEdits {
     vignette: 0,
     trimStart: 0,
     trimEnd: 0,
-    muted: false,
+    muted: true,
     coverSec: 0,
   };
 }
@@ -88,7 +88,7 @@ export function parseEdits(value: unknown): MediaEdits | null {
     vignette: clamp(Number(input.vignette ?? 0), 0, 100),
     trimStart: Math.max(0, Number(input.trimStart ?? 0) || 0),
     trimEnd: Math.max(0, Number(input.trimEnd ?? 0) || 0),
-    muted: input.muted === true,
+    muted: input.muted !== false,
     coverSec: Math.max(0, Number(input.coverSec ?? 0) || 0),
   };
 }

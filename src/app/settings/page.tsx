@@ -36,8 +36,11 @@ export default async function Page() {
         <Link href="/privacy" className="block px-4 py-3.5 font-semibold" style={{ borderBottom: "1px solid var(--hairline)" }}>
           Privacy
         </Link>
-        <Link href="/terms" className="block px-4 py-3.5 font-semibold">
+        <Link href="/terms" className="block px-4 py-3.5 font-semibold" style={{ borderBottom: "1px solid var(--hairline)" }}>
           Terms
+        </Link>
+        <Link href="/claim" className="block px-4 py-3.5 font-semibold">
+          Claim a recipe
         </Link>
       </div>
 

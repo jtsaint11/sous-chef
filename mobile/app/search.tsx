@@ -42,7 +42,7 @@ type Result = {
 };
 
 const FALLBACK_VIBES: Vibe[] = [
-  { id: "foryou", label: "For You" },
+  { id: "curated", label: "Curated" },
   { id: "trending", label: "Trending" },
   { id: "quick", label: "Quick" },
   { id: "pasta", label: "Pasta" },
@@ -59,7 +59,7 @@ export default function SearchScreen() {
   const top = useScreenTop();
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<"all" | "recipes" | "people">("all");
-  const [vibe, setVibe] = useState("foryou");
+  const [vibe, setVibe] = useState("curated");
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
   const searching = query.trim().length > 0;

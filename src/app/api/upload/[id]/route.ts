@@ -57,7 +57,7 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
   try {
     assertSameOrigin(_req);
     const finished = await readFinish(_req);
-    const edits = parseEdits(finished.edits);
+    const edits = parseEdits(finished.edits) ?? parseEdits({ muted: true });
     const user = await getCurrentUser();
     if (!user) throw new HttpError(401, "Sign in first.");
     const { id } = await ctx.params;

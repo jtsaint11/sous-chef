@@ -8,6 +8,7 @@ import { useSession } from "../../src/session";
 import { useTheme, fonts } from "../../src/theme";
 import { useScreenTop } from "../../src/back-button";
 import { Avatar, Button } from "../../src/ui";
+import { ENABLE_MESSAGES } from "../../src/flags";
 
 type Thread = {
   id: string;
@@ -42,6 +43,10 @@ export default function MessagesScreen() {
   const router = useRouter();
   const { user } = useSession();
   const top = useScreenTop();
+  if (!ENABLE_MESSAGES) {
+    router.replace("/");
+    return null;
+  }
   const [threads, setThreads] = useState<Thread[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [source, setSource] = useState<"following" | "suggested">("suggested");

@@ -41,6 +41,11 @@ export type RecipeDraft = {
   attribution: { username: string; title: string; slug: string } | null;
   media?: { url: string; kind: "image" | "video" }[];
   slug?: string;
+  visibility?: "public" | "private";
+  imported?: boolean;
+  sourceUrl?: string;
+  sourceCreatorName?: string;
+  sourcePlatform?: string;
 };
 
 const AMOUNTS = ["¼", "½", "¾", "1", "1½", "2", "3", "4"];
@@ -203,6 +208,13 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
   const [ingredientQuery, setIngredientQuery] = useState("");
   const [pantryTab, setPantryTab] = useState<(typeof CATALOG_TABS)[number]["id"]>("popular");
   const [stepDraft, setStepDraft] = useState("");
+  const [aiParsed, setAiParsed] = useState(false);
+  const [quantitiesConfirmed, setQuantitiesConfirmed] = useState(false);
+  const [imported, setImported] = useState(Boolean(draft.imported));
+  const [visibility, setVisibility] = useState<"public" | "private">(draft.visibility ?? (draft.imported ? "private" : "public"));
+  const [sourceUrl, setSourceUrl] = useState(draft.sourceUrl ?? "");
+  const [sourceCreatorName, setSourceCreatorName] = useState(draft.sourceCreatorName ?? "");
+  const [sourcePlatform, setSourcePlatform] = useState(draft.sourcePlatform ?? "");
 
   function nextId(prefix: string) {
     seq.current += 1;
@@ -341,6 +353,8 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
     const ingredientCount = recipe.ingredients.length;
     const stepCount = recipe.steps.length;
     setOrganized(`Organized: ${recipe.title || "recipe"}, ${ingredientCount} ingredients, ${stepCount} steps${source === "ai" ? "" : ""}`);
+    setAiParsed(true);
+    setQuantitiesConfirmed(false);
     setError("");
   }
 
@@ -361,7 +375,8 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
 
   const namedIngredients = ingredients.filter((item) => item.name.trim());
   const readySteps = steps.filter((step) => step.body.trim());
-  const ready = title.trim().length >= 3 && slides.length > 0 && namedIngredients.length > 0 && readySteps.length > 0;
+  const photoOptional = visibility === "private" || imported;
+  const ready = title.trim().length >= 3 && (slides.length > 0 || photoOptional) && namedIngredients.length > 0 && readySteps.length > 0 && (!aiParsed || quantitiesConfirmed);
   const stepIndex = section === "basics" ? 0 : section === "ingredients" ? 1 : 2;
   const stepReady = [title.trim().length >= 3 || slides.length > 0, namedIngredients.length > 0, readySteps.length > 0];
   const publishLabel = pending ? "Saving…" : editing ? "Save Changes" : draft.forkedFromId ? "Publish Remix" : "Publish Recipe";
@@ -374,7 +389,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!ready) {
-      setError("Add a title, a cover, at least one ingredient, and one step.");
+      setError(aiParsed && !quantitiesConfirmed ? "Confirm the quantities before saving." : photoOptional ? "Add a title, at least one ingredient, and one step." : "Add a title, a cover, at least one ingredient, and one step.");
       return;
     }
     setPending(true);
@@ -397,6 +412,13 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
         ingredients: namedIngredients.map(({ amount, unit, name, note }) => ({ amount, unit, name, note })),
         steps: readySteps.map((step) => ({ body: step.body, timerSeconds: timerSeconds(step), clips: step.clips, videoUrl: step.clips[0]?.url ?? "" })),
         forkedFromId: draft.forkedFromId,
+        visibility,
+        imported,
+        sourceUrl,
+        sourceCreatorName,
+        sourcePlatform,
+        aiParsed,
+        quantitiesConfirmed,
       })) as { slug?: string };
       router.push(result.slug ? `/recipes/${result.slug}` : "/");
       router.refresh();
@@ -480,7 +502,14 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
           {socialOpen ? (
             <div className="mt-3">
               <SocialImportPanel
-                onOrganize={(recipe, source) => applyOrganized(recipe, source, recipe.difficulty)}
+                onOrganize={(recipe, source, meta) => {
+                  applyOrganized(recipe, source, recipe.difficulty);
+                  setImported(true);
+                  setVisibility("private");
+                  setSourceUrl(meta?.sourceUrl ?? "");
+                  setSourceCreatorName(meta?.sourceCreatorName ?? "");
+                  setSourcePlatform(meta?.sourcePlatform ?? "");
+                }}
                 onUseNotes={() => {
                   setSocialOpen(false);
                   setNotesOpen(true);
@@ -510,7 +539,20 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
         <SectionEyebrow icon={<PlayIcon size={14} />} label="Photos & Video" hint={slides.length ? `${slides.length} added` : "Cover first"} />
         <div className="rounded-[20px] bg-paper p-3">
           <MediaPicker slides={slides} onChange={setSlides} />
+          {photoOptional ? <p className="mt-2 text-sm text-muted">Private imports can save without a photo. A warm type cover is used until you add one.</p> : null}
         </div>
+      </section>
+
+      <section className="rounded-[20px] border border-line bg-paper px-4 py-3">
+        <p className="text-sm font-semibold">{visibility === "private" ? "Private in your Cookbook" : "Public recipe"}</p>
+        <p className="mt-1 text-sm text-muted">
+          {imported
+            ? "Imports default to private in your Cookbook. Only you can open this recipe until you share it."
+            : "Public recipes can appear on Home, Search, and your profile. Private recipes stay in your Cookbook."}
+        </p>
+        <button type="button" className="btn btn-ghost mt-3" onClick={() => setVisibility((value) => (value === "private" ? "public" : "private"))}>
+          {visibility === "private" ? "Make public" : "Keep private"}
+        </button>
       </section>
 
       <section>
@@ -870,6 +912,26 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
           <PlusIcon size={22} /> Add Step
         </button>
       </section>
+
+      {aiParsed ? (
+        <section className="rounded-[20px] border border-line bg-paper px-4 py-4">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Confirm quantities</p>
+          <h2 className="mt-1 font-display text-2xl">Check the parsed amounts</h2>
+          <p className="mt-1 text-sm text-muted">Parsed recipes can mix up 1 tbsp and 1 tsp. Confirm every amount, unit, and food-safety step before saving.</p>
+          <ul className="mt-3 space-y-1.5 text-sm">
+            {namedIngredients.map((item) => (
+              <li key={item.id}>
+                <span className="font-semibold text-terra">{[item.amount, item.unit].filter(Boolean).join(" ") || "No amount"}</span>
+                {" "}{item.name}{item.note ? ` · ${item.note}` : ""}
+              </li>
+            ))}
+          </ul>
+          <label className="mt-4 flex items-start gap-2 text-sm font-semibold">
+            <input type="checkbox" className="mt-1" checked={quantitiesConfirmed} onChange={(event) => setQuantitiesConfirmed(event.target.checked)} />
+            I&apos;ve checked the quantities
+          </label>
+        </section>
+      ) : null}
 
       <div className="h-16" aria-hidden />
       <div className="sticky -bottom-6 z-30 -mx-4 bg-bg px-4 py-2 after:absolute after:inset-x-0 after:top-full after:h-10 after:bg-bg md:bottom-0 md:mx-0 md:rounded-[22px] md:px-3 md:after:hidden relative">

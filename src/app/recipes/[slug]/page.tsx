@@ -12,6 +12,9 @@ import { RecipeSection } from "@/components/recipe-section";
 import { StepClipStrip } from "@/components/step-clip";
 import { stepClips } from "@/lib/step-clips";
 import { AuthorLine, Photo } from "@/components/ui";
+import { TypeCover } from "@/components/type-cover";
+import { PrivacyToggle } from "@/components/privacy-toggle";
+import { ClaimForm } from "@/components/claim-form";
 import { getCurrentUser } from "@/lib/auth";
 import { getChallenge, getRecipe } from "@/lib/data";
 import { ago, clock, minutesLabel } from "@/lib/format";
@@ -83,8 +86,23 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
         </div>
       </div>
       <div className="-mx-4 mt-5 overflow-hidden border-y border-line md:mx-0 md:border">
-        <Carousel slides={recipe.media} label={recipe.title} />
+        {recipe.media.length || recipe.image ? <Carousel slides={recipe.media} label={recipe.title} /> : <TypeCover title={recipe.title} kicker={recipe.visibility === "private" ? "Private recipe" : "Recipe"} className="aspect-[4/3] max-h-[420px] px-6 py-8" />}
       </div>
+      {recipe.sourceUrl || recipe.sourceCreatorName || recipe.sourcePlatform ? (
+        <p className="mt-4 text-sm text-muted">
+          Originally from {recipe.sourceCreatorName || recipe.sourcePlatform || "the source"}
+          {recipe.sourcePlatform && recipe.sourceCreatorName ? ` on ${recipe.sourcePlatform}` : ""}
+          {recipe.sourceUrl ? (
+            <>
+              {" · "}
+              <a href={recipe.sourceUrl} className="font-semibold text-terra" target="_blank" rel="noreferrer">
+                View original
+              </a>
+            </>
+          ) : null}
+        </p>
+      ) : null}
+      {recipe.isAuthor ? <PrivacyToggle slug={recipe.slug} visibility={recipe.visibility === "private" ? "private" : "public"} imported={Boolean(recipe.imported)} /> : null}
       <p className="mt-6 font-display text-xl italic leading-relaxed">{recipe.description}</p>
       <p className="nums mt-3 text-sm text-muted">
         {minutesLabel(recipe.prep)} prep · {minutesLabel(recipe.cook)} cook · {recipe.servings} servings
@@ -173,7 +191,16 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
         <span>Published {ago(recipe.createdAt)}</span>
         {recipe.isAuthor ? null : <ReportButton targetType="recipe" targetId={recipe.id} signedIn={signedIn} />}
         {recipe.isAuthor ? null : <BlockButton username={recipe.author.username} blocked={false} signedIn={signedIn} />}
+        {recipe.sourceUrl ? <a href={`/claim?recipe=${encodeURIComponent(recipe.slug)}&source=${encodeURIComponent(recipe.sourceUrl)}`} className="font-semibold text-terra">Claim or correct</a> : <a href="/claim" className="font-semibold text-terra">Claim</a>}
       </div>
+      {recipe.sourceUrl ? (
+        <details className="mt-4 text-sm">
+          <summary className="cursor-pointer font-semibold text-terra">Creator claim, correct, or remove</summary>
+          <div className="mt-3">
+            <ClaimForm recipeSlug={recipe.slug} sourceUrl={recipe.sourceUrl} />
+          </div>
+        </details>
+      ) : null}
 
       <div className="mt-6">
         <RecipeSection title="Comments" count={`${recipe.comments.length} ${recipe.comments.length === 1 ? "comment" : "comments"}`} icon={<MessageIcon size={20} />}>

@@ -67,6 +67,11 @@ export type Recipe = {
   parent?: { slug: string; title: string; username: string; displayName: string } | null;
   remixes?: { id: string; slug: string; title: string; image: string; username: string; displayName: string }[];
   remixCount?: number;
+  visibility?: "public" | "private";
+  imported?: boolean;
+  sourceUrl?: string;
+  sourceCreatorName?: string;
+  sourcePlatform?: string;
 };
 
 export type DraftSlide = { url: string; kind: "image" | "video"; local?: string };

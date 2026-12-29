@@ -7,6 +7,7 @@ import { Bites } from "@/components/bites";
 import { Avatar } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { getFeed, getSuggested, listDemos } from "@/lib/data";
+import { ENABLE_BITES } from "@/lib/flags";
 
 export const metadata = { title: "Feed" };
 
@@ -24,7 +25,7 @@ async function Home({ searchParams }: { searchParams: Promise<{ feed?: string }>
   const following = Boolean(user) && feed === "following";
   const followingHref = user ? "/?feed=following" : "/sign-in?next=%2F%3Ffeed%3Dfollowing";
   const [items, suggested, demos] = await Promise.all([
-    getFeed(following ? "following" : "foryou", user?.id ?? ""),
+    getFeed(following ? "following" : "curated", user?.id ?? ""),
     getSuggested(user?.id ?? ""),
     user ? Promise.resolve([]) : listDemos(),
   ]);
@@ -40,10 +41,10 @@ async function Home({ searchParams }: { searchParams: Promise<{ feed?: string }>
           </div>
         </section>
       )}
-      <Bites signedIn={Boolean(user)} />
+      {ENABLE_BITES ? <Bites signedIn={Boolean(user)} /> : null}
       <div className="relative hidden gap-8 border-b border-line text-sm font-semibold lg:flex">
         <Link href="/" className={`relative py-2.5 ${following ? "text-muted" : "text-ink"}`}>
-          For You
+          Curated
           {following ? null : <span className="absolute inset-x-0 -bottom-px h-px bg-ink" />}
         </Link>
         <Link href={followingHref} className={`relative py-2.5 ${following ? "text-ink" : "text-muted"}`}>
