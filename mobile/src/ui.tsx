@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { mediaUrl, posterUrl } from "./api";
 import { setFeedMuted, useFeedMuted } from "./feed-sound";
-import { preparePlayer } from "./video-player";
+import { claimPlayer, preparePlayer, registerPlayer } from "./video-player";
 import { useTheme, fonts } from "./theme";
 import type { Slide } from "./types";
 
@@ -125,12 +125,15 @@ function VideoSlide({ uri, poster, active, sound }: { uri: string; poster: strin
     preparePlayer(instance, true);
   });
   const [framed, setFramed] = useState(false);
+  useEffect(() => registerPlayer(player), [player]);
   useEffect(() => {
     player.muted = sound ? muted : true;
   }, [muted, player, sound]);
   useEffect(() => {
-    if (active) player.play();
-    else player.pause();
+    if (active) {
+      claimPlayer(player);
+      player.play();
+    } else player.pause();
   }, [active, player]);
   return (
     <View style={styles.slide}>

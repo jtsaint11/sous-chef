@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { Play, Volume2, VolumeX } from "lucide-react-native";
+import { Pause, Play, Volume2, VolumeX } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { mediaPath, mediaUrl, posterUrl as mediaPosterUrl, uploadPhoto, uploadVideo } from "./api";
@@ -10,7 +10,7 @@ import { RecipeThumb } from "./thumb";
 import type { StepClip } from "./types";
 import { MediaEditor, MediaReview, emptyMobileEdits, type MobileEdits } from "./media-editor";
 import { cachedClipUri, prefetchClip } from "./video-cache";
-import { preparePlayer } from "./video-player";
+import { claimPlayer, preparePlayer, registerPlayer } from "./video-player";
 
 function clipPoster(videoUrl: string, posterUrl?: string | null) {
   if (posterUrl) return mediaUrl(posterUrl);
@@ -180,19 +180,19 @@ export function StepClipPlayer({
   loop?: boolean;
   onEnded?: () => void;
 }) {
-  const { colors } = useTheme();
-  const styles = makeStyles(colors);
   const remote = mediaUrl(videoUrl);
   const [source, setSource] = useState(remote);
   const poster = clipPoster(videoUrl, posterUrl);
+  const locked = useRef(false);
 
   useEffect(() => {
     let live = true;
+    locked.current = false;
     setSource(remote);
     void (async () => {
       const local = await cachedClipUri(videoUrl);
       if (!live) return;
-      if (local) setSource(local);
+      if (local && !locked.current) setSource(local);
       else void prefetchClip(videoUrl);
     })();
     return () => {
@@ -200,7 +200,19 @@ export function StepClipPlayer({
     };
   }, [remote, videoUrl]);
 
-  return <ReadyClipPlayer key={source} source={source} poster={poster} cook={cook} loop={loop} onEnded={onEnded} />;
+  return (
+    <ReadyClipPlayer
+      key={source}
+      source={source}
+      poster={poster}
+      cook={cook}
+      loop={loop}
+      onEnded={onEnded}
+      onEngage={() => {
+        locked.current = true;
+      }}
+    />
+  );
 }
 
 function ReadyClipPlayer({
@@ -209,23 +221,32 @@ function ReadyClipPlayer({
   cook,
   loop,
   onEnded,
+  onEngage,
 }: {
   source: string;
   poster: string;
   cook: boolean;
   loop: boolean;
   onEnded?: () => void;
+  onEngage?: () => void;
 }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   const player = useVideoPlayer(source.startsWith("file:") ? source : { uri: source, useCaching: true }, (instance) => {
-    preparePlayer(instance, loop);
+    preparePlayer(instance, loop, cook);
   });
-  const [muted, setMuted] = useState(true);
-  const [paused, setPaused] = useState(!cook);
+  const [muted, setMuted] = useState(cook);
+  const [playing, setPlaying] = useState(false);
   const [framed, setFramed] = useState(false);
+  const [ratio, setRatio] = useState(cook ? 16 / 9 : 16 / 9);
+  const pendingPlay = useRef(false);
+  const holdPause = useRef(false);
   const ended = useRef(onEnded);
   ended.current = onEnded;
+  const engage = useRef(onEngage);
+  engage.current = onEngage;
+
+  useEffect(() => registerPlayer(player), [player]);
 
   useEffect(() => {
     player.loop = loop;
@@ -233,14 +254,30 @@ function ReadyClipPlayer({
   }, [loop, muted, player]);
 
   useEffect(() => {
-    if (!cook || paused) return;
+    if (!cook) return;
+    holdPause.current = false;
+    claimPlayer(player);
     player.play();
-  }, [cook, paused, player, source]);
+  }, [cook, player, source]);
 
   useEffect(() => {
+    const applyRatio = () => {
+      const size = player.videoTrack?.size;
+      if (size?.width && size?.height) setRatio(size.width / size.height);
+    };
+    applyRatio();
     const status = player.addListener("statusChange", ({ status: next }) => {
       if (next !== "readyToPlay") return;
-      if (cook && !paused) player.play();
+      applyRatio();
+      if (((cook && !holdPause.current) || pendingPlay.current) && !player.playing) {
+        claimPlayer(player);
+        player.play();
+      }
+    });
+    const track = player.addListener("videoTrackChange", () => applyRatio());
+    const playingChange = player.addListener("playingChange", ({ isPlaying }) => {
+      setPlaying(isPlaying);
+      if (isPlaying) pendingPlay.current = false;
     });
     const end = player.addListener("playToEnd", () => {
       if (loop) {
@@ -252,30 +289,66 @@ function ReadyClipPlayer({
     });
     return () => {
       status.remove();
+      track.remove();
+      playingChange.remove();
       end.remove();
     };
-  }, [cook, loop, paused, player]);
+  }, [cook, loop, player]);
+
+  function playNow() {
+    engage.current?.();
+    pendingPlay.current = true;
+    holdPause.current = false;
+    claimPlayer(player);
+    player.muted = muted;
+    player.play();
+  }
+
+  function togglePlay() {
+    engage.current?.();
+    if (player.playing) {
+      pendingPlay.current = false;
+      holdPause.current = true;
+      player.pause();
+      setPlaying(false);
+      return;
+    }
+    playNow();
+  }
 
   return (
     <View style={styles.player}>
-      <Pressable
-        onPress={() => {
-          if (!cook) return;
-          if (paused) player.play();
-          else player.pause();
-          setPaused((value) => !value);
-        }}
-      >
-        <View style={cook ? styles.cook : styles.inline}>
-          {poster && !framed ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
-          <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={!cook} onFirstFrameRender={() => setFramed(true)} />
-        </View>
-      </Pressable>
-      {cook ? (
-        <Pressable style={styles.mute} onPress={() => setMuted((value) => !value)}>
+      <View style={[cook ? styles.cook : styles.inline, { aspectRatio: ratio, alignSelf: "center", width: cook ? undefined : "100%", height: cook ? 280 : undefined }]}>
+        {poster && !framed ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} contentFit="contain" pointerEvents="none" /> : null}
+        <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} onFirstFrameRender={() => setFramed(true)} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={playing ? "Pause clip" : "Play clip"}
+          onPress={togglePlay}
+          style={StyleSheet.absoluteFill}
+        >
+          {!playing ? (
+            <View style={styles.playWrap}>
+              <View style={styles.playBtn}>
+                <Play size={26} color="#fff" fill="#fff" />
+              </View>
+            </View>
+          ) : null}
+        </Pressable>
+      </View>
+      <View style={styles.controls}>
+        <Pressable accessibilityRole="button" accessibilityLabel={playing ? "Pause clip" : "Play clip"} onPress={togglePlay} style={styles.ctrl}>
+          {playing ? <Pause size={16} color="#fff" /> : <Play size={16} color="#fff" fill="#fff" />}
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={muted ? "Unmute clip" : "Mute clip"}
+          onPress={() => setMuted((value) => !value)}
+          style={styles.ctrl}
+        >
           {muted ? <VolumeX size={16} color="#fff" /> : <Volume2 size={16} color="#fff" />}
         </Pressable>
-      ) : null}
+      </View>
     </View>
   );
 }
@@ -289,9 +362,12 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   action: { color: colors.accent, fontWeight: "600" },
   error: { color: colors.accent },
   player: { marginTop: 10 },
-  inline: { width: "100%", aspectRatio: 16 / 9, backgroundColor: colors.chip, overflow: "hidden" },
-  cook: { width: "100%", height: 240, backgroundColor: "#1c1917", overflow: "hidden" },
-  mute: { position: "absolute", right: 10, bottom: 10, backgroundColor: "rgba(0,0,0,0.55)", paddingHorizontal: 10, paddingVertical: 6 },
+  inline: { width: "100%", maxHeight: 520, backgroundColor: "#1c1917", overflow: "hidden" },
+  cook: { maxWidth: "100%", maxHeight: 280, backgroundColor: "#1c1917", overflow: "hidden" },
+  playWrap: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.2)" },
+  playBtn: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.6)" },
+  controls: { position: "absolute", right: 10, bottom: 10, flexDirection: "row", gap: 8 },
+  ctrl: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.55)" },
   strip: { gap: 10, paddingVertical: 8 },
   stripItem: { width: 280 },
   dots: { flexDirection: "row", gap: 6, marginTop: 8 },

@@ -182,7 +182,7 @@ export function CookAlong({
           <span key={stepIndex} className={`h-1 flex-1 rounded-full ${stepIndex <= index ? "bg-[#F59E0B]" : "bg-white/15"}`} />
         ))}
       </div>
-      <main className="flex flex-1 flex-col justify-center overflow-auto px-5 py-8 sm:px-16">
+      <main className="flex flex-1 flex-col justify-start overflow-auto px-5 py-4 sm:justify-center sm:px-16 sm:py-8">
         {index === 0 ? (
           <div>
             <p className="text-sm uppercase tracking-[0.18em] text-[#e0ae55]">Before you start</p>

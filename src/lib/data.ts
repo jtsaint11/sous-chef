@@ -2,7 +2,7 @@ import { cache } from "react";
 import { one, sql } from "./db";
 import { prepareDb } from "./auth";
 import { asFlag, asIso, asNum, asRole } from "./format";
-import { looksLikeVideo, mediaKey, posterPath } from "./media-url";
+import { bustMedia, looksLikeVideo, mediaKey, posterPath } from "./media-url";
 import { rankFeed } from "./rank";
 import { attachGallery, loadSignals } from "./social";
 import type {
@@ -1021,5 +1021,5 @@ export async function getRail(viewerId: string): Promise<Rail> {
 
 function clipOf(videoUrl: string, kind: "image" | "video"): StepClip {
   const url = mediaKey(videoUrl);
-  return { videoUrl: url, posterUrl: kind === "video" ? posterPath(url) || null : null, kind };
+  return { videoUrl: bustMedia(url), posterUrl: kind === "video" ? posterPath(url) || null : null, kind };
 }
