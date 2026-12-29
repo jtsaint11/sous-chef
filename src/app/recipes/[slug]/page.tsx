@@ -114,15 +114,17 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
               return (
                 <li
                   key={index}
-                  className="flex items-start gap-3 py-5"
+                  className="py-5"
                   style={{ borderBottom: index === recipe.steps.length - 1 ? undefined : "1px solid var(--hairline)" }}
                 >
-                  <span className="font-display w-8 shrink-0 pt-0.5 text-[22px] font-semibold leading-none tracking-[-0.03em] text-terra nums">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[17px] leading-[25px] text-ink">{step.body}</p>
-                    {step.timerSeconds ? <p className="nums mt-1.5 text-sm text-muted">Timer {clock(step.timerSeconds)}</p> : null}
+                  <div className="flex items-start gap-3">
+                    <span className="font-display w-8 shrink-0 pt-0.5 text-[22px] font-semibold leading-none tracking-[-0.03em] text-terra nums">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[17px] leading-[25px] text-ink">{step.body}</p>
+                      {step.timerSeconds ? <p className="nums mt-1.5 text-sm text-muted">Timer {clock(step.timerSeconds)}</p> : null}
+                    </div>
                   </div>
                   {clips.length ? <StepClipStrip clips={clips} /> : null}
                 </li>
