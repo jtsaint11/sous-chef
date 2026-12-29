@@ -147,18 +147,25 @@ export default function RecipeScreen() {
           </Pressable>
         ))}
       </View>
-      <View style={styles.card}>
+      <View style={styles.stepsSection}>
         <View style={styles.cardHead}>
           <ListOrdered size={18} color={colors.accent} strokeWidth={1.8} />
           <Text style={styles.cardTitle}>Steps</Text>
           <Text style={styles.badge}>{recipe.steps.length} {recipe.steps.length === 1 ? "step" : "steps"}</Text>
         </View>
-        {recipe.steps.map((step, stepIndex) => (
-          <View key={stepIndex}>
-            <Text style={styles.step}>{stepIndex + 1}. {step.body}</Text>
-            <StepClipStrip clips={clipsOf(step)} />
-          </View>
-        ))}
+        {recipe.steps.map((step, stepIndex) => {
+          const clips = clipsOf(step);
+          return (
+            <View key={stepIndex} style={[styles.stepRow, stepIndex < recipe.steps.length - 1 ? styles.stepDivider : null]}>
+              <Text style={styles.stepNum}>{String(stepIndex + 1).padStart(2, "0")}</Text>
+              <View style={styles.stepCopy}>
+                <Text style={styles.step}>{step.body}</Text>
+                {step.timerSeconds ? <Text style={styles.timer}>Timer {Math.floor(step.timerSeconds / 60)}:{(step.timerSeconds % 60).toString().padStart(2, "0")}</Text> : null}
+              </View>
+              {clips.length ? <StepClipStrip clips={clips} /> : null}
+            </View>
+          );
+        })}
       </View>
       <RemixList slug={recipe.slug} remixes={recipe.remixes ?? []} />
       <View style={styles.card}>
@@ -196,7 +203,13 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   badge: { color: colors.muted, backgroundColor: colors.chip, overflow: "hidden", borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4, fontSize: 11, fontWeight: "700" },
   line: { color: colors.ink, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.line },
   checked: { color: colors.muted, textDecorationLine: "line-through" },
-  step: { color: colors.ink, lineHeight: 22, marginBottom: 8 },
+  stepsSection: { marginTop: 22, gap: 0 },
+  stepRow: { flexDirection: "row", alignItems: "flex-start", gap: 10, paddingVertical: 18 },
+  stepDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  stepNum: { width: 28, paddingTop: 2, fontFamily: fonts.display, fontSize: 22, lineHeight: 24, color: colors.accent },
+  stepCopy: { flex: 1, minWidth: 0, paddingTop: 1 },
+  step: { color: colors.ink, fontSize: 17, lineHeight: 25 },
+  timer: { color: colors.muted, fontSize: 13, marginTop: 6 },
   input: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, padding: 12, color: colors.ink },
   error: { color: colors.accent },
   });

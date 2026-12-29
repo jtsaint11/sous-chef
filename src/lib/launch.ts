@@ -90,4 +90,14 @@ export async function seedLaunch(q: Querier) {
     `update conversations c set updated_at = coalesce((select max(created_at) from messages m where m.conversation_id = c.id), c.updated_at)
      where c.id in ('conv_maya_dre', 'conv_maya_linh', 'conv_maya_priya')`,
   );
+  await q(
+    `insert into step_clips (id, step_id, position, video_url, kind)
+     select id, step_id, position, video_url, kind from (values
+       ('clip_roast_s1', 'recipe_roast_s1', 1, '/images/roast-chicken.jpg', 'image'),
+       ('clip_roast_s2', 'recipe_roast_s2', 1, '/media/roast-glide.mp4', 'video'),
+       ('clip_roast_s4', 'recipe_roast_s4', 1, '/media/salmon-glide.mp4', 'video'),
+       ('clip_roast_s4b', 'recipe_roast_s4', 2, '/images/pepper-chicken.jpg', 'image')
+     ) as seed(id, step_id, position, video_url, kind)
+     on conflict (id) do nothing`,
+  );
 }

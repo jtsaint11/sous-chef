@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { PauseIcon, PlayIcon, VolumeIcon, VolumeOffIcon } from "@/components/icons";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { flushSync } from "react-dom";
+import { CloseIcon, PauseIcon, PlayIcon, VolumeIcon, VolumeOffIcon } from "@/components/icons";
+import { clock } from "@/lib/format";
 import { posterPath } from "@/lib/media-url";
 import { claimStepVideo, registerStepVideo } from "@/lib/step-playback";
 import type { StepClip as Clip } from "@/lib/types";
@@ -23,11 +26,13 @@ export function StepClip({
   poster,
   loop = false,
   cook = false,
+  startImmediately = false,
 }: {
   src: string;
   poster?: string | null;
   loop?: boolean;
   cook?: boolean;
+  startImmediately?: boolean;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [muted, setMuted] = useState(cook);
@@ -65,6 +70,29 @@ export function StepClip({
     claimStepVideo(video);
     void video.play().then(() => setPlaying(true)).catch(() => undefined);
   }, [cook, src]);
+
+  useLayoutEffect(() => {
+    if (!startImmediately || cook) return;
+    const video = ref.current;
+    if (!video) return;
+    claimStepVideo(video);
+    video.muted = muted;
+    holdPause.current = false;
+    pendingPlay.current = true;
+    const attempt = video.play();
+    if (!attempt) return;
+    void attempt
+      .then(() => {
+        pendingPlay.current = false;
+        setPlaying(true);
+        setStarted(true);
+      })
+      .catch(() => {
+        pendingPlay.current = true;
+      });
+    // muted is read once when the expanded player mounts from the thumbnail tap.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cook, src, startImmediately]);
 
   function playNow() {
     const video = ref.current;
@@ -194,16 +222,164 @@ export function StepClip({
 }
 
 export function StepClipStrip({ clips }: { clips: Clip[] }) {
-  if (!clips.length) return null;
-  if (clips.length === 1) return <StepMediaView clip={clips[0]} />;
+  const [open, setOpen] = useState(false);
+  const [index, setIndex] = useState(0);
+  const clip = clips[0];
+  if (!clip) return null;
+
+  function openPlayer() {
+    setIndex(0);
+    flushSync(() => setOpen(true));
+  }
+
   return (
-    <div className="no-scrollbar mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto">
-      {clips.map((clip, index) => (
-        <div key={`${clip.videoUrl}-${index}`} className="w-[min(100%,28rem)] shrink-0 snap-start">
-          <StepMediaView clip={clip} />
+    <>
+      <button
+        type="button"
+        aria-label={clip.kind === "image" ? "View step photo" : "Play step clip"}
+        className="relative h-[138px] w-[104px] shrink-0 overflow-hidden rounded-[18px] bg-[#1c1917] sm:h-[160px] sm:w-[120px]"
+        onClick={openPlayer}
+      >
+        <StepThumbMedia clip={clip} />
+        {clip.kind === "video" ? (
+          <>
+            <span className="pointer-events-none absolute inset-0 grid place-items-center">
+              <span className="grid h-10 w-10 place-items-center rounded-full bg-[rgba(255,255,255,0.86)] text-[#1c1917] shadow-[0_1px_8px_rgba(0,0,0,0.18)]">
+                <PlayIcon size={18} />
+              </span>
+            </span>
+            <ClipDuration src={clip.videoUrl} />
+          </>
+        ) : null}
+        {clips.length > 1 ? (
+          <span className="nums pointer-events-none absolute right-1.5 top-1.5 rounded-full bg-black/55 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+            {clips.length}
+          </span>
+        ) : null}
+      </button>
+      {open ? <StepClipLightbox clips={clips} index={index} onIndex={setIndex} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
+function StepThumbMedia({ clip }: { clip: Clip }) {
+  const poster = clip.kind === "video" ? clip.posterUrl || posterPath(clip.videoUrl) : "";
+  const [posterFailed, setPosterFailed] = useState(false);
+  if (clip.kind === "image") {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={clip.videoUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+    );
+  }
+  if (poster && !posterFailed) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={poster} alt="" className="absolute inset-0 h-full w-full object-cover" onError={() => setPosterFailed(true)} />
+    );
+  }
+  return (
+    <video
+      src={`${clip.videoUrl}#t=0.1`}
+      muted
+      playsInline
+      preload="metadata"
+      className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+    />
+  );
+}
+
+function ClipDuration({ src }: { src: string }) {
+  const [label, setLabel] = useState("");
+  useEffect(() => {
+    if (!src) return;
+    const video = document.createElement("video");
+    video.preload = "metadata";
+    video.src = src;
+    const onMeta = () => {
+      if (Number.isFinite(video.duration) && video.duration > 0) setLabel(clock(Math.round(video.duration)));
+    };
+    video.addEventListener("loadedmetadata", onMeta);
+    return () => {
+      video.removeEventListener("loadedmetadata", onMeta);
+      video.removeAttribute("src");
+      video.load();
+    };
+  }, [src]);
+  if (!label) return null;
+  return (
+    <span className="nums pointer-events-none absolute bottom-1.5 left-1.5 rounded-full bg-black/55 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+      {label}
+    </span>
+  );
+}
+
+function StepClipLightbox({
+  clips,
+  index,
+  onIndex,
+  onClose,
+}: {
+  clips: Clip[];
+  index: number;
+  onIndex: (index: number) => void;
+  onClose: () => void;
+}) {
+  const clip = clips[index] ?? clips[0];
+
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+      if (event.key === "ArrowRight" && clips.length > 1) onIndex((index + 1) % clips.length);
+      if (event.key === "ArrowLeft" && clips.length > 1) onIndex((index - 1 + clips.length) % clips.length);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [clips.length, index, onClose, onIndex]);
+
+  if (!clip || typeof document === "undefined") return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[90] flex flex-col bg-black/92" role="dialog" aria-modal="true" aria-label={clip.kind === "image" ? "Step photo" : "Step clip"}>
+      <div className="flex items-center justify-end px-4 py-3">
+        <button
+          type="button"
+          aria-label="Close"
+          className="grid h-10 w-10 place-items-center rounded-full bg-white/12 text-white"
+          onClick={onClose}
+        >
+          <CloseIcon size={18} />
+        </button>
+      </div>
+      <div className="flex min-h-0 flex-1 items-center justify-center px-4 pb-8" onClick={onClose}>
+        <div className="flex max-h-full w-full max-w-3xl items-center justify-center" onClick={(event) => event.stopPropagation()}>
+          {clip.kind === "image" ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={clip.videoUrl} alt="" className="max-h-[82vh] w-auto max-w-full object-contain" />
+          ) : (
+            <StepClip key={clip.videoUrl} src={clip.videoUrl} poster={clip.posterUrl} startImmediately />
+          )}
         </div>
-      ))}
-    </div>
+      </div>
+      {clips.length > 1 ? (
+        <div className="flex items-center justify-center gap-2 pb-6">
+          {clips.map((item, itemIndex) => (
+            <button
+              key={`${item.videoUrl}-${itemIndex}`}
+              type="button"
+              aria-label={item.kind === "image" ? `Show photo ${itemIndex + 1}` : `Play clip ${itemIndex + 1}`}
+              className={`h-2.5 rounded-full ${itemIndex === index ? "w-6 bg-white" : "w-2.5 bg-white/45"}`}
+              onClick={() => onIndex(itemIndex)}
+            />
+          ))}
+        </div>
+      ) : null}
+    </div>,
+    document.body,
   );
 }
 
