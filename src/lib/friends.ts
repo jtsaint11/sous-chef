@@ -1,5 +1,6 @@
 import { sql } from "./db";
 import { asFlag, asNum } from "./format";
+import { pepperPhoneHashes } from "./phone-pepper";
 
 export type FriendProfile = {
   id: string;
@@ -26,6 +27,7 @@ export async function suggestedFriends(userId: string) {
 
 export async function matchContactHashes(userId: string, hashes: string[]) {
   if (!hashes.length) return [];
+  const peppered = await pepperPhoneHashes(hashes);
   const rows = await sql<Record<string, unknown>>(
     `select u.id, u.display_name, u.username, u.avatar_url,
             (select count(*)::int from recipes r where r.author_id = u.id and coalesce(r.visibility, 'public') = 'public' and coalesce(r.hidden, false) = false) as recipe_count,
@@ -34,7 +36,7 @@ export async function matchContactHashes(userId: string, hashes: string[]) {
      where u.id <> $1 and u.phone_hash = any($2::text[])
      order by u.display_name asc
      limit 100`,
-    [userId, hashes],
+    [userId, peppered],
   );
   return rows.map(mapFriend);
 }
