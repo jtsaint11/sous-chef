@@ -72,6 +72,103 @@ body {
   animation: drawer-in 180ms ease-out;
 }
 
+.section-stage {
+  min-width: 0;
+}
+
+.section-stage.is-entering {
+  animation-duration: 180ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+}
+
+.section-stage.is-entering-a {
+  animation-name: section-settle-a;
+}
+
+.section-stage.is-entering-b {
+  animation-name: section-settle-b;
+}
+
+@keyframes section-settle-a {
+  from {
+    opacity: 0.58;
+    transform: translate3d(calc(var(--section-dir, 0) * 8px), 5px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes section-settle-b {
+  from {
+    opacity: 0.58;
+    transform: translate3d(calc(var(--section-dir, 0) * 8px), 5px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.feed-tabs {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+}
+
+.feed-tabs.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.feed-tabs-inner {
+  overflow: hidden;
+}
+
+.nav-indicator-host {
+  position: relative;
+}
+
+.nav-indicator {
+  pointer-events: none;
+  position: absolute;
+  z-index: 0;
+}
+
+.nav-indicator-rail {
+  left: 0;
+  right: 0;
+  top: 0;
+  border-radius: 8px;
+  background: var(--chip);
+}
+
+.nav-indicator-tab {
+  top: 6px;
+  left: 0;
+  width: 18px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--terra);
+}
+
+.nav-indicator.is-ready {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), height 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+}
+
+.nav-link {
+  position: relative;
+  z-index: 1;
+  transition: color 160ms ease, background-color 160ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-link:active {
+  transform: scale(0.96);
+}
+
 h1,
 h2,
 h3,
@@ -425,5 +522,5 @@ html.dark ::selection {
 .no-scrollbar { scrollbar-width: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .tap, .tap:active, .press, .press:active, .skeleton, .drawer-in, .like-hat-pop svg, .like-hat-pop::after, .save-book-pop svg { transition: none; transform: none; animation: none; }
+  .tap, .tap:active, .press, .press:active, .skeleton, .drawer-in, .like-hat-pop svg, .like-hat-pop::after, .save-book-pop svg, .section-stage.is-entering, .nav-indicator, .nav-link, .feed-tabs { transition: none; transform: none; animation: none; }
 }
