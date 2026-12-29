@@ -19,6 +19,17 @@ export function saveHaptic(saved: boolean) {
   }, 70);
 }
 
+export function OpenBookIcon({ color, size = 22, filled = false }: { color: string; size?: number; filled?: boolean }) {
+  const paint = filled ? "#E85D04" : color;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d={OPEN_BOOK_LEFT} fill={filled ? paint : "none"} stroke={paint} strokeWidth="1.85" strokeLinejoin="round" strokeLinecap="round" />
+      <Path d={OPEN_BOOK_RIGHT} fill={filled ? paint : "none"} stroke={paint} strokeWidth="1.85" strokeLinejoin="round" strokeLinecap="round" />
+      <Path d="M12 6.7v13.4" stroke={filled ? "#FFF8F2" : paint} strokeWidth="1.7" strokeLinecap="round" />
+    </Svg>
+  );
+}
+
 export function SaveBook({ saved, color, size = 20 }: { saved: boolean; color: string; size?: number }) {
   const paint = saved ? "#E85D04" : color;
   const scale = useRef(new Animated.Value(1)).current;

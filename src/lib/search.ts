@@ -1,6 +1,6 @@
 import { prepareDb } from "./auth";
 import { sql } from "./db";
-import { asNum } from "./format";
+import { asFlag, asNum } from "./format";
 import { getSuggested } from "./data";
 
 export type SearchRecipe = {
@@ -31,27 +31,63 @@ export type SearchPerson = {
   isSelf: boolean;
 };
 
+export type DiscoveryVibe = {
+  id: string;
+  label: string;
+};
+
 export type SearchResult = {
   query: string;
   recipes: SearchRecipe[];
   people: SearchPerson[];
   suggestions: string[];
   suggestedPeople: SearchPerson[];
+  discover: SearchRecipe[];
+  vibes: DiscoveryVibe[];
+  vibe: string;
 };
 
 const SUGGESTIONS = ["citrus", "weeknight", "shrimp", "chicken", "salad", "pasta"];
 
-export async function searchKitchen(raw: string, viewerId: string, scope: "all" | "recipes" | "people" = "all"): Promise<SearchResult> {
+export const DISCOVERY_VIBES: DiscoveryVibe[] = [
+  { id: "foryou", label: "For You" },
+  { id: "trending", label: "Trending" },
+  { id: "quick", label: "Quick" },
+  { id: "pasta", label: "Pasta" },
+  { id: "protein", label: "High Protein" },
+  { id: "comfort", label: "Comfort" },
+  { id: "citrus", label: "Citrus" },
+  { id: "baking", label: "Baking" },
+];
+
+const VIBE_IDS = new Set(DISCOVERY_VIBES.map((item) => item.id));
+
+export async function searchKitchen(
+  raw: string,
+  viewerId: string,
+  scope: "all" | "recipes" | "people" = "all",
+  vibe = "foryou",
+): Promise<SearchResult> {
   await prepareDb();
   const query = raw.trim().slice(0, 80);
   const viewer = viewerId || "";
+  const selected = VIBE_IDS.has(vibe) ? vibe : "foryou";
   if (!query) {
-    const suggested = await getSuggested(viewer);
+    const [suggested, discover] = await Promise.all([getSuggested(viewer), discoverKitchen(viewer, selected)]);
     const suggestedPeople = await peopleByUsernames(
       suggested.map((person) => person.username),
       viewer,
     );
-    return { query, recipes: [], people: [], suggestions: SUGGESTIONS, suggestedPeople };
+    return {
+      query,
+      recipes: [],
+      people: [],
+      suggestions: SUGGESTIONS,
+      suggestedPeople,
+      discover,
+      vibes: DISCOVERY_VIBES,
+      vibe: selected,
+    };
   }
   const like = `%${query.toLowerCase()}%`;
   const prefix = `${query.toLowerCase()}%`;
@@ -59,16 +95,29 @@ export async function searchKitchen(raw: string, viewerId: string, scope: "all" 
     scope === "people" ? Promise.resolve([]) : searchRecipes(like, prefix, query.toLowerCase(), viewer),
     scope === "recipes" ? Promise.resolve([]) : searchPeople(like, prefix, viewer),
   ]);
-  return { query, recipes, people, suggestions: SUGGESTIONS, suggestedPeople: [] };
+  return {
+    query,
+    recipes,
+    people,
+    suggestions: SUGGESTIONS,
+    suggestedPeople: [],
+    discover: [],
+    vibes: DISCOVERY_VIBES,
+    vibe: selected,
+  };
 }
 
 async function searchRecipes(like: string, prefix: string, exact: string, viewer: string) {
   const rows = await sql<Record<string, unknown>>(
     `select * from (
         select 'recipe' as kind, r.id, r.slug, r.title, r.cover_url as image,
-          (r.cover_url like '/api/media/%' and exists (
-            select 1 from media m where m.id = substr(r.cover_url, 12) and m.mime like 'video/%'
-          )) as video,
+          (
+            exists (
+              select 1 from gallery g
+              where g.target_type = 'recipe' and g.target_id = r.id and g.position = 1 and g.kind = 'video'
+            )
+            or r.cover_url ~* '\\.(mp4|mov|m4v|webm|3gp)$'
+          ) as video,
           u.display_name as author, u.username, (r.prep_minutes + r.cook_minutes) as minutes,
           coalesce((select string_agg(tag, ' ' order by tag) from recipe_tags t where t.recipe_id = r.id), '') as tags,
           '' as notes,
@@ -93,7 +142,14 @@ async function searchRecipes(like: string, prefix: string, exact: string, viewer
           )
         union all
         select 'post' as kind, p.id, r.slug, coalesce(r.title, 'Cooked dish') as title, p.photo_url as image,
-          false as video, u.display_name as author, u.username, 0 as minutes, '' as tags,
+          (
+            exists (
+              select 1 from gallery g
+              where g.target_type = 'post' and g.target_id = p.id and g.position = 1 and g.kind = 'video'
+            )
+            or coalesce(p.photo_url, '') ~* '\\.(mp4|mov|m4v|webm|3gp)$'
+          ) as video,
+          u.display_name as author, u.username, 0 as minutes, '' as tags,
           coalesce(p.notes, '') as notes,
           case
             when lower(coalesce(r.title, '')) like $4 then 2
@@ -114,24 +170,123 @@ async function searchRecipes(like: string, prefix: string, exact: string, viewer
       limit 24`,
     [viewer, like, exact, prefix],
   );
-  return rows.map(
-    (row): SearchRecipe => ({
-      kind: row.kind === "post" ? "post" : "recipe",
-      id: String(row.id),
-      slug: row.slug ? String(row.slug) : null,
-      title: String(row.title),
-      image: String(row.image ?? ""),
-      video: Boolean(row.video),
-      author: String(row.author),
-      username: String(row.username),
-      minutes: asNum(row.minutes),
-      tags: String(row.tags ?? "")
-        .split(" ")
-        .filter(Boolean)
-        .slice(0, 3),
-      notes: String(row.notes ?? ""),
-    }),
+  return rows.map(mapRecipe);
+}
+
+async function discoverKitchen(viewer: string, vibe: string) {
+  const rows = await sql<Record<string, unknown>>(
+    `select * from (
+        select 'recipe' as kind, r.id, r.slug, r.title, r.cover_url as image,
+          (
+            exists (
+              select 1 from gallery g
+              where g.target_type = 'recipe' and g.target_id = r.id and g.position = 1 and g.kind = 'video'
+            )
+            or r.cover_url ~* '\\.(mp4|mov|m4v|webm|3gp)$'
+          ) as video,
+          u.display_name as author, u.username, (r.prep_minutes + r.cook_minutes) as minutes,
+          coalesce((select string_agg(tag, ' ' order by tag) from recipe_tags t where t.recipe_id = r.id), '') as tags,
+          coalesce(r.description, '') as notes,
+          r.created_at,
+          (select count(*)::int from likes l where l.target_type = 'recipe' and l.target_id = r.id) as likes,
+          (select count(*)::int from bookmarks b where b.target_type = 'recipe' and b.target_id = r.id) as saves
+        from recipes r
+        join users u on u.id = r.author_id
+        where ${visible("u.id")}
+        union all
+        select 'post' as kind, p.id, r.slug, coalesce(r.title, 'Cooked dish') as title, p.photo_url as image,
+          (
+            exists (
+              select 1 from gallery g
+              where g.target_type = 'post' and g.target_id = p.id and g.position = 1 and g.kind = 'video'
+            )
+            or coalesce(p.photo_url, '') ~* '\\.(mp4|mov|m4v|webm|3gp)$'
+          ) as video,
+          u.display_name as author, u.username,
+          coalesce(r.prep_minutes + r.cook_minutes, 0) as minutes,
+          coalesce((select string_agg(tag, ' ' order by tag) from recipe_tags t where t.recipe_id = p.recipe_id), '') as tags,
+          coalesce(p.notes, '') as notes,
+          p.created_at,
+          (select count(*)::int from likes l where l.target_type = 'post' and l.target_id = p.id) as likes,
+          (select count(*)::int from bookmarks b where b.target_type = 'post' and b.target_id = p.id) as saves
+        from posts p
+        join users u on u.id = p.author_id
+        left join recipes r on r.id = p.recipe_id
+        where ${visible("u.id")}
+      ) hits
+      where coalesce(image, '') <> ''
+      order by created_at desc
+      limit 80`,
+    [viewer],
   );
+  const items = rows.map((row) => ({
+    ...mapRecipe(row),
+    likes: asNum(row.likes),
+    saves: asNum(row.saves),
+    createdAt: String(row.created_at ?? ""),
+  }));
+  const matched = items.filter((item) => matchesVibe(item, vibe));
+  const ranked =
+    vibe === "trending"
+      ? [...matched].sort((a, b) => b.likes + b.saves * 2 - (a.likes + a.saves * 2) || b.createdAt.localeCompare(a.createdAt))
+      : vibe === "foryou"
+        ? mixDiscovery(matched)
+        : matched;
+  return ranked.slice(0, 36).map((item) => ({
+    kind: item.kind,
+    id: item.id,
+    slug: item.slug,
+    title: item.title,
+    image: item.image,
+    video: item.video,
+    author: item.author,
+    username: item.username,
+    minutes: item.minutes,
+    tags: item.tags,
+    notes: item.notes,
+  }));
+}
+
+function mixDiscovery(items: Array<SearchRecipe & { likes: number; saves: number; createdAt: string }>) {
+  const recipes = items.filter((item) => item.kind === "recipe");
+  const posts = items.filter((item) => item.kind === "post");
+  const mixed: typeof items = [];
+  const max = Math.max(recipes.length, posts.length);
+  for (let index = 0; index < max; index += 1) {
+    if (recipes[index]) mixed.push(recipes[index]);
+    if (posts[index]) mixed.push(posts[index]);
+  }
+  return mixed;
+}
+
+function matchesVibe(item: SearchRecipe, vibe: string) {
+  const hay = `${item.title} ${item.tags.join(" ")} ${item.notes}`.toLowerCase();
+  if (vibe === "quick") return item.minutes > 0 && item.minutes <= 30;
+  if (vibe === "pasta") return /pasta|penne|noodle|spaghetti/.test(hay);
+  if (vibe === "protein") return /chicken|shrimp|salmon|pork|fish|beef|tofu/.test(hay);
+  if (vibe === "comfort") return /sunday|gumbo|pasta|skillet|roast|weeknight|comfort/.test(hay);
+  if (vibe === "citrus") return /citrus|orange|lemon|lime/.test(hay);
+  if (vibe === "baking") return /dessert|cake|pistachio|raspberry|bake|pastry/.test(hay);
+  return true;
+}
+
+function mapRecipe(row: Record<string, unknown>): SearchRecipe {
+  return {
+    kind: row.kind === "post" ? "post" : "recipe",
+    id: String(row.id),
+    slug: row.slug ? String(row.slug) : null,
+    title: String(row.title),
+    image: String(row.image ?? ""),
+    video: asFlag(row.video),
+    author: String(row.author),
+    username: String(row.username),
+    minutes: asNum(row.minutes),
+    tags: String(row.tags ?? "")
+      .split(" ")
+      .filter(Boolean)
+      .slice(0, 3),
+    notes: String(row.notes ?? ""),
+  };
 }
 
 async function searchPeople(like: string, prefix: string, viewer: string) {
