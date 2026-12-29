@@ -1,19 +1,74 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { CloseIcon, CollapseIcon, ExpandIcon, PauseIcon, PlayIcon, VolumeIcon, VolumeOffIcon } from "@/components/icons";
 import { clock } from "@/lib/format";
 import { posterPath } from "@/lib/media-url";
 import { claimStepVideo, registerStepVideo } from "@/lib/step-playback";
 import type { StepClip as Clip } from "@/lib/types";
 
+const durationCache = new Map<string, string>();
+let durationChain = Promise.resolve();
+
+function probeClipDuration(src: string) {
+  const cached = durationCache.get(src);
+  if (cached) return Promise.resolve(cached);
+  const task = durationChain.then(
+    () =>
+      new Promise<string>((resolve) => {
+        const known = durationCache.get(src);
+        if (known) {
+          resolve(known);
+          return;
+        }
+        const video = document.createElement("video");
+        video.preload = "metadata";
+        video.muted = true;
+        video.playsInline = true;
+        const finish = (label: string) => {
+          video.removeAttribute("src");
+          video.load();
+          if (label) durationCache.set(src, label);
+          resolve(label);
+        };
+        const timer = window.setTimeout(() => finish(""), 4000);
+        video.onloadedmetadata = () => {
+          window.clearTimeout(timer);
+          finish(Number.isFinite(video.duration) && video.duration > 0 ? clock(Math.round(video.duration)) : "");
+        };
+        video.onerror = () => {
+          window.clearTimeout(timer);
+          finish("");
+        };
+        video.src = src;
+      }),
+  );
+  durationChain = task.then(() => undefined, () => undefined);
+  return task;
+}
+
+function useClipDuration(src: string, enabled: boolean) {
+  const [label, setLabel] = useState(() => durationCache.get(src) ?? "");
+  useEffect(() => {
+    if (!enabled || !src) return;
+    let live = true;
+    void probeClipDuration(src).then((next) => {
+      if (live && next) setLabel(next);
+    });
+    return () => {
+      live = false;
+    };
+  }, [enabled, src]);
+  return label;
+}
+
 export function StepMediaView({ clip, cook = false }: { clip: Clip; cook?: boolean }) {
   if (clip.kind === "image") {
     return (
-      <div className={`overflow-hidden bg-black ${cook ? "mt-6" : "mt-3"}`}>
+      <div className={`overflow-hidden bg-black ${cook ? "h-full w-full" : "mt-3"}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={clip.videoUrl} alt="" className={`mx-auto max-h-[70vh] w-full object-contain ${cook ? "max-h-[46vh]" : ""}`} />
+        <img src={clip.videoUrl} alt="" className={`mx-auto w-full object-contain ${cook ? "h-full max-h-full" : "max-h-[70vh]"}`} />
       </div>
     );
   }
@@ -43,6 +98,8 @@ export function StepClip({
   const posterSrc = poster || posterPath(src) || undefined;
   const pendingPlay = useRef(false);
   const holdPause = useRef(false);
+  const [armed, setArmed] = useState(!compact || cook);
+  const durationHint = useClipDuration(src, compact && !armed);
 
   function applyRatio(video: HTMLVideoElement | null) {
     if (video && video.videoWidth > 0 && video.videoHeight > 0) {
@@ -58,7 +115,7 @@ export function StepClip({
     if (!video) return;
     applyRatio(video);
     return registerStepVideo(video);
-  }, [src]);
+  }, [armed, src]);
 
   useEffect(() => {
     const video = ref.current;
@@ -89,6 +146,13 @@ export function StepClip({
     };
   }, [expanded]);
 
+  function armAndPlay() {
+    pendingPlay.current = true;
+    holdPause.current = false;
+    flushSync(() => setArmed(true));
+    playNow();
+  }
+
   function playNow() {
     const video = ref.current;
     if (!video) return;
@@ -113,6 +177,10 @@ export function StepClip({
   function togglePlay() {
     const video = ref.current;
     if (!video) return;
+    if (!armed) {
+      armAndPlay();
+      return;
+    }
     if (video.paused) playNow();
     else {
       pendingPlay.current = false;
@@ -124,13 +192,13 @@ export function StepClip({
 
   const frameClass = expanded
     ? "fixed inset-0 z-[91] flex items-center justify-center bg-black px-3 py-16"
-    : compact
-      ? "relative h-[180px] w-full overflow-hidden rounded-[16px] bg-[#1c1917] sm:h-[220px]"
-      : `relative overflow-hidden bg-[#1c1917] ${cook ? "h-[50vh] max-w-full" : "w-full"}`;
+      : compact
+      ? "relative h-[252px] w-full overflow-hidden rounded-[16px] bg-[#1c1917] sm:h-[296px]"
+      : `relative overflow-hidden bg-[#1c1917] ${cook ? "h-full w-full" : "w-full"}`;
 
   return (
-    <div className={`flex justify-center ${cook || compact ? "" : "mt-3"}`}>
-      {expanded ? <div className={compact ? "h-[180px] w-full sm:h-[220px]" : "w-full"} style={compact ? undefined : { aspectRatio: ratio }} /> : null}
+    <div className={`flex justify-center ${cook ? "h-full w-full" : compact ? "" : "mt-3"}`}>
+      {expanded ? <div className={compact ? "h-[252px] w-full sm:h-[296px]" : "w-full"} style={compact ? undefined : { aspectRatio: ratio }} /> : null}
       {expanded && typeof document !== "undefined"
         ? createPortal(
             <button
@@ -143,7 +211,59 @@ export function StepClip({
           )
         : null}
       <div className={frameClass} style={expanded || compact || cook ? undefined : { aspectRatio: ratio }}>
-        {posterSrc && !started ? (
+        {!armed ? (
+          <>
+            {posterSrc ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={posterSrc}
+                alt=""
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+              />
+            ) : null}
+            <button
+              type="button"
+              aria-label="Play clip"
+              className="absolute inset-0 z-10 grid place-items-center bg-black/10 text-white"
+              onClick={armAndPlay}
+            >
+              <span className="grid h-14 w-14 place-items-center rounded-full bg-[rgba(255,255,255,0.86)] text-[#1c1917] shadow-[0_1px_10px_rgba(0,0,0,0.18)]">
+                <PlayIcon size={26} />
+              </span>
+            </button>
+            {durationHint ? (
+              <span className="nums pointer-events-none absolute bottom-3 left-3 z-20 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-semibold text-white">
+                <PlayIcon size={10} />
+                {durationHint}
+              </span>
+            ) : null}
+            <button
+              type="button"
+              aria-label="Expand clip"
+              className="absolute right-3 top-3 z-20 grid h-8 w-8 place-items-center rounded-full bg-black/45 text-white"
+              onClick={() => {
+                flushSync(() => setArmed(true));
+                setExpanded(true);
+              }}
+            >
+              <ExpandIcon size={15} />
+            </button>
+            <div className="absolute bottom-3 right-3 z-20 flex gap-2">
+              <button
+                type="button"
+                aria-label="Play clip"
+                className="grid h-9 w-9 place-items-center rounded-full bg-black/55 text-white"
+                onClick={armAndPlay}
+              >
+                <PlayIcon size={16} />
+              </button>
+              <span className="grid h-9 w-9 place-items-center rounded-full bg-black/55 text-white">
+                <VolumeOffIcon size={16} />
+              </span>
+            </div>
+          </>
+        ) : null}
+        {armed && posterSrc && !started ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={posterSrc}
@@ -151,6 +271,7 @@ export function StepClip({
             className={`pointer-events-none absolute inset-0 h-full w-full ${compact && !expanded ? "object-cover" : "object-contain"}`}
           />
         ) : null}
+        {armed ? (
         <video
           ref={ref}
           src={src}
@@ -201,7 +322,8 @@ export function StepClip({
             void video.play().catch(() => undefined);
           }}
         />
-        {!playing ? (
+        ) : null}
+        {armed && !playing ? (
           <button
             type="button"
             aria-label="Play clip"
@@ -212,16 +334,16 @@ export function StepClip({
               <PlayIcon size={26} />
             </span>
           </button>
-        ) : (
+        ) : armed ? (
           <button type="button" aria-label="Pause clip" className="absolute inset-0 z-10" onClick={togglePlay} />
-        )}
-        {compact && duration && !playing ? (
+        ) : null}
+        {armed && compact && duration && !playing ? (
           <span className="nums pointer-events-none absolute bottom-3 left-3 z-20 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-semibold text-white">
             <PlayIcon size={10} />
             {duration}
           </span>
         ) : null}
-        {compact ? (
+        {armed && compact ? (
           <button
             type="button"
             aria-label={expanded ? "Exit full screen" : "Expand clip"}
@@ -231,6 +353,7 @@ export function StepClip({
             {expanded ? <CollapseIcon size={15} /> : <ExpandIcon size={15} />}
           </button>
         ) : null}
+        {armed ? (
         <div className={`absolute z-20 flex gap-2 ${compact ? "bottom-3 right-3" : "bottom-3 right-3"}`}>
           <button
             type="button"
@@ -254,6 +377,7 @@ export function StepClip({
             {muted ? <VolumeOffIcon size={16} /> : <VolumeIcon size={16} />}
           </button>
         </div>
+        ) : null}
         {expanded ? (
           <button
             type="button"
@@ -306,7 +430,7 @@ function StepPhoto({ src }: { src: string }) {
       <button
         type="button"
         aria-label="View step photo"
-        className="relative h-[180px] w-full overflow-hidden rounded-[16px] bg-[#1c1917] sm:h-[220px]"
+        className="relative h-[252px] w-full overflow-hidden rounded-[16px] bg-[#1c1917] sm:h-[296px]"
         onClick={() => setOpen(true)}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -350,10 +474,10 @@ export function StepClipReel({ clips, nextClips = [] }: { clips: Clip[]; nextCli
   }
 
   return (
-    <div className="relative mt-3 w-full sm:mt-6">
+    <div className="relative h-full w-full">
       {clip.kind === "image" ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={clip.videoUrl} alt="" className="mx-auto max-h-[50vh] w-auto max-w-full object-contain" />
+        <img src={clip.videoUrl} alt="" className="mx-auto h-full max-h-full w-auto max-w-full object-contain" />
       ) : (
         <StepClip key={clip.videoUrl} src={clip.videoUrl} poster={clip.posterUrl} loop cook />
       )}
