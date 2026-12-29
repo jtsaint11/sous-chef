@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   BellIcon,
@@ -23,6 +23,9 @@ import { AppearanceToggle } from "./appearance";
 import { Avatar } from "./ui";
 import { ENABLE_MESSAGES } from "@/lib/flags";
 import { CookReminders } from "./cook-reminders";
+import { NavIndicator } from "./nav-indicator";
+import { SectionStage } from "./section-stage";
+import { mainSection } from "@/lib/sections";
 
 export function SiteChrome({
   user,
@@ -62,7 +65,8 @@ export function SiteChrome({
   const profile = user ? `/u/${user.username}` : "/sign-in";
   const following = path === "/" && params.get("feed") === "following";
   const followingHref = user ? "/?feed=following" : "/sign-in?next=%2F%3Ffeed%3Dfollowing";
-  const cookbookActive = path.startsWith("/cookbook") || path.startsWith("/week") || path.startsWith("/grocery");
+  const section = mainSection(path, user ? profile : null);
+  const discoveryActive = section === "discovery";
   if (path === "/sign-in" || path === "/sign-up" || path === "/login" || path === "/signup" || path === "/onboarding") return <>{children}</>;
   return (
     <div className="lg:grid lg:grid-cols-[188px_minmax(0,1fr)] xl:mx-auto xl:max-w-[1120px] xl:grid-cols-[188px_560px_272px]">
@@ -70,21 +74,21 @@ export function SiteChrome({
         <Link href="/" aria-label="passata" className="px-2" onClick={onHomeClick}>
           <Wordmark />
         </Link>
-        <nav className="mt-8 grid gap-0.5 text-[15px]">
-          <RailLink href="/" active={path === "/"} icon={<HomeIcon size={22} />} onClick={onHomeClick}>Home</RailLink>
-          <RailLink href="/explore" active={path.startsWith("/explore")} icon={<SearchIcon size={22} />}>Explore</RailLink>
-          <RailLink href="/new" active={path === "/new"} icon={<PlusIcon size={22} />}>Create</RailLink>
-          <RailLink href="/cookbook" active={cookbookActive} icon={<CookbookIcon size={22} filled={cookbookActive} />}>Cookbook</RailLink>
+        <NavIndicator activeKey={section ?? ""} variant="rail" className="mt-8 grid gap-0.5 text-[15px]">
+          <RailLink href="/" navKey="home" active={section === "home"} icon={<HomeIcon size={22} />} onClick={onHomeClick}>Home</RailLink>
+          <RailLink href="/explore" navKey="discovery" active={discoveryActive} icon={<SearchIcon size={22} />}>Explore</RailLink>
+          <RailLink href="/new" navKey="create" active={section === "create"} icon={<PlusIcon size={22} />}>Create</RailLink>
+          <RailLink href="/cookbook" navKey="cookbook" active={section === "cookbook"} icon={<CookbookIcon size={22} filled={section === "cookbook"} />}>Cookbook</RailLink>
           {ENABLE_MESSAGES ? (
-            <RailLink href="/messages" active={path.startsWith("/messages")} icon={<MessageIcon size={22} />}>
+            <RailLink href="/messages" navKey="messages" active={path.startsWith("/messages")} icon={<MessageIcon size={22} />}>
               Messages
               {messages ? <span className="nums ml-auto text-xs font-semibold text-terra">{messages}</span> : null}
             </RailLink>
           ) : null}
-          <RailLink href={profile} active={Boolean(user) && path === profile} icon={user ? <Avatar name={user.displayName} hue={user.hue} size={22} src={user.avatarUrl} /> : <span className="h-[22px] w-[22px] rounded-full border border-line" />}>
+          <RailLink href={profile} navKey="profile" active={section === "profile"} icon={user ? <Avatar name={user.displayName} hue={user.hue} size={22} src={user.avatarUrl} /> : <span className="h-[22px] w-[22px] rounded-full border border-line" />}>
             Profile
           </RailLink>
-        </nav>
+        </NavIndicator>
         <div className="mt-auto space-y-2">
           <div className="px-2 pb-2">
             <AppearanceToggle />
@@ -114,7 +118,7 @@ export function SiteChrome({
               <button type="button" className="grid h-10 w-10 shrink-0 place-items-center" aria-label="Menu" aria-expanded={menu} onClick={() => setMenuPath(path)}>
                 <MenuIcon size={22} />
               </button>
-              <Link href="/search" className="grid h-10 w-10 place-items-center" aria-label="Search">
+              <Link href="/search" prefetch className={`grid h-10 w-10 place-items-center ${discoveryActive ? "text-ink" : ""}`} aria-label="Search">
                 <SearchIcon size={20} />
               </Link>
               <Link href="/notifications" className="relative grid h-10 w-10 place-items-center" aria-label="Alerts">
@@ -124,14 +128,18 @@ export function SiteChrome({
               <AccountButton user={user} demos={demos} compact />
             </div>
           </div>
-          {path === "/" ? (
-            <div className="flex justify-center gap-8 text-[13px] font-semibold">
-              <FeedTab href="/" active={!following}>Curated</FeedTab>
-              <FeedTab href={followingHref} active={following}>Following</FeedTab>
+          <div className={`feed-tabs${path === "/" ? " is-open" : ""}`} aria-hidden={path !== "/"} inert={path !== "/" ? true : undefined}>
+            <div className="feed-tabs-inner">
+              <div className="flex justify-center gap-8 text-[13px] font-semibold">
+                <FeedTab href="/" active={!following}>Curated</FeedTab>
+                <FeedTab href={followingHref} active={following}>Following</FeedTab>
+              </div>
             </div>
-          ) : null}
+          </div>
         </header>
-        <div data-feed-scroll className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-6 sm:pt-8 lg:overflow-visible lg:px-0 lg:py-8 lg:pb-16">{children}</div>
+        <div data-feed-scroll className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-6 sm:pt-8 lg:overflow-visible lg:px-0 lg:py-8 lg:pb-16">
+          <SectionStage profilePath={user ? profile : null}>{children}</SectionStage>
+        </div>
       </div>
 
       <aside className="sticky top-0 hidden h-screen overflow-auto px-5 py-8 xl:block">
@@ -140,27 +148,31 @@ export function SiteChrome({
       </aside>
 
       <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-bg/92 backdrop-blur-md lg:hidden">
-        <div className={`grid h-16 items-center pb-[env(safe-area-inset-bottom)] ${ENABLE_MESSAGES ? "grid-cols-5" : "grid-cols-4"}`}>
-          <Tab href="/" label="Home" active={path === "/"} onClick={onHomeClick}><HomeIcon size={22} /></Tab>
-          <Tab href="/cookbook" label="Cookbook" active={cookbookActive}><CookbookIcon size={22} filled={cookbookActive} /></Tab>
-          <Link href="/new" className="grid place-items-center gap-0.5 text-[10px] font-semibold text-ink" aria-label="Create" onClick={() => tap(8)}>
+        <NavIndicator
+          activeKey={path.startsWith("/messages") ? "messages" : section === "discovery" ? "" : (section ?? "")}
+          variant="tab"
+          className={`grid h-16 items-center pb-[env(safe-area-inset-bottom)] ${ENABLE_MESSAGES ? "grid-cols-5" : "grid-cols-4"}`}
+        >
+          <Tab href="/" navKey="home" label="Home" active={section === "home"} onClick={onHomeClick}><HomeIcon size={22} /></Tab>
+          <Tab href="/cookbook" navKey="cookbook" label="Cookbook" active={section === "cookbook"}><CookbookIcon size={22} filled={section === "cookbook"} /></Tab>
+          <Link href="/new" prefetch data-nav="create" className="nav-link grid h-full place-items-center gap-0.5 text-[10px] font-semibold text-ink" aria-label="Create" onClick={() => tap(8)}>
             <span className="grid h-8 w-8 place-items-center rounded-full bg-terra text-white">
               <PlusIcon size={18} />
             </span>
             Create
           </Link>
           {ENABLE_MESSAGES ? (
-            <Tab href="/messages" label="Messages" active={path.startsWith("/messages")}>
+            <Tab href="/messages" navKey="messages" label="Messages" active={path.startsWith("/messages")}>
               <span className="relative">
                 <MessageIcon size={22} />
                 {messages ? <span className="nums absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-terra px-1 text-[9px] font-semibold text-white">{messages > 9 ? "9+" : messages}</span> : null}
               </span>
             </Tab>
           ) : null}
-          <Tab href={profile} label="Profile" active={Boolean(user) && path === profile}>
+          <Tab href={profile} navKey="profile" label="Profile" active={section === "profile"}>
             {user ? <Avatar name={user.displayName} hue={user.hue} size={22} src={user.avatarUrl} /> : <span className="h-5 w-5 rounded-full border border-line" />}
           </Tab>
-        </div>
+        </NavIndicator>
       </nav>
       {menu ? <MobileMenu user={user} profile={profile} path={path} messages={messages} unread={unread} onClose={() => setMenuPath(null)} onHomeClick={onHomeClick} /> : null}
       <CookReminders signedIn={Boolean(user)} />
@@ -171,23 +183,25 @@ export function SiteChrome({
 
 function FeedTab({ href, active, children }: { href: string; active: boolean; children: ReactNode }) {
   return (
-    <Link href={href} className={`relative py-2 ${active ? "text-ink" : "text-muted"}`}>
+    <Link href={href} prefetch className={`relative py-2 transition-colors duration-150 ${active ? "text-ink" : "text-muted"}`}>
       {children}
-      {active ? <span className="absolute inset-x-0 -bottom-px h-px bg-ink" /> : null}
+      <span className={`absolute inset-x-0 -bottom-px h-px origin-center bg-ink transition-transform duration-150 ${active ? "scale-x-100" : "scale-x-0"}`} />
     </Link>
   );
 }
 
-function Tab({ href, label, active, children, onClick }: { href: string; label: string; active: boolean; children: ReactNode; onClick?: (event: { preventDefault: () => void }) => void }) {
+function Tab({ href, navKey, label, active, children, onClick }: { href: string; navKey: string; label: string; active: boolean; children: ReactNode; onClick?: (event: { preventDefault: () => void }) => void }) {
   return (
     <Link
       href={href}
+      prefetch
+      data-nav={navKey}
       onClick={(event) => {
         tap(8);
         onClick?.(event);
       }}
       aria-label={label}
-      className={`grid h-full place-items-center gap-0.5 text-[10px] font-semibold ${active ? "text-ink" : "text-muted"}`}
+      className={`nav-link grid h-full place-items-center gap-0.5 text-[10px] font-semibold ${active ? "text-ink" : "text-muted"}`}
     >
       {children}
       <span>{label}</span>
@@ -212,7 +226,6 @@ function MobileMenu({
   onClose: () => void;
   onHomeClick: (event: { preventDefault: () => void }) => void;
 }) {
-  const cookbookActive = path.startsWith("/cookbook") || path.startsWith("/week") || path.startsWith("/grocery");
   useEffect(() => {
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -262,20 +275,20 @@ function MobileMenu({
           </div>
         )}
         <nav className="mt-3 grid text-[15px]">
-          <RailLink href="/" active={path === "/"} icon={<HomeIcon size={22} />} onClick={onHomeClick}>Home</RailLink>
-          <RailLink href="/explore" active={path.startsWith("/explore")} icon={<SearchIcon size={22} />}>Explore</RailLink>
-          <RailLink href="/new" active={path === "/new"} icon={<PlusIcon size={22} />}>Create</RailLink>
-          <RailLink href="/cookbook" active={cookbookActive} icon={<CookbookIcon size={22} filled={cookbookActive} />}>Cookbook</RailLink>
+          <RailLink href="/" navKey="home" active={path === "/"} icon={<HomeIcon size={22} />} onClick={onHomeClick}>Home</RailLink>
+          <RailLink href="/explore" navKey="discovery" active={path.startsWith("/explore") || path.startsWith("/search")} icon={<SearchIcon size={22} />}>Explore</RailLink>
+          <RailLink href="/new" navKey="create" active={path === "/new"} icon={<PlusIcon size={22} />}>Create</RailLink>
+          <RailLink href="/cookbook" navKey="cookbook" active={path.startsWith("/cookbook") || path.startsWith("/week") || path.startsWith("/grocery")} icon={<CookbookIcon size={22} filled={path.startsWith("/cookbook") || path.startsWith("/week") || path.startsWith("/grocery")} />}>Cookbook</RailLink>
           {ENABLE_MESSAGES ? (
-            <RailLink href="/messages" active={path.startsWith("/messages")} icon={<MessageIcon size={22} />}>
+            <RailLink href="/messages" navKey="messages" active={path.startsWith("/messages")} icon={<MessageIcon size={22} />}>
               Messages
               {messages ? <span className="nums ml-auto text-xs font-semibold text-terra">{messages}</span> : null}
             </RailLink>
           ) : null}
-          <RailLink href={profile} active={Boolean(user) && path === profile} icon={user ? <Avatar name={user.displayName} hue={user.hue} size={22} src={user.avatarUrl} /> : <span className="h-[22px] w-[22px] rounded-full border border-line" />}>
+          <RailLink href={profile} navKey="profile" active={Boolean(user) && path === profile} icon={user ? <Avatar name={user.displayName} hue={user.hue} size={22} src={user.avatarUrl} /> : <span className="h-[22px] w-[22px] rounded-full border border-line" />}>
             Profile
           </RailLink>
-          <RailLink href="/notifications" active={path.startsWith("/notifications")} icon={<BellIcon size={22} />}>
+          <RailLink href="/notifications" navKey="alerts" active={path.startsWith("/notifications")} icon={<BellIcon size={22} />}>
             Alerts
             {unread ? <span className="nums ml-auto text-xs font-semibold text-terra">{unread}</span> : null}
           </RailLink>
@@ -299,9 +312,9 @@ function MobileMenu({
   );
 }
 
-function RailLink({ href, active, icon, children, onClick }: { href: string; active: boolean; icon: ReactNode; children: ReactNode; onClick?: (event: { preventDefault: () => void }) => void }) {
+function RailLink({ href, navKey, active, icon, children, onClick }: { href: string; navKey: string; active: boolean; icon: ReactNode; children: ReactNode; onClick?: (event: { preventDefault: () => void }) => void }) {
   return (
-    <Link href={href} onClick={onClick} className={`flex items-center gap-3 rounded-lg px-2 py-2.5 ${active ? "font-semibold text-ink" : "text-muted hover:text-ink"}`}>
+    <Link href={href} prefetch data-nav={navKey} onClick={onClick} className={`nav-link flex items-center gap-3 rounded-lg px-2 py-2.5 ${active ? "font-semibold text-ink" : "text-muted hover:text-ink"}`}>
       <span className="grid w-6 place-items-center">{icon}</span>
       <span className="flex min-w-0 flex-1 items-center">{children}</span>
     </Link>
@@ -364,16 +377,27 @@ function RailSearch() {
   const path = usePathname();
   const params = useSearchParams();
   const [query, setQuery] = useState(path === "/search" ? (params.get("q") ?? "") : "");
+  const pathRef = useRef(path);
+  const paramsRef = useRef(params);
+  const routerRef = useRef(router);
+
+  useEffect(() => {
+    pathRef.current = path;
+    paramsRef.current = params;
+    routerRef.current = router;
+  }, [path, params, router]);
 
   useEffect(() => {
     const next = query.trim();
     if (!next) return;
     const handle = window.setTimeout(() => {
       const href = `/search?q=${encodeURIComponent(next)}`;
-      if (path !== "/search" || (params.get("q") ?? "") !== next) router.push(href);
+      const currentPath = pathRef.current;
+      const currentQuery = paramsRef.current.get("q") ?? "";
+      if (currentPath !== "/search" || currentQuery !== next) routerRef.current.push(href);
     }, 220);
     return () => window.clearTimeout(handle);
-  }, [query, path, params, router]);
+  }, [query]);
 
   return (
     <form action="/search" className="relative">
