@@ -157,10 +157,12 @@ export default function RecipeScreen() {
           const clips = clipsOf(step);
           return (
             <View key={stepIndex} style={[styles.stepRow, stepIndex < recipe.steps.length - 1 ? styles.stepDivider : null]}>
-              <Text style={styles.stepNum}>{String(stepIndex + 1).padStart(2, "0")}</Text>
-              <View style={styles.stepCopy}>
-                <Text style={styles.step}>{step.body}</Text>
-                {step.timerSeconds ? <Text style={styles.timer}>Timer {Math.floor(step.timerSeconds / 60)}:{(step.timerSeconds % 60).toString().padStart(2, "0")}</Text> : null}
+              <View style={styles.stepHead}>
+                <Text style={styles.stepNum}>{String(stepIndex + 1).padStart(2, "0")}</Text>
+                <View style={styles.stepCopy}>
+                  <Text style={styles.step}>{step.body}</Text>
+                  {step.timerSeconds ? <Text style={styles.timer}>Timer {Math.floor(step.timerSeconds / 60)}:{(step.timerSeconds % 60).toString().padStart(2, "0")}</Text> : null}
+                </View>
               </View>
               {clips.length ? <StepClipStrip clips={clips} /> : null}
             </View>
@@ -204,7 +206,8 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   line: { color: colors.ink, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.line },
   checked: { color: colors.muted, textDecorationLine: "line-through" },
   stepsSection: { marginTop: 22, gap: 0 },
-  stepRow: { flexDirection: "row", alignItems: "flex-start", gap: 10, paddingVertical: 18 },
+  stepRow: { paddingVertical: 18, gap: 12 },
+  stepHead: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   stepDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   stepNum: { width: 28, paddingTop: 2, fontFamily: fonts.display, fontSize: 22, lineHeight: 24, color: colors.accent },
   stepCopy: { flex: 1, minWidth: 0, paddingTop: 1 },
