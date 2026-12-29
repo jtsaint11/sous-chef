@@ -49,7 +49,7 @@ async function Editor({ params }: { params: Promise<{ slug: string }> }) {
     tags: recipe.tags.join(", "),
     ingredients: recipe.ingredients,
     steps: recipe.steps.map((step) => {
-      const clips = step.clips?.map((clip) => ({ url: clip.videoUrl, kind: clip.kind })) ?? (step.videoUrl ? [{ url: step.videoUrl, kind: "video" as const }] : []);
+      const clips = step.clips?.map((clip) => ({ url: clip.videoUrl, kind: clip.kind, focalX: clip.focalX, focalY: clip.focalY })) ?? (step.videoUrl ? [{ url: step.videoUrl, kind: "video" as const, focalX: 50, focalY: 50 }] : []);
       if (!step.timerSeconds) return { body: step.body, minutes: "", seconds: "", clips, videoUrl: clips[0]?.url ?? "" };
       return {
         body: step.body,

@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
-import { Check, ChevronRight, ClipboardPaste, Image as ImageIcon, Link, List, ListOrdered, Mic, Timer } from "lucide-react-native";
+import { ArrowDown, ArrowUp, Check, ChevronRight, ClipboardPaste, Image as ImageIcon, Link, List, ListOrdered, Mic, Timer, Trash2 } from "lucide-react-native";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
@@ -21,7 +21,8 @@ import { formatCookTime, formatServings, splitTags, visibleRecipeTags, withQuick
 import { TimeDialField } from "./time-dial-picker";
 
 type Ingredient = { amount: string; unit: string; name: string; note: string };
-type StepDraft = { body: string; timerSeconds: number | null; clips: { url: string; kind: "image" | "video" }[] };
+type StepClipDraft = { url: string; kind: "image" | "video"; focalX?: number; focalY?: number };
+type StepDraft = { body: string; timerSeconds: number | null; clips: StepClipDraft[] };
 type Difficulty = "easy" | "medium" | "chef";
 
 export type RecipeEditorValue = {
@@ -66,7 +67,12 @@ export function draftFromRecipe(recipe: Recipe): RecipeEditorValue {
       ? recipe.steps.map((step) => ({
           body: step.body,
           timerSeconds: step.timerSeconds,
-          clips: clipsOf(step).map((clip) => ({ url: clip.videoUrl, kind: clip.kind === "image" ? "image" : "video" })),
+          clips: clipsOf(step).map((clip) => ({
+            url: clip.videoUrl,
+            kind: clip.kind === "image" ? "image" : "video",
+            focalX: clip.focalX ?? 50,
+            focalY: clip.focalY ?? 50,
+          })),
         }))
       : [{ body: "", timerSeconds: null, clips: [] }],
   };
@@ -530,10 +536,23 @@ export function RecipeEditor({
               />
               <View style={styles.stepFoot}>
                 <StepClipField clips={step.clips} onChange={(clips) => patch({ steps: value.steps.map((row, rowIndex) => (rowIndex === index ? { ...row, clips } : row)) })} />
-                <View style={styles.row}>
-                  <Pressable onPress={() => moveStep(index, -1)}><Text style={styles.move}>Up</Text></Pressable>
-                  <Pressable onPress={() => moveStep(index, 1)}><Text style={styles.move}>Down</Text></Pressable>
-                  <Pressable onPress={() => patch({ steps: value.steps.length === 1 ? value.steps : value.steps.filter((_, rowIndex) => rowIndex !== index) })}><Text style={styles.move}>Delete step</Text></Pressable>
+                <View style={styles.actions}>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Move step up" onPress={() => moveStep(index, -1)} style={[styles.actionBtn, { backgroundColor: colors.chip, borderColor: colors.line }]}>
+                    <ArrowUp size={16} color={colors.ink} />
+                    <Text style={[styles.actionText, { color: colors.ink }]}>Up</Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Move step down" onPress={() => moveStep(index, 1)} style={[styles.actionBtn, { backgroundColor: colors.chip, borderColor: colors.line }]}>
+                    <ArrowDown size={16} color={colors.ink} />
+                    <Text style={[styles.actionText, { color: colors.ink }]}>Down</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => patch({ steps: value.steps.length === 1 ? value.steps : value.steps.filter((_, rowIndex) => rowIndex !== index) })}
+                    style={[styles.actionBtn, styles.actionDanger]}
+                  >
+                    <Trash2 size={16} color="#9F1D16" />
+                    <Text style={styles.actionDangerText}>Delete step</Text>
+                  </Pressable>
                 </View>
               </View>
             </View>
@@ -638,6 +657,11 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   badge: { position: "absolute", left: 8, top: 8, backgroundColor: colors.card, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, fontWeight: "700", overflow: "hidden" },
   moves: { flexDirection: "row", gap: 12, padding: 8 },
   move: { fontWeight: "600", color: colors.ink },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  actionBtn: { minHeight: 40, borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 6 },
+  actionText: { fontWeight: "700", fontSize: 13 },
+  actionDanger: { backgroundColor: "rgba(180,35,24,0.10)", borderColor: "rgba(180,35,24,0.28)" },
+  actionDangerText: { fontWeight: "700", fontSize: 13, color: "#9F1D16" },
   section: { fontFamily: fonts.display, fontSize: 26, color: colors.ink, marginTop: 8 },
   catalog: { paddingVertical: 6, color: colors.ink },
   error: { color: colors.accent },

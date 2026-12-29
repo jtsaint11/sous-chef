@@ -1,5 +1,5 @@
 export type Slide = { url: string; kind: "image" | "video"; alt?: string };
-export type StepClip = { videoUrl: string; posterUrl?: string | null; kind?: "image" | "video" };
+export type StepClip = { videoUrl: string; posterUrl?: string | null; kind?: "image" | "video"; focalX?: number; focalY?: number };
 
 export type User = {
   id: string;
@@ -77,7 +77,7 @@ export type Recipe = {
 export type DraftSlide = { url: string; kind: "image" | "video"; local?: string };
 
 export function clipsOf(step: {
-  clips?: { videoUrl: string; posterUrl?: string | null; kind?: string }[];
+  clips?: { videoUrl: string; posterUrl?: string | null; kind?: string; focalX?: number | null; focalY?: number | null }[];
   videoUrl?: string | null;
   posterUrl?: string | null;
 }): StepClip[] {
@@ -86,8 +86,10 @@ export function clipsOf(step: {
       videoUrl: clip.videoUrl,
       posterUrl: clip.posterUrl ?? null,
       kind: clip.kind === "image" ? "image" : "video",
+      focalX: clip.focalX ?? 50,
+      focalY: clip.focalY ?? 50,
     }));
   }
-  if (step.videoUrl) return [{ videoUrl: step.videoUrl, posterUrl: step.posterUrl ?? null, kind: "video" }];
+  if (step.videoUrl) return [{ videoUrl: step.videoUrl, posterUrl: step.posterUrl ?? null, kind: "video", focalX: 50, focalY: 50 }];
   return [];
 }

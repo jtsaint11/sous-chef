@@ -6,6 +6,7 @@ import { CloseIcon, CollapseIcon, ExpandIcon, PauseIcon, PlayIcon, VolumeIcon, V
 import { clock } from "@/lib/format";
 import { posterPath } from "@/lib/media-url";
 import { claimStepVideo, registerStepVideo } from "@/lib/step-playback";
+import { objectPosition } from "@/lib/focal";
 import type { StepClip as Clip } from "@/lib/types";
 
 const durationCache = new Map<string, string>();
@@ -81,12 +82,16 @@ export function StepClip({
   loop = false,
   cook = false,
   compact = false,
+  focalX = 50,
+  focalY = 50,
 }: {
   src: string;
   poster?: string | null;
   loop?: boolean;
   cook?: boolean;
   compact?: boolean;
+  focalX?: number;
+  focalY?: number;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [muted, setMuted] = useState(cook);
@@ -96,6 +101,8 @@ export function StepClip({
   const [duration, setDuration] = useState("");
   const [ratio, setRatio] = useState<string>("16 / 9");
   const posterSrc = poster || posterPath(src) || undefined;
+  const framed = compact || cook;
+  const cropStyle = framed ? { objectPosition: objectPosition(focalX, focalY) } : undefined;
   const pendingPlay = useRef(false);
   const holdPause = useRef(false);
   const [armed, setArmed] = useState(!compact || cook);
@@ -219,8 +226,18 @@ export function StepClip({
                 src={posterSrc}
                 alt=""
                 className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+                style={cropStyle}
               />
-            ) : null}
+            ) : (
+              <video
+                src={src}
+                muted
+                playsInline
+                preload="metadata"
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+                style={cropStyle}
+              />
+            )}
             <button
               type="button"
               aria-label="Play clip"
@@ -268,7 +285,8 @@ export function StepClip({
           <img
             src={posterSrc}
             alt=""
-            className={`pointer-events-none absolute inset-0 h-full w-full ${compact && !expanded ? "object-cover" : "object-contain"}`}
+            className={`pointer-events-none absolute inset-0 h-full w-full ${framed && !expanded ? "object-cover" : "object-contain"}`}
+            style={framed && !expanded ? cropStyle : undefined}
           />
         ) : null}
         {armed ? (
@@ -285,13 +303,17 @@ export function StepClip({
           className={`relative block bg-black ${
             expanded
               ? "max-h-full max-w-full object-contain"
-              : compact
+                : framed
                 ? "h-full w-full object-cover"
-                : cook
-                  ? "h-full w-full object-contain"
-                  : "max-h-[70vh] w-full object-contain"
+                : "max-h-[70vh] w-full object-contain"
           }`}
-          style={expanded || compact || cook ? undefined : { aspectRatio: ratio }}
+          style={
+            expanded
+              ? undefined
+              : framed
+                ? cropStyle
+                : { aspectRatio: ratio }
+          }
           onLoadedMetadata={(event) => applyRatio(event.currentTarget)}
           onPlay={() => {
             const video = ref.current;
@@ -399,16 +421,16 @@ export function StepClipStrip({ clips }: { clips: Clip[] }) {
     <div className="mt-3 flex flex-col gap-3">
       {clips.map((clip, index) =>
         clip.kind === "image" ? (
-          <StepPhoto key={`${clip.videoUrl}-${index}`} src={clip.videoUrl} />
+          <StepPhoto key={`${clip.videoUrl}-${index}`} src={clip.videoUrl} focalX={clip.focalX} focalY={clip.focalY} />
         ) : (
-          <StepClip key={`${clip.videoUrl}-${index}`} src={clip.videoUrl} poster={clip.posterUrl} compact />
+          <StepClip key={`${clip.videoUrl}-${index}`} src={clip.videoUrl} poster={clip.posterUrl} compact focalX={clip.focalX} focalY={clip.focalY} />
         ),
       )}
     </div>
   );
 }
 
-function StepPhoto({ src }: { src: string }) {
+function StepPhoto({ src, focalX = 50, focalY = 50 }: { src: string; focalX?: number; focalY?: number }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -434,7 +456,7 @@ function StepPhoto({ src }: { src: string }) {
         onClick={() => setOpen(true)}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: objectPosition(focalX, focalY) }} />
       </button>
       {open && typeof document !== "undefined"
         ? createPortal(
@@ -477,9 +499,9 @@ export function StepClipReel({ clips, nextClips = [] }: { clips: Clip[]; nextCli
     <div className="relative h-full w-full">
       {clip.kind === "image" ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={clip.videoUrl} alt="" className="mx-auto h-full max-h-full w-auto max-w-full object-contain" />
+        <img src={clip.videoUrl} alt="" className="h-full w-full object-cover" style={{ objectPosition: objectPosition(clip.focalX, clip.focalY) }} />
       ) : (
-        <StepClip key={clip.videoUrl} src={clip.videoUrl} poster={clip.posterUrl} loop cook />
+        <StepClip key={clip.videoUrl} src={clip.videoUrl} poster={clip.posterUrl} loop cook focalX={clip.focalX} focalY={clip.focalY} />
       )}
       {upcoming?.kind === "video" ? (
         <>

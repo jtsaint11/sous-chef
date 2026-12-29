@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { Maximize2, Minimize2, Pause, Play, Volume2, VolumeX, X } from "lucide-react-native";
+import { ArrowDown, ArrowUp, Image as ImageIcon, Maximize2, Minimize2, Pause, Play, Trash2, Volume2, VolumeX, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { mediaPath, mediaUrl, posterUrl as mediaPosterUrl, uploadPhoto, uploadVideo } from "./api";
@@ -11,6 +11,9 @@ import type { StepClip } from "./types";
 import { MediaEditor, MediaReview, emptyMobileEdits, type MobileEdits } from "./media-editor";
 import { cachedClipDuration, cachedClipUri, prefetchClip } from "./video-cache";
 import { claimPlayer, preparePlayer, registerPlayer } from "./video-player";
+import { StepFrameControl } from "./step-frame";
+import { FramedCover } from "./framed-video";
+import { imagePosition } from "./focal";
 
 function clipPoster(videoUrl: string, posterUrl?: string | null) {
   if (posterUrl) return mediaUrl(posterUrl);
@@ -22,8 +25,8 @@ export function StepClipField({
   clips,
   onChange,
 }: {
-  clips: { url: string; kind: "image" | "video" }[];
-  onChange: (clips: { url: string; kind: "image" | "video" }[]) => void;
+  clips: { url: string; kind: "image" | "video"; focalX?: number; focalY?: number }[];
+  onChange: (clips: { url: string; kind: "image" | "video"; focalX?: number; focalY?: number }[]) => void;
 }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
@@ -55,10 +58,10 @@ export function StepClipField({
     try {
       if (current.kind === "video") {
         const url = await uploadVideo(current.uri, setProgress, edits);
-        onChange([...clips, { url, kind: "video" }]);
+        onChange([...clips, { url, kind: "video", focalX: 50, focalY: 50 }]);
       } else {
         const url = await uploadPhoto(current.uri, edits);
-        onChange([...clips, { url, kind: "image" }]);
+        onChange([...clips, { url, kind: "image", focalX: 50, focalY: 50 }]);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not upload that photo or clip.");
@@ -80,18 +83,39 @@ export function StepClipField({
     <View style={styles.wrap}>
       {clips.map((clip, index) => (
         <View key={`${clip.url}-${index}`} style={styles.clip}>
-          <RecipeThumb uri={clip.url} video={clip.kind === "video"} style={styles.preview} />
-          <View style={styles.row}>
-            <Pressable onPress={() => move(index, -1)}><Text style={styles.action}>Earlier</Text></Pressable>
-            <Pressable onPress={() => move(index, 1)}><Text style={styles.action}>Later</Text></Pressable>
-            <Pressable onPress={() => onChange(clips.filter((_, item) => item !== index))}><Text style={styles.action}>Remove clip</Text></Pressable>
+          <StepFrameControl
+            url={clip.url}
+            kind={clip.kind}
+            focalX={clip.focalX ?? 50}
+            focalY={clip.focalY ?? 50}
+            onChange={(next) => onChange(clips.map((item, itemIndex) => (itemIndex === index ? { ...item, ...next } : item)))}
+          />
+          <View style={styles.actions}>
+            <Pressable accessibilityRole="button" onPress={() => move(index, -1)} style={[styles.actionBtn, { backgroundColor: colors.chip, borderColor: colors.line }]}>
+              <ArrowUp size={16} color={colors.ink} />
+              <Text style={[styles.actionText, { color: colors.ink }]}>Earlier</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={() => move(index, 1)} style={[styles.actionBtn, { backgroundColor: colors.chip, borderColor: colors.line }]}>
+              <ArrowDown size={16} color={colors.ink} />
+              <Text style={[styles.actionText, { color: colors.ink }]}>Later</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={() => onChange(clips.filter((_, item) => item !== index))} style={[styles.actionBtn, styles.actionDanger]}>
+              <Trash2 size={16} color="#9F1D16" />
+              <Text style={styles.actionDangerText}>Remove clip</Text>
+            </Pressable>
           </View>
         </View>
       ))}
-      <Pressable onPress={() => void attach()} disabled={busy || clips.length >= 8} style={styles.row}>
-        <Play size={16} color={colors.accent} />
-        <Text style={styles.action}>{busy ? `Uploading ${progress}%` : "Add photo or clip"}</Text>
-      </Pressable>
+      <View style={styles.actions}>
+        <Pressable accessibilityRole="button" onPress={() => void attach()} disabled={busy || clips.length >= 8} style={[styles.actionBtn, { backgroundColor: colors.chip, borderColor: colors.line, opacity: busy || clips.length >= 8 ? 0.45 : 1 }]}>
+          <ImageIcon size={16} color={colors.ink} />
+          <Text style={[styles.actionText, { color: colors.ink }]}>Add photo</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={() => void attach()} disabled={busy || clips.length >= 8} style={[styles.actionBtn, { backgroundColor: colors.chip, borderColor: colors.line, opacity: busy || clips.length >= 8 ? 0.45 : 1 }]}>
+          <Play size={16} color={colors.ink} />
+          <Text style={[styles.actionText, { color: colors.ink }]}>{busy ? `Uploading ${progress}%` : "Add clip"}</Text>
+        </Pressable>
+      </View>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {review && !editing ? <MediaReview uri={review.uri} kind={review.kind} onCancel={() => setReview(null)} onEdit={() => setEditing(review)} onUse={() => void uploadEdited(emptyMobileEdits())} /> : null}
       {editing ? <MediaEditor uri={editing.uri} kind={editing.kind} onCancel={() => setEditing(null)} onDone={(edits) => void uploadEdited(edits)} /> : null}
@@ -164,11 +188,17 @@ function StepMediaView({ clip, cook = false, compact = false }: { clip: StepClip
   const styles = makeStyles(colors);
   const [open, setOpen] = useState(false);
   if (clip.kind === "image") {
-    if (!compact) return <RecipeThumb uri={clip.videoUrl} style={cook ? styles.cook : styles.inline} />;
+    if (!compact) {
+      return cook ? (
+        <Image source={{ uri: mediaUrl(clip.videoUrl) }} style={styles.cook} contentFit="cover" contentPosition={imagePosition(clip.focalX, clip.focalY)} />
+      ) : (
+        <RecipeThumb uri={clip.videoUrl} style={styles.inline} />
+      );
+    }
     return (
       <>
         <Pressable accessibilityRole="button" accessibilityLabel="View step photo" onPress={() => setOpen(true)} style={styles.compact}>
-          <RecipeThumb uri={clip.videoUrl} style={styles.compactMedia} />
+          <Image source={{ uri: mediaUrl(clip.videoUrl) }} style={styles.compactMedia} contentFit="cover" contentPosition={imagePosition(clip.focalX, clip.focalY)} />
         </Pressable>
         <Modal visible={open} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => setOpen(false)}>
           <View style={styles.lightbox}>
@@ -183,17 +213,21 @@ function StepMediaView({ clip, cook = false, compact = false }: { clip: StepClip
       </>
     );
   }
-  return <StepClipPlayer videoUrl={clip.videoUrl} posterUrl={clip.posterUrl} cook={cook} compact={compact} />;
+  return <StepClipPlayer videoUrl={clip.videoUrl} posterUrl={clip.posterUrl} cook={cook} compact={compact} focalX={clip.focalX} focalY={clip.focalY} />;
 }
 
 function CompactClipPoster({
   videoUrl,
   posterUrl,
+  focalX,
+  focalY,
   onPlay,
   onExpand,
 }: {
   videoUrl: string;
   posterUrl?: string | null;
+  focalX?: number;
+  focalY?: number;
   onPlay: () => void;
   onExpand: () => void;
 }) {
@@ -207,7 +241,11 @@ function CompactClipPoster({
   return (
     <View style={styles.compactWrap}>
       <View style={styles.compact}>
-        {poster ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} contentFit="cover" pointerEvents="none" /> : null}
+        {poster ? (
+          <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={imagePosition(focalX, focalY)} pointerEvents="none" />
+        ) : (
+          <RecipeThumb uri={videoUrl} video focalX={focalX} focalY={focalY} style={StyleSheet.absoluteFill} />
+        )}
         <Pressable accessibilityRole="button" accessibilityLabel="Play clip" onPress={onPlay} style={StyleSheet.absoluteFill}>
           <View style={styles.playWrap}>
             <View style={styles.playBtnLight}>
@@ -254,6 +292,8 @@ export function StepClipReel({ clips, nextUrl }: { clips: StepClip[]; nextUrl?: 
           posterUrl={clip.posterUrl}
           cook
           loop
+          focalX={clip.focalX}
+          focalY={clip.focalY}
         />
       )}
       {upcoming?.kind !== "image" && (upcoming?.videoUrl || nextUrl) ? <StepClipPreload videoUrl={upcoming?.videoUrl ?? nextUrl!} /> : null}
@@ -281,6 +321,8 @@ export function StepClipPlayer({
   loop = cook,
   autoPlay = false,
   startExpanded = false,
+  focalX = 50,
+  focalY = 50,
   onEnded,
 }: {
   videoUrl: string;
@@ -290,6 +332,8 @@ export function StepClipPlayer({
   loop?: boolean;
   autoPlay?: boolean;
   startExpanded?: boolean;
+  focalX?: number;
+  focalY?: number;
   onEnded?: () => void;
 }) {
   const remote = mediaUrl(videoUrl);
@@ -325,14 +369,14 @@ export function StepClipPlayer({
   }
 
   if (compact && !armed) {
-    return <CompactClipPoster videoUrl={videoUrl} posterUrl={posterUrl} onPlay={() => void arm(false)} onExpand={() => void arm(true)} />;
+    return <CompactClipPoster videoUrl={videoUrl} posterUrl={posterUrl} focalX={focalX} focalY={focalY} onPlay={() => void arm(false)} onExpand={() => void arm(true)} />;
   }
 
   if (!source) {
     return (
       <View style={compact ? { width: "100%" } : undefined}>
         <View style={compact ? { width: "100%", height: 252, borderRadius: 16, overflow: "hidden", backgroundColor: "#1c1917" } : { width: "100%", minHeight: cook ? 280 : 180, backgroundColor: "#1c1917" }}>
-          {poster ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} contentFit={compact ? "cover" : "contain"} /> : null}
+          {poster ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} contentFit={compact || cook ? "cover" : "contain"} contentPosition={compact || cook ? imagePosition(focalX, focalY) : "center"} /> : null}
         </View>
       </View>
     );
@@ -348,6 +392,8 @@ export function StepClipPlayer({
       loop={loop}
       autoPlay={autoPlay || (compact && armed)}
       startExpanded={expandOnStart}
+      focalX={focalX}
+      focalY={focalY}
       onEnded={onEnded}
       onEngage={() => {
         locked.current = true;
@@ -364,6 +410,8 @@ function ReadyClipPlayer({
   loop,
   autoPlay = false,
   startExpanded = false,
+  focalX = 50,
+  focalY = 50,
   onEnded,
   onEngage,
 }: {
@@ -374,6 +422,8 @@ function ReadyClipPlayer({
   loop: boolean;
   autoPlay?: boolean;
   startExpanded?: boolean;
+  focalX?: number;
+  focalY?: number;
   onEnded?: () => void;
   onEngage?: () => void;
 }) {
@@ -469,9 +519,16 @@ function ReadyClipPlayer({
 
   const frame = (
     <View style={compact && !expanded ? styles.compact : cook ? styles.cook : [styles.inline, { aspectRatio: ratio, alignSelf: "center", width: "100%" }]}>
-      {poster && !framed ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} contentFit={compact && !expanded ? "cover" : "contain"} pointerEvents="none" /> : null}
       {!expanded ? (
-        <VideoView player={player} style={StyleSheet.absoluteFill} contentFit={compact ? "cover" : "contain"} nativeControls={false} onFirstFrameRender={() => setFramed(true)} />
+        <FramedCover
+          player={player}
+          poster={poster}
+          showPoster={!framed}
+          focalX={focalX}
+          focalY={focalY}
+          framed={compact || cook}
+          onFirstFrame={() => setFramed(true)}
+        />
       ) : (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: "#1c1917" }]} />
       )}
@@ -584,6 +641,11 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   clip: { gap: 6 },
   preview: { width: "100%", aspectRatio: 16 / 9, backgroundColor: colors.chip },
   row: { flexDirection: "row", gap: 14, alignItems: "center" },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  actionBtn: { minHeight: 40, borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 6 },
+  actionText: { fontWeight: "700", fontSize: 13 },
+  actionDanger: { backgroundColor: "rgba(180,35,24,0.10)", borderColor: "rgba(180,35,24,0.28)" },
+  actionDangerText: { fontWeight: "700", fontSize: 13, color: "#9F1D16" },
   action: { color: colors.accent, fontWeight: "600" },
   error: { color: colors.accent },
   player: { marginTop: 10 },
