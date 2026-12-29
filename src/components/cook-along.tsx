@@ -9,7 +9,7 @@ import { clampScale, scaleIngredient } from "@/lib/quantity";
 import type { Ingredient, Step } from "@/lib/types";
 import { stepClips } from "@/lib/step-clips";
 import { StepClipReel } from "./step-clip";
-import { CookForm } from "./forms";
+import { CookedItPrompt } from "./cooked-it-prompt";
 import { ServingsScale } from "./servings-scale";
 
 type Wake = "pending" | "on" | "unsupported" | "denied";
@@ -36,6 +36,7 @@ export function CookAlong({
   initialScale?: number;
 }) {
   const router = useRouter();
+  void author;
   const last = steps.length + 1;
   const [index, setIndex] = useState(0);
   const [scale, setScale] = useState(() => clampScale(initialScale));
@@ -266,18 +267,9 @@ export function CookAlong({
           </div>
         ) : null}
         {index > steps.length ? (
-          <div className="relative mx-auto w-full max-w-xl text-[#241c17]">
-            <p className="text-sm uppercase tracking-[0.18em] text-[#E65F29]">You cooked it</p>
-            <h1 className="mt-2 font-display text-4xl text-[#f6efe6] sm:text-5xl">Post the plate.</h1>
+          <div className="relative mx-auto w-full max-w-xl">
             <ConfettiBurst />
-            <div className="mt-6">
-              <CookForm
-                recipes={[{ id: recipeId, title, author }]}
-                defaultRecipeId={recipeId}
-                signedIn={signedIn}
-                returnTo={`/recipes/${slug}/cook`}
-              />
-            </div>
+            <CookedItPrompt recipeId={recipeId} slug={slug} title={title} tone="cook" />
           </div>
         ) : null}
       </main>

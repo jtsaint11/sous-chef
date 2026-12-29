@@ -8,7 +8,6 @@ import {
   BellIcon,
   CloseIcon,
   CookbookIcon,
-  GroceryIcon,
   HomeIcon,
   MenuIcon,
   MessageIcon,
@@ -23,6 +22,7 @@ import { RewardHost } from "./reward";
 import { AppearanceToggle } from "./appearance";
 import { Avatar } from "./ui";
 import { ENABLE_MESSAGES } from "@/lib/flags";
+import { CookReminders } from "./cook-reminders";
 import { NavIndicator } from "./nav-indicator";
 import { SectionStage } from "./section-stage";
 import { mainSection } from "@/lib/sections";
@@ -79,7 +79,6 @@ export function SiteChrome({
           <RailLink href="/explore" navKey="discovery" active={discoveryActive} icon={<SearchIcon size={22} />}>Explore</RailLink>
           <RailLink href="/new" navKey="create" active={section === "create"} icon={<PlusIcon size={22} />}>Create</RailLink>
           <RailLink href="/cookbook" navKey="cookbook" active={section === "cookbook"} icon={<CookbookIcon size={22} filled={section === "cookbook"} />}>Cookbook</RailLink>
-          <RailLink href="/grocery" navKey="grocery" active={section === "grocery"} icon={<GroceryIcon size={22} />}>Grocery List</RailLink>
           {ENABLE_MESSAGES ? (
             <RailLink href="/messages" navKey="messages" active={path.startsWith("/messages")} icon={<MessageIcon size={22} />}>
               Messages
@@ -176,6 +175,7 @@ export function SiteChrome({
         </NavIndicator>
       </nav>
       {menu ? <MobileMenu user={user} profile={profile} path={path} messages={messages} unread={unread} onClose={() => setMenuPath(null)} onHomeClick={onHomeClick} /> : null}
+      <CookReminders signedIn={Boolean(user)} />
       <RewardHost />
     </div>
   );
@@ -278,8 +278,7 @@ function MobileMenu({
           <RailLink href="/" navKey="home" active={path === "/"} icon={<HomeIcon size={22} />} onClick={onHomeClick}>Home</RailLink>
           <RailLink href="/explore" navKey="discovery" active={path.startsWith("/explore") || path.startsWith("/search")} icon={<SearchIcon size={22} />}>Explore</RailLink>
           <RailLink href="/new" navKey="create" active={path === "/new"} icon={<PlusIcon size={22} />}>Create</RailLink>
-          <RailLink href="/cookbook" navKey="cookbook" active={path.startsWith("/cookbook")} icon={<CookbookIcon size={22} filled={path.startsWith("/cookbook")} />}>Cookbook</RailLink>
-          <RailLink href="/grocery" navKey="grocery" active={path.startsWith("/grocery")} icon={<GroceryIcon size={22} />}>Grocery List</RailLink>
+          <RailLink href="/cookbook" navKey="cookbook" active={path.startsWith("/cookbook") || path.startsWith("/week") || path.startsWith("/grocery")} icon={<CookbookIcon size={22} filled={path.startsWith("/cookbook") || path.startsWith("/week") || path.startsWith("/grocery")} />}>Cookbook</RailLink>
           {ENABLE_MESSAGES ? (
             <RailLink href="/messages" navKey="messages" active={path.startsWith("/messages")} icon={<MessageIcon size={22} />}>
               Messages

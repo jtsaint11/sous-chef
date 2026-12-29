@@ -84,13 +84,12 @@ export function GroceryBoard({ initial }: { initial: GroceryList }) {
 
   return (
     <div className="mx-auto max-w-[640px] pb-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Kitchen list</p>
-          <h1 className="mt-1 font-display text-4xl tracking-[-0.03em]">Grocery List</h1>
-          <p className="mt-1 font-display text-lg italic text-muted">Aisles first, recipes attached, nothing extra in the cart.</p>
+      <div>
+        <h1 className="font-display text-4xl tracking-[-0.03em]">Cookbook</h1>
+        <p className="mt-1 font-display text-lg italic text-muted">Aisles first, recipes attached, nothing extra in the cart.</p>
+        <div className="mt-4">
+          <CookbookSwitch current="grocery" />
         </div>
-        <CookbookSwitch current="grocery" />
       </div>
 
       <form

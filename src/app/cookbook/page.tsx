@@ -1,8 +1,11 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { CollectionGrid, CookbookSwitch, MyRecipesCard, SavedBoard } from "@/components/cookbook";
+import { CookingTonightCard } from "@/components/cooking-tonight";
+import { WeekInviteCard } from "@/components/week-planner";
 import { getCurrentUser } from "@/lib/auth";
 import { listCollections, listOwnRecipes, listSaved } from "@/lib/social";
+import { getWeeklyPlan } from "@/lib/weekly-plan";
 
 export const metadata = { title: "Cookbook" };
 
@@ -17,7 +20,12 @@ export default function Page() {
 async function Cookbook() {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in?next=/cookbook");
-  const [cards, saved, mine] = await Promise.all([listCollections(user.id), listSaved(user.id), listOwnRecipes(user.id)]);
+  const [cards, saved, mine, plan] = await Promise.all([
+    listCollections(user.id),
+    listSaved(user.id),
+    listOwnRecipes(user.id),
+    getWeeklyPlan(user),
+  ]);
   return (
     <div className="mx-auto max-w-[720px] pb-2">
       <div className="flex items-end justify-between gap-3">
@@ -30,6 +38,13 @@ async function Cookbook() {
       <div className="mt-4">
         <CookbookSwitch current="cookbook" />
       </div>
+      {plan.tonight ? (
+        <div className="mt-5">
+          <CookingTonightCard dinner={plan.tonight} />
+        </div>
+      ) : (
+        <WeekInviteCard picked={plan.dinners.length} tonightTitle={null} />
+      )}
       <div className="mt-5">
         <CollectionGrid cards={cards} lead={<MyRecipesCard recipes={mine} />} />
         {cards.length ? null : <p className="mt-3 text-sm text-muted">Save a dish, then start a collection.</p>}

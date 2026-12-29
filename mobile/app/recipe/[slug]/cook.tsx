@@ -12,6 +12,7 @@ import { clipsOf, type Recipe } from "../../../src/types";
 import { prefetchClip, prefetchRecipeClips } from "../../../src/video-cache";
 import { ServingsScale } from "../../../src/servings-scale";
 import { clampScale, ingredientLine, scaleIngredient } from "../../../src/quantity";
+import { CookedItPrompt } from "../../../src/cooked-it-prompt";
 
 export default function CookScreen() {
   const { colors } = useTheme();
@@ -99,8 +100,14 @@ export default function CookScreen() {
                 <StepClipReel clips={clips} nextUrl={clipsOf(steps[index] ?? {})[0]?.videoUrl} />
               </View>
             ) : null}
-            <Text style={[styles.kicker, hasMedia ? styles.kickerAfterMedia : null, !hasMedia ? styles.centerText : null]}>{finished ? "Finished" : `Step ${index}`}</Text>
-            <Text style={[styles.title, !hasMedia ? styles.centerText : null]}>{body}</Text>
+            {finished && recipe ? (
+              <CookedItPrompt recipeId={recipe.id} slug={recipe.slug} title={recipe.title} tone="cook" onPrivate={() => router.back()} />
+            ) : (
+              <>
+                <Text style={[styles.kicker, hasMedia ? styles.kickerAfterMedia : null, !hasMedia ? styles.centerText : null]}>{finished ? "Finished" : `Step ${index}`}</Text>
+                <Text style={[styles.title, !hasMedia ? styles.centerText : null]}>{body}</Text>
+              </>
+            )}
           </>
         )}
       </ScrollView>
@@ -124,6 +131,10 @@ export default function CookScreen() {
               }
               router.back();
               return;
+            }
+            const next = Math.min(last + 1, index + 1);
+            if (next > last && recipe) {
+              void api("/api/mobile/cook-event", { method: "POST", body: JSON.stringify({ recipeId: recipe.id, phase: "complete", source: "cook_mode" }) }).catch(() => undefined);
             }
             setIndex((value) => Math.min(last + 1, value + 1));
           }}

@@ -36,6 +36,8 @@ function ThemedStack() {
           <Stack.Screen name="user/[username]/follows" />
           <Stack.Screen name="cookbook/[id]" />
           <Stack.Screen name="grocery" />
+          <Stack.Screen name="week" />
+          <Stack.Screen name="cook/new" />
           <Stack.Screen name="settings" />
           <Stack.Screen name="edit-profile" />
           <Stack.Screen name="search" options={{ animation: reduceMotion ? "none" : "fade" }} />
