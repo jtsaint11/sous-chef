@@ -1,12 +1,13 @@
-export type MainSection = "home" | "discovery" | "create" | "cookbook" | "profile";
+export type MainSection = "home" | "discovery" | "create" | "cookbook" | "grocery" | "profile";
 
-const ORDER: MainSection[] = ["home", "discovery", "cookbook", "create", "profile"];
+const ORDER: MainSection[] = ["home", "discovery", "create", "cookbook", "grocery", "profile"];
 
 export function mainSection(path: string, profilePath: string | null): MainSection | null {
   if (path === "/") return "home";
   if (path === "/explore" || path.startsWith("/explore/") || path === "/search" || path.startsWith("/search/")) return "discovery";
   if (path === "/new") return "create";
   if (path === "/cookbook" || path.startsWith("/cookbook/")) return "cookbook";
+  if (path === "/grocery" || path.startsWith("/grocery/")) return "grocery";
   if (profilePath && (path === profilePath || path.startsWith(`${profilePath}/`) || path.startsWith(`${profilePath}?`))) return "profile";
   return null;
 }

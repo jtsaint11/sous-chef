@@ -74,12 +74,12 @@ export function SiteChrome({
         <Link href="/" aria-label="passata" className="px-2" onClick={onHomeClick}>
           <Wordmark />
         </Link>
-        <NavIndicator activeKey={path.startsWith("/grocery") ? "grocery" : (section ?? "")} variant="rail" className="mt-8 grid gap-0.5 text-[15px]">
+        <NavIndicator activeKey={section ?? ""} variant="rail" className="mt-8 grid gap-0.5 text-[15px]">
           <RailLink href="/" navKey="home" active={section === "home"} icon={<HomeIcon size={22} />} onClick={onHomeClick}>Home</RailLink>
           <RailLink href="/explore" navKey="discovery" active={discoveryActive} icon={<SearchIcon size={22} />}>Explore</RailLink>
           <RailLink href="/new" navKey="create" active={section === "create"} icon={<PlusIcon size={22} />}>Create</RailLink>
           <RailLink href="/cookbook" navKey="cookbook" active={section === "cookbook"} icon={<CookbookIcon size={22} filled={section === "cookbook"} />}>Cookbook</RailLink>
-          <RailLink href="/grocery" navKey="grocery" active={path.startsWith("/grocery")} icon={<GroceryIcon size={22} />}>Grocery List</RailLink>
+          <RailLink href="/grocery" navKey="grocery" active={section === "grocery"} icon={<GroceryIcon size={22} />}>Grocery List</RailLink>
           {ENABLE_MESSAGES ? (
             <RailLink href="/messages" navKey="messages" active={path.startsWith("/messages")} icon={<MessageIcon size={22} />}>
               Messages
