@@ -33,6 +33,7 @@ function ThemedStack() {
           <Stack.Screen name="user/[username]" />
           <Stack.Screen name="user/[username]/follows" />
           <Stack.Screen name="cookbook/[id]" />
+          <Stack.Screen name="grocery" />
           <Stack.Screen name="settings" />
           <Stack.Screen name="edit-profile" />
           <Stack.Screen name="search" />

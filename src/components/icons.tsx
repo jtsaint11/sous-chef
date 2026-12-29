@@ -180,6 +180,90 @@ export function ListIcon(props: IconProps) {
   );
 }
 
+export function GroceryIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M6 8h12l-1 12H7L6 8z" />
+      <path d="M9 8V7a3 3 0 0 1 6 0v1" />
+    </Svg>
+  );
+}
+
+export function LeafIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M5 19c8-1 13-7 14-14-7 1-13 6-14 14z" />
+      <path d="M5 19c3-4 7-7 12-9" />
+    </Svg>
+  );
+}
+
+export function BeefIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M7 14c-2-1-3-3-3-5 0-3 3-6 8-6 4 0 7 2 8 5 1 3-1 6-4 7" />
+      <path d="M8 14c1 3 3 5 6 5 2 0 4-1 5-3" />
+      <circle cx="10" cy="9" r="1" />
+    </Svg>
+  );
+}
+
+export function MilkIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M8 3h8l1 4H7l1-4z" />
+      <path d="M7 7h10v13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V7z" />
+    </Svg>
+  );
+}
+
+export function ArchiveIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M4 7h16v3H4z" />
+      <path d="M6 10v9h12v-9" />
+      <path d="M10 14h4" />
+    </Svg>
+  );
+}
+
+export function CroissantIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M4 14c2-6 6-9 8-9s6 3 8 9" />
+      <path d="M6 14c1 3 3 5 6 5s5-2 6-5" />
+      <path d="M9 8.5c.5 2 1 4 1 6M15 8.5c-.5 2-1 4-1 6" />
+    </Svg>
+  );
+}
+
+export function FlaskIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M9 3h6" />
+      <path d="M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6A2 2 0 0 0 19 18l-5-9V3" />
+    </Svg>
+  );
+}
+
+export function SnowflakeIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 3v18M5 7l14 10M19 7 5 17" />
+    </Svg>
+  );
+}
+
+export function PackageIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M4 8 12 4l8 4-8 4-8-4z" />
+      <path d="M4 8v8l8 4 8-4V8" />
+      <path d="M12 12v8" />
+    </Svg>
+  );
+}
+
 export function StepsIcon(props: IconProps) {
   return (
     <Svg {...props}>

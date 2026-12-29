@@ -9,7 +9,9 @@ import { StepClipStrip } from "../../src/step-clip";
 import { clipsOf } from "../../src/types";
 import { BackButton, useScreenTop } from "../../src/back-button";
 import { Avatar, Button, SlideView } from "../../src/ui";
-import { List, MessageCircle, ListOrdered } from "lucide-react-native";
+import { List, MessageCircle, ListOrdered, ShoppingBag } from "lucide-react-native";
+import { ServingsScale } from "../../src/servings-scale";
+import { ingredientLine, scaleIngredient } from "../../src/quantity";
 import { LikeHat, likeHaptic } from "../../src/like-hat";
 import { SaveBook, saveHaptic } from "../../src/save-book";
 import { prefetchRecipeMedia } from "../../src/video-cache";
@@ -28,6 +30,8 @@ export default function RecipeScreen() {
   const [checked, setChecked] = useState<Record<number, boolean>>({});
   const [comment, setComment] = useState("");
   const [error, setError] = useState("");
+  const [scale, setScale] = useState(1);
+  const [groceryNote, setGroceryNote] = useState("");
 
   async function load() {
     const data = await api<{ recipe: Recipe }>(`/api/mobile/recipes/${slug}`);
@@ -145,6 +149,7 @@ export default function RecipeScreen() {
       ) : null}
       <Text style={styles.headnote}>{recipe.description}</Text>
       <Text style={styles.meta}>{recipe.prep} min prep · {recipe.cook} min cook · {recipe.servings} servings</Text>
+      <ServingsScale servings={recipe.servings} scale={scale} onChange={setScale} />
       {recipe.parent ? <RemixAttribution slug={recipe.parent.slug} title={recipe.parent.title} username={recipe.parent.username} /> : null}
       <View style={styles.actions}>
         <Pressable accessibilityLabel={recipe.liked ? "Unlike" : "Like"} onPress={() => void like()} style={styles.like}>
@@ -154,10 +159,25 @@ export default function RecipeScreen() {
         <Pressable accessibilityLabel={recipe.bookmarked ? "Unsave" : "Save"} onPress={() => void save()} style={styles.like}>
           <SaveBook saved={Boolean(recipe.bookmarked)} color={colors.ink} size={22} />
         </Pressable>
-        <Button label="Cook" onPress={() => router.push(`/recipe/${recipe.slug}/cook`)} />
+        <Button label="Cook" onPress={() => router.push(`/recipe/${recipe.slug}/cook?scale=${scale}`)} />
         <RemixButton slug={recipe.slug} />
         <SendButton targetType="recipe" targetId={recipe.id} />
       </View>
+      <Pressable
+        style={styles.groceryBtn}
+        onPress={() => {
+          void api<{ message?: string }>("/api/mobile/grocery-list/add-recipe", {
+            method: "POST",
+            body: JSON.stringify({ slug: recipe.slug, recipeId: recipe.id, scale }),
+          })
+            .then((data) => setGroceryNote(data.message || "Added to grocery list"))
+            .catch((err) => setGroceryNote(err instanceof Error ? err.message : "Could not add that recipe."));
+        }}
+      >
+        <ShoppingBag size={16} color={colors.ink} />
+        <Text style={styles.groceryText}>Add to Grocery List</Text>
+      </Pressable>
+      {groceryNote ? <Text style={styles.meta}>{groceryNote}</Text> : null}
       {recipe.isAuthor ? <Button label="Edit recipe" tone="ghost" onPress={() => router.push(`/recipe/${recipe.slug}/edit`)} /> : (
         <View style={styles.actions}>
           <Button label="Copyright" tone="ghost" onPress={() => void report("copyright")} />
@@ -174,11 +194,14 @@ export default function RecipeScreen() {
           <Text style={styles.cardTitle}>Ingredients</Text>
           <Text style={styles.badge}>{recipe.ingredients.length} {recipe.ingredients.length === 1 ? "item" : "items"}</Text>
         </View>
-        {recipe.ingredients.map((item, itemIndex) => (
-          <Pressable key={`${item.name}-${itemIndex}`} onPress={() => setChecked((current) => ({ ...current, [itemIndex]: !current[itemIndex] }))}>
-            <Text style={[styles.line, checked[itemIndex] && styles.checked]}>{[item.amount, item.unit, item.name, item.note].filter(Boolean).join(" ")}</Text>
-          </Pressable>
-        ))}
+        {recipe.ingredients.map((item, itemIndex) => {
+          const scaled = scaleIngredient(item, scale);
+          return (
+            <Pressable key={`${item.name}-${itemIndex}`} onPress={() => setChecked((current) => ({ ...current, [itemIndex]: !current[itemIndex] }))}>
+              <Text style={[styles.line, checked[itemIndex] && styles.checked]}>{ingredientLine(scaled)}</Text>
+            </Pressable>
+          );
+        })}
       </View>
       <View style={styles.stepsSection}>
         <View style={styles.cardHead}>
@@ -248,5 +271,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   timer: { color: colors.muted, fontSize: 13, marginTop: 6 },
   input: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, padding: 12, color: colors.ink },
   error: { color: colors.accent },
+  groceryBtn: { marginTop: 4, minHeight: 44, borderRadius: 999, backgroundColor: colors.chip, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start" },
+  groceryText: { color: colors.ink, fontWeight: "700" },
   });
 }

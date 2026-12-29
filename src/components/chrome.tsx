@@ -8,6 +8,7 @@ import {
   BellIcon,
   CloseIcon,
   CookbookIcon,
+  GroceryIcon,
   HomeIcon,
   MenuIcon,
   MessageIcon,
@@ -73,6 +74,7 @@ export function SiteChrome({
           <RailLink href="/explore" active={path.startsWith("/explore")} icon={<SearchIcon size={22} />}>Explore</RailLink>
           <RailLink href="/new" active={path === "/new"} icon={<PlusIcon size={22} />}>Create</RailLink>
           <RailLink href="/cookbook" active={path.startsWith("/cookbook")} icon={<CookbookIcon size={22} filled={path.startsWith("/cookbook")} />}>Cookbook</RailLink>
+          <RailLink href="/grocery" active={path.startsWith("/grocery")} icon={<GroceryIcon size={22} />}>Grocery List</RailLink>
           {ENABLE_MESSAGES ? (
             <RailLink href="/messages" active={path.startsWith("/messages")} icon={<MessageIcon size={22} />}>
               Messages
@@ -262,6 +264,7 @@ function MobileMenu({
           <RailLink href="/explore" active={path.startsWith("/explore")} icon={<SearchIcon size={22} />}>Explore</RailLink>
           <RailLink href="/new" active={path === "/new"} icon={<PlusIcon size={22} />}>Create</RailLink>
           <RailLink href="/cookbook" active={path.startsWith("/cookbook")} icon={<CookbookIcon size={22} filled={path.startsWith("/cookbook")} />}>Cookbook</RailLink>
+          <RailLink href="/grocery" active={path.startsWith("/grocery")} icon={<GroceryIcon size={22} />}>Grocery List</RailLink>
           {ENABLE_MESSAGES ? (
             <RailLink href="/messages" active={path.startsWith("/messages")} icon={<MessageIcon size={22} />}>
               Messages

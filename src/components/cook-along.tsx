@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { act } from "@/lib/client";
 import { clock, ingredientLine } from "@/lib/format";
+import { clampScale, scaleIngredient } from "@/lib/quantity";
 import type { Ingredient, Step } from "@/lib/types";
 import { stepClips } from "@/lib/step-clips";
 import { StepClipReel } from "./step-clip";
 import { CookForm } from "./forms";
+import { ServingsScale } from "./servings-scale";
 
 type Wake = "pending" | "on" | "unsupported" | "denied";
 
@@ -20,6 +22,8 @@ export function CookAlong({
   steps,
   signedIn,
   author,
+  servings,
+  initialScale = 1,
 }: {
   title: string;
   slug: string;
@@ -28,10 +32,14 @@ export function CookAlong({
   steps: Step[];
   signedIn: boolean;
   author: string;
+  servings: number;
+  initialScale?: number;
 }) {
   const router = useRouter();
   const last = steps.length + 1;
   const [index, setIndex] = useState(0);
+  const [scale, setScale] = useState(() => clampScale(initialScale));
+  const scaled = ingredients.map((item) => scaleIngredient(item, scale));
   const [timerState, setTimerState] = useState({ index: -1, left: 0, running: false });
   const [wake, setWake] = useState<Wake>("pending");
   const endRef = useRef<number | null>(null);
@@ -202,8 +210,11 @@ export function CookAlong({
           <div>
             <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#E65F29]">Before you start</p>
             <h1 className="mt-2 font-display text-4xl sm:text-6xl">Ingredients</h1>
+            <div className="mt-6 max-w-xl">
+              <ServingsScale servings={servings} scale={scale} onChange={setScale} tone="cook" />
+            </div>
             <ul className="mt-8 grid gap-3 sm:grid-cols-2">
-              {ingredients.map((item, i) => (
+              {scaled.map((item, i) => (
                 <li key={i} className="text-xl leading-snug sm:text-2xl">
                   {ingredientLine(item)}
                 </li>
