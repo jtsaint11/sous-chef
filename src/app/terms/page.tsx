@@ -3,7 +3,7 @@ export const metadata = { title: "Terms" };
 export default function TermsPage() {
   return (
     <article className="mx-auto max-w-[640px]">
-      <p className="font-display text-[15px] tracking-[-0.03em] text-muted">passata</p>
+      <p className="font-wordmark text-[18px] leading-none tracking-normal text-muted">passata</p>
       <h1 className="mt-2 font-display text-4xl tracking-[-0.03em]">Terms</h1>
       <p className="mt-4 font-display text-xl italic leading-relaxed">The kitchen at passataapp.com, for what you cooked and how you cooked it.</p>
       <div className="mt-8 space-y-6 text-[15px] leading-relaxed">

@@ -49,6 +49,7 @@ export const darkPalette: Palette = {
 export const fonts = {
   display: "Newsreader_500Medium",
   displayItalic: "Newsreader_400Regular_Italic",
+  wordmark: "Courgette-Regular",
 };
 
 const KEY = "souschef.appearance";

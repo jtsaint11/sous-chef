@@ -51,7 +51,11 @@ function ThemedStack() {
 }
 
 export default function RootLayout() {
-  const [loaded] = useFonts({ Newsreader_500Medium, Newsreader_400Regular_Italic });
+  const [loaded] = useFonts({
+    Newsreader_500Medium,
+    Newsreader_400Regular_Italic,
+    "Courgette-Regular": require("../assets/fonts/Courgette-Regular.ttf"),
+  });
   useEffect(() => {
     if (loaded) SplashScreen.hideAsync().catch(() => undefined);
   }, [loaded]);

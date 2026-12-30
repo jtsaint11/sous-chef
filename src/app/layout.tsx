@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Newsreader, Plus_Jakarta_Sans } from "next/font/google";
+import { Courgette, Newsreader, Plus_Jakarta_Sans } from "next/font/google";
 import { Suspense } from "react";
 import { SiteChrome } from "@/components/chrome";
 import { appearanceBootScript } from "@/lib/appearance";
@@ -12,6 +12,7 @@ import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta" });
 const newsreader = Newsreader({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-newsreader" });
+const courgette = Courgette({ weight: "400", subsets: ["latin"], variable: "--font-courgette" });
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://passataapp.com"),
@@ -48,7 +49,7 @@ export const viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${jakarta.variable} ${newsreader.variable} h-full`} suppressHydrationWarning>
+    <html lang="en" className={`${jakarta.variable} ${newsreader.variable} ${courgette.variable} h-full`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: appearanceBootScript }} />
       </head>
