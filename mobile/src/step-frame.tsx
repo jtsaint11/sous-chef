@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { Crop } from "lucide-react-native";
+import { Crop, X } from "lucide-react-native";
 import { useEffect, useRef } from "react";
 import { PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import { mediaPath, mediaUrl, posterUrl } from "./api";
@@ -23,30 +23,43 @@ export function StepFrameControl({
   focalX,
   focalY,
   onChange,
+  onRemove,
+  onDragActive,
 }: {
   url: string;
   kind: "image" | "video";
   focalX: number;
   focalY: number;
   onChange: (next: { focalX: number; focalY: number }) => void;
+  onRemove?: () => void;
+  onDragActive?: (active: boolean) => void;
 }) {
   const { colors } = useTheme();
   const box = useRef({ w: 0, h: 0 });
   const media = useRef({ w: 16, h: 9 });
-  const live = useRef({ focalX, focalY, onChange });
-  live.current = { focalX, focalY, onChange };
+  const live = useRef({ focalX, focalY, onChange, onDragActive });
+  live.current = { focalX, focalY, onChange, onDragActive };
   const start = useRef({ focalX: 50, focalY: 50 });
   const x = clampFocal(focalX);
   const y = clampFocal(focalY);
   const centered = x === DEFAULT_FOCAL && y === DEFAULT_FOCAL;
   const preview = kind === "video" ? clipPoster(url) : mediaUrl(url);
 
+  function endDrag() {
+    live.current.onDragActive?.(false);
+  }
+
   const pan = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponderCapture: () => true,
       onMoveShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponderCapture: () => true,
+      onPanResponderTerminationRequest: () => false,
+      onShouldBlockNativeResponder: () => true,
       onPanResponderGrant: () => {
         start.current = { focalX: live.current.focalX, focalY: live.current.focalY };
+        live.current.onDragActive?.(true);
       },
       onPanResponderMove: (_, gesture) => {
         const room = overflowFrom(box.current.w, box.current.h, media.current.w, media.current.h);
@@ -56,6 +69,8 @@ export function StepFrameControl({
         const nextY = start.current.focalY - (gesture.dy / spanY) * 100;
         live.current.onChange({ focalX: clampFocal(nextX), focalY: clampFocal(nextY) });
       },
+      onPanResponderRelease: endDrag,
+      onPanResponderTerminate: endDrag,
     }),
   ).current;
 
@@ -80,26 +95,37 @@ export function StepFrameControl({
         </Pressable>
       </View>
       <View
-        {...pan.panHandlers}
         onLayout={(event) => {
           box.current = { w: event.nativeEvent.layout.width, h: event.nativeEvent.layout.height };
         }}
         style={styles.frame}
       >
-        <Image
-          source={{ uri: preview }}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          contentPosition={imagePosition(x, y)}
-          onLoad={(event) => {
-            if (event.source.width && event.source.height) {
-              media.current = { w: event.source.width, h: event.source.height };
-            }
-          }}
-        />
+        <View {...pan.panHandlers} style={StyleSheet.absoluteFill}>
+          <Image
+            source={{ uri: preview }}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            contentPosition={imagePosition(x, y)}
+            onLoad={(event) => {
+              if (event.source.width && event.source.height) {
+                media.current = { w: event.source.width, h: event.source.height };
+              }
+            }}
+          />
+        </View>
         <View pointerEvents="none" style={styles.badge}>
           <Text style={styles.badgeText}>Recipe window</Text>
         </View>
+        {onRemove ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Remove clip"
+            onPress={onRemove}
+            style={styles.remove}
+          >
+            <X size={18} color="#fff" />
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -114,4 +140,5 @@ const styles = StyleSheet.create({
   frame: { width: "100%", height: 252, borderRadius: 16, overflow: "hidden", backgroundColor: "#1c1917" },
   badge: { position: "absolute", left: 10, top: 10, borderRadius: 999, backgroundColor: "rgba(0,0,0,0.55)", paddingHorizontal: 8, paddingVertical: 3 },
   badgeText: { color: "#fff", fontSize: 11, fontWeight: "700" },
+  remove: { position: "absolute", right: 10, top: 10, zIndex: 4, width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.6)" },
 });

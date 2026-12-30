@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { ArrowDown, ArrowUp, Image as ImageIcon, Maximize2, Minimize2, Pause, Play, Trash2, Volume2, VolumeX, X } from "lucide-react-native";
+import { ArrowDown, ArrowUp, Image as ImageIcon, Maximize2, Minimize2, Pause, Play, Volume2, VolumeX, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { mediaPath, mediaUrl, posterUrl as mediaPosterUrl, uploadPhoto, uploadVideo } from "./api";
@@ -24,9 +24,11 @@ function clipPoster(videoUrl: string, posterUrl?: string | null) {
 export function StepClipField({
   clips,
   onChange,
+  onDragActive,
 }: {
   clips: { url: string; kind: "image" | "video"; focalX?: number; focalY?: number }[];
   onChange: (clips: { url: string; kind: "image" | "video"; focalX?: number; focalY?: number }[]) => void;
+  onDragActive?: (active: boolean) => void;
 }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
@@ -89,21 +91,21 @@ export function StepClipField({
             focalX={clip.focalX ?? 50}
             focalY={clip.focalY ?? 50}
             onChange={(next) => onChange(clips.map((item, itemIndex) => (itemIndex === index ? { ...item, ...next } : item)))}
+            onRemove={() => onChange(clips.filter((_, item) => item !== index))}
+            onDragActive={onDragActive}
           />
-          <View style={styles.actions}>
-            <Pressable accessibilityRole="button" onPress={() => move(index, -1)} style={[styles.actionBtn, { backgroundColor: colors.chip, borderColor: colors.line }]}>
-              <ArrowUp size={16} color={colors.ink} />
-              <Text style={[styles.actionText, { color: colors.ink }]}>Earlier</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={() => move(index, 1)} style={[styles.actionBtn, { backgroundColor: colors.chip, borderColor: colors.line }]}>
-              <ArrowDown size={16} color={colors.ink} />
-              <Text style={[styles.actionText, { color: colors.ink }]}>Later</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={() => onChange(clips.filter((_, item) => item !== index))} style={[styles.actionBtn, styles.actionDanger]}>
-              <Trash2 size={16} color="#9F1D16" />
-              <Text style={styles.actionDangerText}>Remove clip</Text>
-            </Pressable>
-          </View>
+          {clips.length > 1 ? (
+            <View style={styles.actions}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Move clip earlier" onPress={() => move(index, -1)} style={[styles.actionBtn, { backgroundColor: colors.chip, borderColor: colors.line }]}>
+                <ArrowUp size={16} color={colors.ink} />
+                <Text style={[styles.actionText, { color: colors.ink }]}>Earlier clip</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Move clip later" onPress={() => move(index, 1)} style={[styles.actionBtn, { backgroundColor: colors.chip, borderColor: colors.line }]}>
+                <ArrowDown size={16} color={colors.ink} />
+                <Text style={[styles.actionText, { color: colors.ink }]}>Later clip</Text>
+              </Pressable>
+            </View>
+          ) : null}
         </View>
       ))}
       <View style={styles.actions}>
@@ -644,8 +646,6 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   actionBtn: { minHeight: 40, borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 6 },
   actionText: { fontWeight: "700", fontSize: 13 },
-  actionDanger: { backgroundColor: "rgba(180,35,24,0.10)", borderColor: "rgba(180,35,24,0.28)" },
-  actionDangerText: { fontWeight: "700", fontSize: 13, color: "#9F1D16" },
   action: { color: colors.accent, fontWeight: "600" },
   error: { color: colors.accent },
   player: { marginTop: 10 },

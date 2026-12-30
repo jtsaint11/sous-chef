@@ -1122,18 +1122,18 @@ function StepClipField({ clips, onChange }: { clips: StepMedia[]; onChange: (cli
             focalX={clampFocal(clip.focalX)}
             focalY={clampFocal(clip.focalY)}
             onChange={(next) => onChange(clips.map((item, itemIndex) => (itemIndex === index ? { ...item, ...next } : item)))}
+            onRemove={() => onChange(clips.filter((_, item) => item !== index))}
           />
-          <div className="editor-actions mt-2">
-            <button type="button" className="editor-btn" disabled={index === 0} onClick={() => moveClip(index, -1)}>
-              <ArrowUpIcon size={16} /> Earlier
-            </button>
-            <button type="button" className="editor-btn" disabled={index === clips.length - 1} onClick={() => moveClip(index, 1)}>
-              <ArrowDownIcon size={16} /> Later
-            </button>
-            <button type="button" className="editor-btn editor-btn-danger" onClick={() => onChange(clips.filter((_, item) => item !== index))}>
-              <TrashIcon size={16} /> Remove clip
-            </button>
-          </div>
+          {clips.length > 1 ? (
+            <div className="editor-actions mt-2">
+              <button type="button" className="editor-btn" aria-label="Move clip earlier" disabled={index === 0} onClick={() => moveClip(index, -1)}>
+                <ArrowUpIcon size={16} /> Earlier clip
+              </button>
+              <button type="button" className="editor-btn" aria-label="Move clip later" disabled={index === clips.length - 1} onClick={() => moveClip(index, 1)}>
+                <ArrowDownIcon size={16} /> Later clip
+              </button>
+            </div>
+          ) : null}
         </div>
       ))}
       <div className="editor-actions">

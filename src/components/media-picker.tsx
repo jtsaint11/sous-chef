@@ -186,13 +186,13 @@ export function MediaPicker({ slides, onChange }: { slides: DraftSlide[]; onChan
                   }}
                 >
                   <Thumb slide={slide} index={index} />
-                  <span className="pointer-events-none absolute bottom-1 left-1/2 grid h-5 w-5 -translate-x-1/2 place-items-center bg-white/90 text-ink">
+                  <span className="pointer-events-none absolute bottom-1 left-1/2 grid h-5 w-5 -translate-x-1/2 place-items-center rounded-md bg-[rgba(20,20,19,0.72)] text-white">
                     <GripIcon size={14} />
                   </span>
                   <button
                     type="button"
                     data-nodrag
-                    className="absolute right-1 top-1 z-10 grid h-6 w-6 place-items-center bg-white/95 text-ink"
+                    className="absolute right-1 top-1 z-10 grid h-6 w-6 place-items-center rounded-md bg-[rgba(20,20,19,0.72)] text-white"
                     aria-label={index === 0 ? "Remove cover" : `Remove slide ${index + 1}`}
                     onPointerDown={(event) => event.stopPropagation()}
                     onClick={() => onChange(slidesRef.current.filter((_, item) => item !== index))}
@@ -202,7 +202,7 @@ export function MediaPicker({ slides, onChange }: { slides: DraftSlide[]; onChan
                   <button
                     type="button"
                     data-nodrag
-                    className="absolute bottom-1 left-1 grid h-6 w-6 place-items-center bg-white/95 text-ink disabled:opacity-30"
+                    className="absolute bottom-1 left-1 grid h-6 w-6 place-items-center rounded-md bg-[rgba(20,20,19,0.72)] text-white disabled:opacity-30"
                     aria-label="Move earlier"
                     disabled={index === 0}
                     onPointerDown={(event) => event.stopPropagation()}
@@ -213,7 +213,7 @@ export function MediaPicker({ slides, onChange }: { slides: DraftSlide[]; onChan
                   <button
                     type="button"
                     data-nodrag
-                    className="absolute bottom-1 right-1 grid h-6 w-6 place-items-center bg-white/95 text-ink disabled:opacity-30"
+                    className="absolute bottom-1 right-1 grid h-6 w-6 place-items-center rounded-md bg-[rgba(20,20,19,0.72)] text-white disabled:opacity-30"
                     aria-label="Move later"
                     disabled={index === slides.length - 1}
                     onPointerDown={(event) => event.stopPropagation()}
@@ -278,7 +278,7 @@ export function MediaPicker({ slides, onChange }: { slides: DraftSlide[]; onChan
               style={{ left: drag.x - drag.offsetX, top: drag.y - drag.offsetY, width: drag.width, height: drag.height }}
             >
               <Thumb slide={ghost} index={Math.max(0, ghostIndex)} />
-              <span className="absolute bottom-1 left-1/2 grid h-5 w-5 -translate-x-1/2 place-items-center bg-white/90 text-ink">
+              <span className="absolute bottom-1 left-1/2 grid h-5 w-5 -translate-x-1/2 place-items-center rounded-md bg-[rgba(20,20,19,0.72)] text-white">
                 <GripIcon size={14} />
               </span>
             </div>,
@@ -298,11 +298,11 @@ function Thumb({ slide, index }: { slide: DraftSlide; index: number }) {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={slide.url} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
       )}
-      <span className="pointer-events-none absolute left-1 top-1 bg-white/95 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink">
+      <span className="pointer-events-none absolute left-1 top-1 rounded-md bg-[rgba(20,20,19,0.72)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white">
         {index === 0 ? "Cover" : index + 1}
       </span>
       {slide.kind === "video" ? (
-        <span className="pointer-events-none absolute right-8 top-1 grid h-5 w-5 place-items-center bg-ink/80 text-white">
+        <span className="pointer-events-none absolute right-8 top-1 grid h-5 w-5 place-items-center rounded-md bg-[rgba(20,20,19,0.72)] text-white">
           <PlayIcon size={11} />
         </span>
       ) : null}
