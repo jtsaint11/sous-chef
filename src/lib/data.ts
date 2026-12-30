@@ -6,7 +6,7 @@ import { clampFocal } from "./focal";
 import { bustMedia, looksLikeVideo, mediaKey, posterPath } from "./media-url";
 import { attachGallery } from "./social";
 import { uniqueCookCountSql } from "./cook-count";
-import { notHiddenAuthor, notHiddenFor, recipeIsPublic } from "./visibility";
+import { notHiddenAuthor, notHiddenFor, recipeIsPublic, recipeReadable } from "./visibility";
 import type {
   ChallengeEntry,
   Comment,
@@ -184,7 +184,7 @@ export async function getFeed(mode: "foryou" | "curated" | "following" | "explor
         (select count(*)::int from comments c where c.target_type = 'post' and c.target_id = p.id and ${notBlocked("c.author_id")}) as comment_count,
         exists(select 1 from likes l where l.user_id = $1 and l.target_type = 'post' and l.target_id = p.id) as liked,
         (select count(*)::int from bookmarks b where b.target_type = 'post' and b.target_id = p.id) as save_count,
-        (select count(*)::int from recipes rx where rx.forked_from_id = p.recipe_id) as remix_count,
+        (select count(*)::int from recipes rx where rx.forked_from_id = p.recipe_id and ${recipeIsPublic("rx")}) as remix_count,
         exists(select 1 from follows f where f.follower_id = $1 and f.following_id = u.id) as following_author,
         coalesce(r.servings, 0) as servings,
         (select count(*)::int from posts cooked where cooked.recipe_id = p.recipe_id) as cooked_count,
@@ -205,7 +205,7 @@ export async function getFeed(mode: "foryou" | "curated" | "following" | "explor
       from posts p
       join users u on u.id = p.author_id
       left join recipes r on r.id = p.recipe_id
-      left join recipes parent on parent.id = r.forked_from_id
+      left join recipes parent on parent.id = r.forked_from_id and (${recipeIsPublic("parent")} or parent.author_id = $1)
       left join users pu on pu.id = parent.author_id
       where ${scope} and ${notBlocked("u.id")} and ${postPublic}
       union all
@@ -232,7 +232,7 @@ export async function getFeed(mode: "foryou" | "curated" | "following" | "explor
         (select count(*)::int from comments c where c.target_type = 'recipe' and c.target_id = r.id and ${notBlocked("c.author_id")}),
         exists(select 1 from likes l where l.user_id = $1 and l.target_type = 'recipe' and l.target_id = r.id),
         (select count(*)::int from bookmarks b where b.target_type = 'recipe' and b.target_id = r.id),
-        (select count(*)::int from recipes rx where rx.forked_from_id = r.id),
+        (select count(*)::int from recipes rx where rx.forked_from_id = r.id and ${recipeIsPublic("rx")}),
         exists(select 1 from follows f where f.follower_id = $1 and f.following_id = u.id),
         coalesce(r.servings, 0),
         (select count(*)::int from posts cooked where cooked.recipe_id = r.id),
@@ -252,7 +252,7 @@ export async function getFeed(mode: "foryou" | "curated" | "following" | "explor
         pu.username
       from recipes r
       join users u on u.id = r.author_id
-      left join recipes parent on parent.id = r.forked_from_id
+      left join recipes parent on parent.id = r.forked_from_id and (${recipeIsPublic("parent")} or parent.author_id = $1)
       left join users pu on pu.id = parent.author_id
       where ${scope} and ${notBlocked("u.id")} and ${recipePublic}
     ) feed
@@ -427,7 +427,7 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
         p.slug as parent_slug, p.title as parent_title, pu.username as parent_username, pu.display_name as parent_name
      from recipes r
      join users u on u.id = r.author_id
-     left join recipes p on p.id = r.forked_from_id
+     left join recipes p on p.id = r.forked_from_id and ${recipeReadable("p", "$2")}
      left join users pu on pu.id = p.author_id
      where r.slug = $1`,
     [slug, viewerId],
@@ -469,9 +469,9 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
       `select r.id, r.slug, r.title, r.forked_from_id, u.username, u.display_name,
           (select coalesce(string_agg(label, '|' order by position), '') from recipe_tweaks t where t.recipe_id = r.id) as tweaks
        from recipes r join users u on u.id = r.author_id
-       where r.root_id = $1
+       where r.root_id = $1 and ${recipeReadable("r", "$2")}
        order by r.created_at`,
-      [String(row.root_id || id)],
+      [String(row.root_id || id), viewerId],
     ),
     sql<Record<string, unknown>>(
       `select r.id, r.slug, r.title, r.cover_url, r.image_alt, u.username, u.display_name
@@ -675,7 +675,7 @@ export async function getProfile(username: string, viewer: SessionUser | null) {
           (select count(*)::int from bookmarks b join recipes r on b.target_type = 'recipe' and b.target_id = r.id where r.author_id = u.id)
           + (select count(*)::int from bookmarks b join posts p on b.target_type = 'post' and b.target_id = p.id where p.author_id = u.id)
         ) as save_count,
-        (select count(*)::int from recipes rx join recipes r on rx.forked_from_id = r.id where r.author_id = u.id) as remix_count,
+        (select count(*)::int from recipes rx join recipes r on rx.forked_from_id = r.id where r.author_id = u.id and ${recipeIsPublic("rx")}) as remix_count,
         exists(select 1 from follows f where f.follower_id = $2 and f.following_id = u.id) as following,
         exists(select 1 from blocks b where b.blocker_id = $2 and b.blocked_id = u.id) as blocked_by_me,
         exists(select 1 from blocks b where b.blocker_id = u.id and b.blocked_id = $2) as blocked_me
