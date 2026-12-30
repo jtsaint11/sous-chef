@@ -86,7 +86,8 @@ export default function SearchScreen() {
   }
 
   function openHit(recipe: RecipeHit) {
-    if (recipe.slug) router.push(`/recipe/${recipe.slug}`);
+    if (recipe.kind === "post") router.push(`/post/${recipe.id}`);
+    else if (recipe.slug) router.push(`/recipe/${recipe.slug}`);
     else if (recipe.username) router.push(`/user/${recipe.username}`);
   }
 

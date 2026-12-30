@@ -39,7 +39,7 @@ export function Thread({
               <p className="mt-1 whitespace-pre-wrap leading-relaxed">{comment.body}</p>
               {comment.mine ? null : (
                 <div className="mt-2">
-                  <ReportButton targetType="comment" targetId={comment.id} signedIn={signedIn} />
+                  <ReportButton targetType="comment" targetId={comment.id} signedIn={signedIn} compact />
                 </div>
               )}
             </div>

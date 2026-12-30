@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Carousel } from "@/components/carousel";
-import { BlockButton, FollowButton, LikeButton, ReportButton, SubmitButton } from "@/components/engage";
+import { BlockButton, FollowButton, LikeButton, SafetyFooter, SubmitButton } from "@/components/engage";
 import { RecipeKitchen } from "@/components/recipe-kitchen";
 import { SaveButton, SendButton } from "@/components/share";
 import { Thread } from "@/components/thread";
@@ -183,8 +183,6 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
 
       <div className="mt-8 flex flex-wrap items-center gap-4 text-sm text-muted">
         <span>Published {ago(recipe.createdAt)}</span>
-        {recipe.isAuthor ? null : <ReportButton targetType="recipe" targetId={recipe.id} signedIn={signedIn} />}
-        {recipe.isAuthor ? null : <BlockButton username={recipe.author.username} blocked={false} signedIn={signedIn} />}
         {recipe.sourceUrl ? <a href={`/claim?recipe=${encodeURIComponent(recipe.slug)}&source=${encodeURIComponent(recipe.sourceUrl)}`} className="font-semibold text-terra">Claim or correct</a> : <a href="/claim" className="font-semibold text-terra">Claim</a>}
       </div>
       {recipe.sourceUrl ? (
@@ -201,6 +199,7 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
           <Thread comments={recipe.comments} targetType="recipe" targetId={recipe.id} signedIn={signedIn} framed />
         </RecipeSection>
       </div>
+      {recipe.isAuthor ? null : <SafetyFooter targetType="recipe" targetId={recipe.id} username={recipe.author.username} signedIn={signedIn} />}
     </article>
   );
 }

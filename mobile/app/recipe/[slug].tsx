@@ -17,6 +17,8 @@ import { SaveBook, saveHaptic } from "../../src/save-book";
 import { prefetchRecipeMedia } from "../../src/video-cache";
 import { RemixAttribution, RemixButton, RemixList } from "../../src/remix";
 import { Linking } from "react-native";
+import { ReportLink, SafetyFooter } from "../../src/safety";
+import { useSession } from "../../src/session";
 
 export default function RecipeScreen() {
   const { colors } = useTheme();
@@ -25,6 +27,7 @@ export default function RecipeScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const top = useScreenTop();
+  const { user } = useSession();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [index, setIndex] = useState(0);
   const [checked, setChecked] = useState<Record<number, boolean>>({});
@@ -73,18 +76,6 @@ export default function RecipeScreen() {
     await api("/api/mobile/comment", { method: "POST", body: JSON.stringify({ targetType: "recipe", targetId: recipe.id, body: comment }) });
     setComment("");
     await load();
-  }
-
-  async function report(reason: string) {
-    if (!recipe) return;
-    await api("/api/mobile/report", { method: "POST", body: JSON.stringify({ targetType: "recipe", targetId: recipe.id, reason }) });
-    router.back();
-  }
-
-  async function block() {
-    if (!recipe) return;
-    await api("/api/mobile/block", { method: "POST", body: JSON.stringify({ username: recipe.author.username, on: !recipe.blockedByMe }) });
-    router.back();
   }
 
   if (!recipe) {
@@ -179,16 +170,7 @@ export default function RecipeScreen() {
         <Text style={styles.groceryText}>Add to Grocery List</Text>
       </Pressable>
       {groceryNote ? <Text style={styles.meta}>{groceryNote}</Text> : null}
-      {recipe.isAuthor ? <Button label="Edit recipe" tone="ghost" onPress={() => router.push(`/recipe/${recipe.slug}/edit`)} /> : (
-        <View style={styles.actions}>
-          <Button label="Copyright" tone="ghost" onPress={() => void report("copyright")} />
-          <Button label="Unsafe advice" tone="ghost" onPress={() => void report("unsafe")} />
-          <Button label="Spam" tone="ghost" onPress={() => void report("spam")} />
-          <Button label="Inappropriate" tone="ghost" onPress={() => void report("inappropriate")} />
-          <Button label="Other" tone="ghost" onPress={() => void report("other")} />
-          <Button label={recipe.blockedByMe ? "Unblock" : "Block"} tone="ghost" onPress={() => void block()} />
-        </View>
-      )}
+      {recipe.isAuthor ? <Button label="Edit recipe" tone="ghost" onPress={() => router.push(`/recipe/${recipe.slug}/edit`)} /> : null}
       <View style={styles.card}>
         <View style={styles.cardHead}>
           <List size={18} color={colors.accent} strokeWidth={1.8} />
@@ -234,11 +216,26 @@ export default function RecipeScreen() {
           <Text style={styles.badge}>{recipe.comments.length} {recipe.comments.length === 1 ? "comment" : "comments"}</Text>
         </View>
         {recipe.comments.map((item) => (
-          <Text key={item.id} style={styles.line}>{item.displayName}: {item.body}</Text>
+          <View key={item.id}>
+            <Text style={styles.line}>{item.displayName}: {item.body}</Text>
+            {user && item.username !== user.username ? <ReportLink targetType="comment" targetId={item.id} /> : null}
+          </View>
         ))}
         <TextInput style={styles.input} placeholder="Add a comment" placeholderTextColor={colors.muted} value={comment} onChangeText={setComment} />
         <Button label="Comment" onPress={() => void sendComment()} />
       </View>
+      {recipe.isAuthor ? null : (
+        <SafetyFooter
+          targetType="recipe"
+          targetId={recipe.id}
+          username={recipe.author.username}
+          blocked={recipe.blockedByMe}
+          onDone={() => {
+            if (recipe.blockedByMe) void load();
+            else router.back();
+          }}
+        />
+      )}
     </ScrollView>
   );
 }

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Carousel } from "@/components/carousel";
-import { BlockButton, LikeButton, ReportButton, SubmitButton } from "@/components/engage";
+import { BlockButton, LikeButton, SafetyFooter, SubmitButton } from "@/components/engage";
 import { SaveButton, SendButton } from "@/components/share";
 import { Thread } from "@/components/thread";
 import { AuthorLine } from "@/components/ui";
@@ -78,11 +78,8 @@ async function Dish({ params }: { params: Promise<{ id: string }> }) {
           <SubmitButton kind="post" id={post.id} />
         </div>
       ) : null}
-      <div className="mt-6 flex gap-4">
-        {post.isAuthor ? null : <ReportButton targetType="post" targetId={post.id} signedIn={signedIn} />}
-        {post.isAuthor ? null : <BlockButton username={post.author.username} blocked={false} signedIn={signedIn} />}
-      </div>
       <Thread comments={post.comments} targetType="post" targetId={post.id} signedIn={signedIn} />
+      {post.isAuthor ? null : <SafetyFooter targetType="post" targetId={post.id} username={post.author.username} signedIn={signedIn} />}
     </article>
   );
 }
