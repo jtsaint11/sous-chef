@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { CopyProfileLink } from "@/components/copy-profile-link";
+import { CreatorBio } from "@/components/creator-bio";
 import { ProfileHeader } from "@/components/edit-profile";
 import { ProfileStats } from "@/components/profile-stats";
 import { AwardIcon, BookmarkIcon, ChefHatIcon, HeartIcon, PencilIcon, RemixIcon, UtensilsIcon } from "@/components/icons";
@@ -8,6 +10,7 @@ import { Avatar, Photo } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { getProfile } from "@/lib/data";
 import { looksLikeVideo } from "@/lib/media-url";
+import { cookedThisLabel } from "@/lib/cook-count";
 import { getKitchen } from "@/lib/progress";
 import { listSaved } from "@/lib/social";
 import type { DemoCook } from "@/lib/types";
@@ -62,6 +65,19 @@ async function Profile({
   const dishes = profile.posts;
   const recipes = profile.recipes.filter((recipe) => !recipe.remixed);
   const remixes = profile.recipes.filter((recipe) => recipe.remixed);
+
+  if (!signedIn) {
+    return (
+      <CreatorBio
+        displayName={profile.displayName}
+        username={profile.username}
+        bio={profile.bio}
+        hue={profile.hue}
+        avatarUrl={profile.avatarUrl}
+        recipes={profile.recipes.filter((recipe) => recipe.image || recipe.title)}
+      />
+    );
+  }
   const cover = profile.recipes[0] ?? null;
   const tabs = profile.isSelf
     ? [
@@ -105,6 +121,9 @@ async function Profile({
         followingCount={profile.followingCount}
         likeCount={profile.likeCount}
       />
+      <div className="mt-4 flex justify-center px-4 lg:px-0">
+        <CopyProfileLink username={profile.username} />
+      </div>
 
       {profile.blockedByMe ? (
         <p className="mt-8 px-4 text-muted lg:px-0">You blocked {profile.displayName}. Their cooking is hidden from your feeds.</p>
@@ -132,6 +151,7 @@ async function Profile({
                   title: recipe.title,
                   video: recipe.video,
                   likes: recipe.likeCount,
+                  cookCount: recipe.cookCount,
                   editHref: profile.isSelf ? `/recipes/${recipe.slug}/edit` : undefined,
                 }))}
                 emptyTitle={profile.isSelf ? "Your kitchen is waiting" : "No recipes yet"}
@@ -204,7 +224,7 @@ function Grid({
   emptyBody,
   cta,
 }: {
-  items: { href: string; image: string; alt: string; title: string; video?: boolean; likes?: number; editHref?: string }[];
+  items: { href: string; image: string; alt: string; title: string; video?: boolean; likes?: number; cookCount?: number; editHref?: string }[];
   emptyTitle: string;
   emptyBody: string;
   cta?: { href: string; label: string };
@@ -235,7 +255,11 @@ function Grid({
             ) : null}
             <Link href={item.href} aria-label={item.title || "Recipe"} className="block">
               <Photo src={item.image} alt={item.alt} video={video} className="aspect-[3/4] w-full" />
-              {typeof item.likes === "number" ? (
+              {typeof item.cookCount === "number" ? (
+                <span className="pointer-events-none absolute bottom-2 left-2 right-2 truncate rounded-full bg-black/45 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                  {cookedThisLabel(item.cookCount)}
+                </span>
+              ) : typeof item.likes === "number" ? (
                 <span className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-0.5 rounded-full bg-black/45 px-1.5 py-0.5 text-[10px] font-semibold text-white">
                   <HeartIcon size={11} />
                   <span className="nums">{item.likes}</span>

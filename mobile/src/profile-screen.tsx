@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import { Image as ImageIcon, MessageCircle, Settings, Share } from "lucide-react-native";
+import * as Clipboard from "expo-clipboard";
+import { Copy, Image as ImageIcon, MessageCircle, Settings, Share } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Share as NativeShare, StyleSheet, Text, View } from "react-native";
 import { API, api, mediaUrl, posterUrl } from "./api";
@@ -28,7 +29,7 @@ export type CreatorProfile = {
   followers?: number;
   followingCount?: number;
   likeCount?: number;
-  recipes: { id: string; slug: string; title: string; image: string; video?: boolean; remixed?: boolean; likeCount?: number }[];
+  recipes: { id: string; slug: string; title: string; image: string; video?: boolean; remixed?: boolean; likeCount?: number; cookCount?: number }[];
 };
 
 type SavedCard = { id: string; title: string; image: string; href: string; video?: boolean };
@@ -93,6 +94,11 @@ export function ProfileScreen({ username, own = false }: { username: string; own
     }
   }
 
+  async function copyLink() {
+    const url = `${API}/u/${username}`;
+    await Clipboard.setStringAsync(url);
+  }
+
   const cover = profile?.recipes[0];
   const washUri = cover ? (cover.video ? posterUrl(cover.image) || mediaUrl(cover.image) : mediaUrl(cover.image)) : "";
   const headerUri = profile?.coverUrl ? mediaUrl(profile.coverUrl) : "";
@@ -153,6 +159,10 @@ export function ProfileScreen({ username, own = false }: { username: string; own
               </View>
             ) : null}
             {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : self ? <Text style={styles.bioMuted}>Add a bio from Settings.</Text> : null}
+            <Pressable accessibilityRole="button" accessibilityLabel="Copy profile link" onPress={() => void copyLink()} style={styles.copyPill}>
+              <Copy size={16} color={colors.ink} />
+              <Text style={styles.shareText}>Copy link</Text>
+            </Pressable>
           </View>
 
           <View style={styles.stats}>
@@ -313,6 +323,17 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"], scheme: "ligh
       paddingVertical: 12,
     },
     shareText: { color: colors.ink, fontWeight: "700" },
+    copyPill: {
+      marginTop: 14,
+      alignSelf: "flex-start",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      backgroundColor: colors.chip,
+      borderRadius: 999,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+    },
     safety: { flexDirection: "row", gap: 16, paddingHorizontal: 20, marginTop: 12 },
     safetyText: { color: colors.muted, fontWeight: "600", fontSize: 13 },
     blocked: { marginTop: 20, paddingHorizontal: 20, color: colors.muted },

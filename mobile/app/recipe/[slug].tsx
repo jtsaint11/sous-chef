@@ -117,7 +117,7 @@ export default function RecipeScreen() {
         >
           {slides.map((slide, slideIndex) => (
             <View key={`${slide.url}-${slideIndex}`} style={{ width: width - 32 }}>
-              <SlideView slide={slide} active={slideIndex === index} warm={Math.abs(slideIndex - index) <= 1} />
+              <SlideView slide={slide} active={slideIndex === index} warm={slideIndex === index || slideIndex === index + 1} />
             </View>
           ))}
         </ScrollView>
@@ -149,6 +149,7 @@ export default function RecipeScreen() {
       ) : null}
       <Text style={styles.headnote}>{recipe.description}</Text>
       <Text style={styles.meta}>{recipe.prep} min prep · {recipe.cook} min cook · {recipe.servings} servings</Text>
+      <Text style={styles.meta}>{(recipe.cookCount ?? 0) === 1 ? "1 person cooked this" : `${recipe.cookCount ?? 0} people cooked this`}</Text>
       <ServingsScale servings={recipe.servings} scale={scale} onChange={setScale} />
       {recipe.parent ? <RemixAttribution slug={recipe.parent.slug} title={recipe.parent.title} username={recipe.parent.username} /> : null}
       <View style={styles.actions}>

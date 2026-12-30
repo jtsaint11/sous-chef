@@ -144,25 +144,24 @@ export function CookAlong({
   }, [index, recipeId, signedIn, steps.length]);
 
   useEffect(() => {
-    const urls = steps.flatMap((item) => stepClips(item).filter((clip) => clip.kind !== "image").map((clip) => clip.videoUrl));
-    const links = urls.map((href) => {
-      const link = document.createElement("link");
-      link.rel = "preload";
-      link.as = "video";
-      link.href = href;
-      document.head.appendChild(link);
-      const video = document.createElement("video");
-      video.preload = "auto";
-      video.muted = true;
-      video.playsInline = true;
-      video.src = href;
-      video.load();
-      return link;
-    });
+    const upcoming = steps[Math.max(0, index)] ?? steps[0];
+    const href = upcoming ? stepClips(upcoming).find((clip) => clip.kind !== "image")?.videoUrl : "";
+    if (!href) return;
+    const link = document.createElement("link");
+    link.rel = "preload";
+    link.as = "video";
+    link.href = href;
+    document.head.appendChild(link);
+    const video = document.createElement("video");
+    video.preload = "auto";
+    video.muted = true;
+    video.playsInline = true;
+    video.src = href;
+    video.load();
     return () => {
-      for (const link of links) link.remove();
+      link.remove();
     };
-  }, [steps]);
+  }, [index, steps]);
 
   async function armWake() {
     if (!("wakeLock" in navigator)) {

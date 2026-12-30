@@ -142,13 +142,13 @@ function putBytes(url: string, headers: Record<string, string>, bytes: Uint8Arra
   });
 }
 
-export async function uploadVideo(uri: string, onProgress?: (percent: number) => void, edits?: unknown) {
+export async function uploadVideo(uri: string, onProgress?: (percent: number) => void, edits?: unknown, purpose: "hero" | "step" = "hero") {
   const file = await localFile(uri, "mp4");
   try {
     const size = file.size;
     if (size <= 0) throw new Error("That video file is empty.");
     if (size > 250_000_000) throw new Error("That video is over 250 MB. Trim it and try again.");
-    return uploadInChunks(file.uri, size, edits ? { edits } : {}, onProgress);
+    return uploadInChunks(file.uri, size, { ...(edits ? { edits } : {}), purpose }, onProgress);
   } finally {
     await forgetCopy(file);
   }
@@ -157,7 +157,7 @@ export async function uploadVideo(uri: string, onProgress?: (percent: number) =>
 async function uploadInChunks(
   uri: string,
   size: number,
-  finish: { edits?: unknown; target?: "avatar" | "cover" },
+  finish: { edits?: unknown; target?: "avatar" | "cover"; purpose?: "hero" | "step" },
   onProgress?: (percent: number) => void,
 ) {
   const started = await api<{ id: string }>("/api/upload", {

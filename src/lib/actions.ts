@@ -370,8 +370,19 @@ async function createRecipe(user: SessionUser, body: Body) {
   const title = required(body.title, 100, "Give the recipe a title.");
   if (title.length < 3) throw new HttpError(400, "Give the recipe a title.");
   const description = text(body.description, 2000);
-  const imported = body.imported === true || Boolean(text(body.sourceUrl, 400));
-  const visibility = imported ? (body.visibility === "public" ? "public" : "private") : body.visibility === "private" ? "private" : "public";
+  const originalRecipe = body.originalRecipe === true;
+  const imported = originalRecipe ? false : body.imported === true || Boolean(text(body.sourceUrl, 400));
+  const visibility = originalRecipe
+    ? body.visibility === "private"
+      ? "private"
+      : "public"
+    : imported
+      ? body.visibility === "public"
+        ? "public"
+        : "private"
+      : body.visibility === "private"
+        ? "private"
+        : "public";
   if (body.aiParsed === true && body.quantitiesConfirmed !== true) {
     throw new HttpError(400, "Confirm the quantities before saving.");
   }

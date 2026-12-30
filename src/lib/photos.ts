@@ -46,7 +46,7 @@ async function loadImage(file: File): Promise<{ source: CanvasImageSource; width
   }
 }
 
-export async function uploadVideo(file: File, onProgress?: (percent: number) => void, edits?: unknown) {
+export async function uploadVideo(file: File, onProgress?: (percent: number) => void, edits?: unknown, purpose: "hero" | "step" = "hero") {
   if (file.size <= 0) throw new Error("That video file is empty.");
   if (file.size > 250_000_000) throw new Error("That video is over 250 MB. Trim it and try again.");
   const started = (await postJson("/api/upload", { name: file.name, size: file.size, type: file.type })) as { id?: string };
@@ -75,7 +75,7 @@ export async function uploadVideo(file: File, onProgress?: (percent: number) => 
     offset = end;
     onProgress?.(Math.max(1, Math.round((offset / file.size) * 96)));
   }
-  const done = (await postJson(`/api/upload/${started.id}`, edits ? { edits } : {})) as { url?: string };
+  const done = (await postJson(`/api/upload/${started.id}`, { ...(edits ? { edits } : {}), purpose })) as { url?: string };
   if (!done.url) throw new Error("The video didn't finish saving. Try again.");
   onProgress?.(100);
   return done.url;

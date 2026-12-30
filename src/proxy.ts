@@ -18,6 +18,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
   if (pathname === "/privacy" || pathname === "/terms" || pathname === "/claim") return NextResponse.next();
+  if (isPublicKitchen(pathname)) return NextResponse.next();
   if (!ENABLE_MESSAGES && pathname.startsWith("/messages")) {
     return NextResponse.redirect(new URL("/", request.url));
   }
@@ -34,6 +35,13 @@ function authUrl(request: NextRequest, pathname: string) {
   const url = request.nextUrl.clone();
   url.pathname = pathname;
   return url;
+}
+
+function isPublicKitchen(pathname: string) {
+  if (/^\/u\/[a-z0-9_]{3,20}$/.test(pathname)) return true;
+  if (/^\/recipes\/[a-z0-9-]{1,80}$/.test(pathname)) return true;
+  if (/^\/p\/[A-Za-z0-9_-]{1,80}$/.test(pathname)) return true;
+  return false;
 }
 
 function isPublicAsset(pathname: string) {

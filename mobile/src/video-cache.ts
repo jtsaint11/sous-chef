@@ -117,17 +117,20 @@ export function recipeHeroUrls(media: Slide[] | undefined) {
   return (media ?? []).filter((slide) => slide.kind === "video" && slide.url).map((slide) => slide.url);
 }
 
-export async function prefetchRecipeClips(recipe: Pick<Recipe, "steps">) {
-  for (const url of recipeClipUrls(recipe)) {
-    await prefetchClip(url);
-  }
+export async function prefetchRecipeClips(recipe: Pick<Recipe, "steps">, fromStep = 0) {
+  const urls = recipeClipUrls(recipe);
+  const current = urls[fromStep];
+  const next = urls[fromStep + 1];
+  if (current) await prefetchClip(current);
+  if (next && next !== current) await prefetchClip(next);
 }
 
 export async function prefetchRecipeMedia(recipe: Pick<Recipe, "steps" | "media">) {
-  for (const url of recipeHeroUrls(recipe.media)) {
-    await prefetchClip(url);
-  }
-  await prefetchRecipeClips(recipe);
+  const heroes = recipeHeroUrls(recipe.media);
+  if (heroes[0]) await prefetchClip(heroes[0]);
+  if (heroes[1]) await prefetchClip(heroes[1]);
+  const firstStep = recipeClipUrls(recipe)[0];
+  if (firstStep && firstStep !== heroes[0] && firstStep !== heroes[1]) await prefetchClip(firstStep);
 }
 
 function decodeBase64(input: string) {

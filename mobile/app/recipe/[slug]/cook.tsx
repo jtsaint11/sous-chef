@@ -34,7 +34,7 @@ export default function CookScreen() {
       .then((data) => {
         setRecipe(data.recipe);
         setError("");
-        void prefetchRecipeClips(data.recipe);
+        void prefetchRecipeClips(data.recipe, 0);
         void api("/api/mobile/cook-event", { method: "POST", body: JSON.stringify({ recipeId: data.recipe.id, phase: "start", source: "cook_mode" }) }).catch(() => undefined);
       })
       .catch((err) => setError(err instanceof Error ? err.message : "That recipe is gone."));

@@ -174,7 +174,7 @@ export default function HomeScreen() {
             signedIn={Boolean(user)}
             onChange={load}
             playing={focused && appActive && visibleKey === `${item.kind}-${item.id}`}
-            warm={focused && appActive && Math.abs(index - visibleIndex) <= 2}
+            warm={focused && appActive && (index === visibleIndex || index === visibleIndex + 1)}
           />
         )}
       />
@@ -278,7 +278,7 @@ const FeedCard = memo(function FeedCard({ item, signedIn, onChange, playing, war
         >
           {slides.map((slide, slideIndex) => (
             <Pressable key={`${slide.url}-${slideIndex}`} onPress={onPhoto} style={{ width: cardWidth }}>
-              <SlideView slide={slide} active={playing && slideIndex === index} warm={warm && Math.abs(slideIndex - index) <= 1} sound />
+              <SlideView slide={slide} active={playing && slideIndex === index} warm={warm && (slideIndex === index || slideIndex === index + 1)} sound />
             </Pressable>
           ))}
         </ScrollView>
