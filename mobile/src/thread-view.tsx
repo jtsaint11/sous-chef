@@ -84,6 +84,7 @@ export function ThreadView({
 
   function openShare(share: Share) {
     if (share.href.startsWith("/recipes/")) router.push(`/recipe/${share.href.slice("/recipes/".length)}`);
+    else if (share.href.startsWith("/p/")) router.push(`/post/${share.href.slice(3)}`);
     else if (share.href.startsWith("/u/")) router.push(`/user/${share.href.slice(3)}`);
   }
 

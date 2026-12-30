@@ -208,7 +208,7 @@ const FeedCard = memo(function FeedCard({ item, signedIn, onChange, playing, war
     }
   }, [item.image, item.media, warm]);
   const recipeHref = item.recipeSlug ? `/recipe/${item.recipeSlug}` : `/user/${item.username}`;
-  const detailHref = item.kind === "recipe" && item.recipeSlug ? `/recipe/${item.recipeSlug}` : item.recipeSlug ? `/recipe/${item.recipeSlug}` : `/user/${item.username}`;
+  const detailHref = item.kind === "recipe" && item.recipeSlug ? `/recipe/${item.recipeSlug}` : item.kind === "post" ? `/post/${item.id}` : `/user/${item.username}`;
 
   async function like(force?: boolean) {
     if (!signedIn) return;

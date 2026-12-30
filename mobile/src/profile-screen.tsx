@@ -11,6 +11,7 @@ import { useSession } from "./session";
 import { useTheme, fonts } from "./theme";
 import { Avatar, Button } from "./ui";
 import { ENABLE_MESSAGES } from "./flags";
+import { SafetyFooter } from "./safety";
 
 export type CreatorProfile = {
   username: string;
@@ -72,17 +73,6 @@ export function ProfileScreen({ username, own = false }: { username: string; own
     } catch {
       await load();
     }
-  }
-
-  async function block() {
-    if (!profile) return;
-    await api("/api/mobile/block", { method: "POST", body: JSON.stringify({ username: profile.username, on: !profile.blockedByMe }) });
-    await load();
-  }
-
-  async function report() {
-    if (!profile) return;
-    await api("/api/mobile/report", { method: "POST", body: JSON.stringify({ targetType: "user", targetId: profile.username, reason: "other" }) });
   }
 
   async function share() {
@@ -213,17 +203,20 @@ export function ProfileScreen({ username, own = false }: { username: string; own
             )}
           </View>
 
-          {self ? null : (
-            <View style={styles.safety}>
-              <Pressable onPress={() => void block()}><Text style={styles.safetyText}>{profile.blockedByMe ? "Unblock" : "Block"}</Text></Pressable>
-              <Pressable onPress={() => void report()}><Text style={styles.safetyText}>Report</Text></Pressable>
-            </View>
-          )}
-
           {profile.blockedByMe ? (
             <Text style={styles.blocked}>You blocked {profile.displayName}. Their cooking is hidden.</Text>
           ) : (
             <ProfileLibrary recipes={profile.recipes} saved={saved} own={self} name={profile.displayName} />
+          )}
+
+          {self ? null : (
+            <SafetyFooter
+              targetType="user"
+              targetId={profile.username}
+              username={profile.username}
+              blocked={Boolean(profile.blockedByMe)}
+              onDone={() => void load()}
+            />
           )}
         </>
       ) : null}
@@ -334,8 +327,6 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"], scheme: "ligh
       paddingHorizontal: 14,
       paddingVertical: 10,
     },
-    safety: { flexDirection: "row", gap: 16, paddingHorizontal: 20, marginTop: 12 },
-    safetyText: { color: colors.muted, fontWeight: "600", fontSize: 13 },
     blocked: { marginTop: 20, paddingHorizontal: 20, color: colors.muted },
     error: { marginTop: 12, paddingHorizontal: 20, color: colors.accent },
   });
