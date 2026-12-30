@@ -248,13 +248,7 @@ function CompactClipPoster({
         ) : (
           <RecipeThumb uri={videoUrl} video focalX={focalX} focalY={focalY} style={StyleSheet.absoluteFill} />
         )}
-        <Pressable accessibilityRole="button" accessibilityLabel="Play clip" onPress={onPlay} style={StyleSheet.absoluteFill}>
-          <View style={styles.playWrap}>
-            <View style={styles.playBtnLight}>
-              <Play size={26} color="#1c1917" fill="#1c1917" />
-            </View>
-          </View>
-        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Play clip" onPress={onPlay} style={StyleSheet.absoluteFill} />
         {duration ? (
           <View pointerEvents="none" style={styles.durationPill}>
             <Play size={10} color="#fff" fill="#fff" />
@@ -539,15 +533,7 @@ function ReadyClipPlayer({
         accessibilityLabel={playing ? "Pause clip" : "Play clip"}
         onPress={togglePlay}
         style={StyleSheet.absoluteFill}
-      >
-        {!playing ? (
-          <View style={styles.playWrap}>
-            <View style={compact ? styles.playBtnLight : styles.playBtn}>
-              <Play size={26} color={compact ? "#1c1917" : "#fff"} fill={compact ? "#1c1917" : "#fff"} />
-            </View>
-          </View>
-        ) : null}
-      </Pressable>
+      />
       {compact && duration && !playing ? (
         <View pointerEvents="none" style={styles.durationPill}>
           <Play size={10} color="#fff" fill="#fff" />
@@ -599,15 +585,7 @@ function ReadyClipPlayer({
                 accessibilityLabel={playing ? "Pause clip" : "Play clip"}
                 onPress={togglePlay}
                 style={StyleSheet.absoluteFill}
-              >
-                {!playing ? (
-                  <View style={styles.playWrap}>
-                    <View style={styles.playBtn}>
-                      <Play size={26} color="#fff" fill="#fff" />
-                    </View>
-                  </View>
-                ) : null}
-              </Pressable>
+              />
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Exit full screen"
@@ -654,9 +632,6 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   compactMedia: { width: "100%", height: "100%" },
   inline: { width: "100%", maxHeight: 520, backgroundColor: "#1c1917", overflow: "hidden" },
   cook: { width: "100%", height: "100%", backgroundColor: "#1c1917", overflow: "hidden" },
-  playWrap: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.12)" },
-  playBtn: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.6)" },
-  playBtnLight: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.86)" },
   controls: { position: "absolute", right: 10, bottom: 10, flexDirection: "row", gap: 8 },
   ctrl: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.55)" },
   expandBtn: { position: "absolute", right: 10, top: 10, width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.45)" },
