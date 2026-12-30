@@ -159,6 +159,7 @@ export function RecipeEditor({
   const [undo, setUndo] = useState<RecipeEditorValue | null>(null);
   const [organized, setOrganized] = useState("");
   const [section, setSection] = useState<"basics" | "ingredients" | "steps">("basics");
+  const [frameDrag, setFrameDrag] = useState(false);
   const [speakOpen, setSpeakOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [socialOpen, setSocialOpen] = useState(initialImport === "link");
@@ -307,7 +308,7 @@ export function RecipeEditor({
 
   return (
     <View style={styles.page}>
-    <ScrollView style={styles.page} contentContainerStyle={[styles.content, { paddingTop: top }]}>
+    <ScrollView style={styles.page} contentContainerStyle={[styles.content, { paddingTop: top }]} scrollEnabled={!frameDrag}>
       {showBack ? <BackButton label="Cancel" /> : null}
       <Text style={styles.title}>{heading}</Text>
       {banner}
@@ -535,7 +536,7 @@ export function RecipeEditor({
                 onChangeText={(timer) => patch({ steps: value.steps.map((row, rowIndex) => (rowIndex === index ? { ...row, timerSeconds: timer.trim() ? Number(timer.replace(/[^\d]/g, "")) || 0 : null } : row)) })}
               />
               <View style={styles.stepFoot}>
-                <StepClipField clips={step.clips} onChange={(clips) => patch({ steps: value.steps.map((row, rowIndex) => (rowIndex === index ? { ...row, clips } : row)) })} />
+                <StepClipField clips={step.clips} onChange={(clips) => patch({ steps: value.steps.map((row, rowIndex) => (rowIndex === index ? { ...row, clips } : row)) })} onDragActive={setFrameDrag} />
                 <View style={styles.actions}>
                   <Pressable accessibilityRole="button" accessibilityLabel="Move step up" onPress={() => moveStep(index, -1)} style={[styles.actionBtn, { backgroundColor: colors.chip, borderColor: colors.line }]}>
                     <ArrowUp size={16} color={colors.ink} />
@@ -654,7 +655,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   grid: { gap: 8 },
   tile: { backgroundColor: colors.card, borderRadius: 18, overflow: "hidden" },
   thumb: { width: "100%", height: 160 },
-  badge: { position: "absolute", left: 8, top: 8, backgroundColor: colors.card, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, fontWeight: "700", overflow: "hidden" },
+  badge: { position: "absolute", left: 8, top: 8, backgroundColor: "rgba(20,20,19,0.72)", color: "#FFFFFF", borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, fontWeight: "700", overflow: "hidden" },
   moves: { flexDirection: "row", gap: 12, padding: 8 },
   move: { fontWeight: "600", color: colors.ink },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
