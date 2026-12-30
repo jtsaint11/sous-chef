@@ -1,5 +1,6 @@
 import { organizeNotes } from "./recipe-parse";
 import { sourceFromUrl, type RecipeSource } from "./source";
+import { normalizeSourceUrl } from "./source-url";
 import { parseVoice, type VoiceDraft } from "./voice";
 
 export async function recipeFromText(text: string, link = "") {
@@ -7,7 +8,15 @@ export async function recipeFromText(text: string, link = "") {
   const recipe = parsed.recipe.ingredients.length ? parsed.recipe : organizeNotes(text);
   if (recipe.ingredients.length < 1 || recipe.steps.length < 1) return null;
   const attribution: RecipeSource = link ? sourceFromUrl(link) : { sourceUrl: "", sourcePlatform: "", sourceCreatorName: "" };
-  return { recipe: publicRecipe(recipe), source: parsed.source, imported: Boolean(link), aiParsed: true, ...attribution };
+  const canonical = link ? normalizeSourceUrl(link) : "";
+  return {
+    recipe: publicRecipe(recipe),
+    source: parsed.source,
+    imported: Boolean(link),
+    aiParsed: true,
+    ...attribution,
+    sourceUrl: attribution.sourceUrl || canonical,
+  };
 }
 
 export function publicRecipe(recipe: VoiceDraft) {

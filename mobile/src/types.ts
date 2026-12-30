@@ -69,6 +69,7 @@ export type Recipe = {
   remixCount?: number;
   visibility?: "public" | "private";
   imported?: boolean;
+  cookCount?: number;
   sourceUrl?: string;
   sourceCreatorName?: string;
   sourcePlatform?: string;

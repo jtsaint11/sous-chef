@@ -52,7 +52,7 @@ async function prepare(id: string) {
   if (!row || !row.mime.startsWith("video/")) return;
   const video = toBytes(row.bytes);
   if (!video.byteLength) return;
-  if (row.playback_ready && playableMp4(row.mime, video)) return;
+  if (row.playback_ready && playableMp4(row.mime, video) && !(await needsDownscale(video, row.mime))) return;
   const prepared = await transcode(video, row.mime);
   if (prepared) {
     const poster = await frameFromVideo(prepared, "video/mp4");
@@ -74,7 +74,7 @@ async function transcode(video: Uint8Array, mime: string) {
   try {
     await writeFile(input, video);
     const hdr = await isHdr(bin, input);
-    const filters = hdr ? [await videoFilter(bin, input)] : [await videoFilter(bin, input), "scale='min(1280,iw)':-2,format=yuv420p"];
+    const filters = hdr ? [await videoFilter(bin, input)] : [await videoFilter(bin, input), `${SCALE_720},format=yuv420p`];
     for (const filter of filters) {
       try {
         await exec(
@@ -129,9 +129,19 @@ async function frameFromVideo(video: Uint8Array, mime: string) {
 
 const TONEMAP = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p";
 
+const SCALE_720 =
+  "scale=w='if(gte(iw,ih),min(1280,iw),min(720,iw))':h='if(gte(iw,ih),min(720,ih),min(1280,ih))':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2";
+
 async function videoFilter(bin: string, input: string, width = 1280) {
-  const scale = `scale='min(${width},iw)':-2`;
+  const scale = width <= 720 ? "scale=720:-2" : SCALE_720;
   return (await isHdr(bin, input)) ? `${TONEMAP},${scale}` : `${scale},format=yuv420p`;
+}
+
+async function needsDownscale(video: Uint8Array, mime: string) {
+  const { probeVideo } = await import("./video-guard");
+  const probe = await probeVideo(video, mime);
+  if (!probe.width || !probe.height) return false;
+  return Math.min(probe.width, probe.height) > 720 || Math.max(probe.width, probe.height) > 1280;
 }
 
 async function isHdr(bin: string, input: string) {

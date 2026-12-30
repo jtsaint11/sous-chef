@@ -9,7 +9,11 @@ export function SocialCard({
   onOrganize,
   onUseNotes,
 }: {
-  onOrganize: (recipe: SpokenRecipe, source: "ai" | "local", meta?: { sourceUrl?: string; sourceCreatorName?: string; sourcePlatform?: string }) => void;
+  onOrganize: (
+    recipe: SpokenRecipe,
+    source: "ai" | "local",
+    meta?: { sourceUrl?: string; sourceCreatorName?: string; sourcePlatform?: string; originalRecipe?: boolean },
+  ) => void;
   onUseNotes: () => void;
 }) {
   const { colors } = useTheme();
@@ -17,6 +21,7 @@ export function SocialCard({
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [originalRecipe, setOriginalRecipe] = useState(false);
 
   async function paste() {
     const text = await Clipboard.getStringAsync();
@@ -41,6 +46,7 @@ export function SocialCard({
         sourceUrl: data.sourceUrl,
         sourceCreatorName: data.sourceCreatorName,
         sourcePlatform: data.sourcePlatform,
+        originalRecipe,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not import that recipe.");
@@ -60,7 +66,14 @@ export function SocialCard({
         value={url}
         onChangeText={setUrl}
       />
-      <Text style={styles.help}>Imports the recipe text only — no photos or videos.</Text>
+      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: originalRecipe }} onPress={() => setOriginalRecipe((value) => !value)} style={styles.checkRow}>
+        <View style={[styles.box, originalRecipe ? { backgroundColor: colors.accent, borderColor: colors.accent } : null]} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.checkTitle}>This is my own original recipe</Text>
+          <Text style={styles.help}>Publish your Reel or TikTok as a public recipe. Imports of other cooks stay private.</Text>
+        </View>
+      </Pressable>
+      <Text style={styles.help}>Imports the recipe text only. Other cooks&apos; videos stay private in your Cookbook.</Text>
       <View style={styles.row}>
         <Pressable accessibilityRole="button" onPress={() => void paste()} style={styles.ghost}>
           <Text style={styles.ghostText}>Paste</Text>
@@ -94,5 +107,8 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     errorBox: { gap: 6 },
     error: { color: colors.accent },
     notesLink: { color: colors.accent, fontWeight: "700" },
+    checkRow: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
+    box: { width: 18, height: 18, borderRadius: 4, borderWidth: 1.5, borderColor: colors.line, marginTop: 2 },
+    checkTitle: { color: colors.ink, fontWeight: "700" },
   });
 }

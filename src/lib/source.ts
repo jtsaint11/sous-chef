@@ -1,4 +1,5 @@
 import { extractSocialLink } from "./social-import";
+import { normalizeSourceUrl } from "./source-url";
 
 export type RecipeSource = {
   sourceUrl: string;
@@ -11,7 +12,7 @@ export function sourceFromUrl(raw: string): RecipeSource {
   const social = extractSocialLink(text);
   if (social) {
     return {
-      sourceUrl: social.url,
+      sourceUrl: normalizeSourceUrl(social.url) || social.url,
       sourcePlatform: social.kind === "instagram" ? "Instagram" : "TikTok",
       sourceCreatorName: creatorFromUrl(social.url),
     };
@@ -22,7 +23,7 @@ export function sourceFromUrl(raw: string): RecipeSource {
     if (!href) return { sourceUrl: "", sourcePlatform: "", sourceCreatorName: "" };
     const url = new URL(href);
     return {
-      sourceUrl: url.toString(),
+      sourceUrl: normalizeSourceUrl(url.toString()) || url.toString(),
       sourcePlatform: "Web",
       sourceCreatorName: url.hostname.replace(/^www\./, ""),
     };

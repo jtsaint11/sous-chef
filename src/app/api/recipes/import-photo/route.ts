@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { consumeAiUsage } from "@/lib/ai-usage";
 import { getCurrentUser } from "@/lib/auth";
 import { assertSameOrigin, HttpError, jsonError } from "@/lib/http";
 import { photoFromUpload } from "@/lib/media-edit";
@@ -7,14 +8,11 @@ import { recipeFromText } from "@/lib/recipe-payload";
 import { recipeOnlyPayload } from "@/lib/social-import";
 import { parseVoice } from "@/lib/voice";
 
-const recentCalls = new Map<string, number[]>();
-
 export async function POST(req: Request) {
   try {
     assertSameOrigin(req);
     const user = await getCurrentUser();
     if (!user) throw new HttpError(401, "Sign in first.");
-    if (!withinBudget(user.id)) throw new HttpError(429, "Wait a moment before importing another recipe.");
     const form = await req.formData();
     const file = form.get("file");
     if (!(file instanceof File)) throw new HttpError(400, "Choose a photo of the recipe.");
@@ -22,6 +20,7 @@ export async function POST(req: Request) {
     const incoming = new Uint8Array(await file.arrayBuffer());
     const mime = sniffMedia(incoming.subarray(0, 64));
     if (!mime || !mime.startsWith("image/")) throw new HttpError(400, "Use a JPEG, PNG, WebP, or HEIC photo.");
+    await consumeAiUsage(user.id, "photo_import");
     const photo = await photoFromUpload(incoming, mime);
     const text = await readRecipePhoto(photo.bytes, photo.mime === "image/png" ? "image/png" : "image/jpeg");
     const payload = text ? await recipeFromText(text) : null;
@@ -32,6 +31,7 @@ export async function POST(req: Request) {
     return jsonError(error);
   }
 }
+
 
 async function readRecipePhoto(bytes: Uint8Array, mime: string) {
   const key = process.env.XAI_API_KEY;
@@ -64,16 +64,4 @@ async function readRecipePhoto(bytes: Uint8Array, mime: string) {
   if (typeof content !== "string" || content.trim().length < 12) return "";
   const parsed = await parseVoice(content);
   return parsed.recipe.ingredients.length ? content : content;
-}
-
-function withinBudget(userId: string) {
-  const now = Date.now();
-  const stamps = (recentCalls.get(userId) ?? []).filter((at) => now - at < 60_000);
-  if (stamps.length >= 4) {
-    recentCalls.set(userId, stamps);
-    return false;
-  }
-  stamps.push(now);
-  recentCalls.set(userId, stamps);
-  return true;
 }

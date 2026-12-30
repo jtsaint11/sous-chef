@@ -198,7 +198,7 @@ function photoFilters(edits: MediaEdits) {
 
 function videoFilters(edits: MediaEdits, toneMap = true) {
   const color = toneMap ? ["zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p"] : [];
-  return [...color, ...geometry(edits, true), ...look(edits), "scale='min(1280,iw)':-2", "scale=trunc(iw/2)*2:trunc(ih/2)*2"].join(",");
+  return [...color, ...geometry(edits, true), ...look(edits), "scale=w='if(gte(iw,ih),min(1280,iw),min(720,iw))':h='if(gte(iw,ih),min(720,ih),min(1280,ih))':force_original_aspect_ratio=decrease", "scale=trunc(iw/2)*2:trunc(ih/2)*2"].join(",");
 }
 
 function geometry(edits: MediaEdits, video: boolean) {

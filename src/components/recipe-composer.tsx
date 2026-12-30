@@ -44,6 +44,7 @@ export type RecipeDraft = {
   slug?: string;
   visibility?: "public" | "private";
   imported?: boolean;
+  originalRecipe?: boolean;
   sourceUrl?: string;
   sourceCreatorName?: string;
   sourcePlatform?: string;
@@ -212,6 +213,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
   const [aiParsed, setAiParsed] = useState(false);
   const [quantitiesConfirmed, setQuantitiesConfirmed] = useState(false);
   const [imported, setImported] = useState(Boolean(draft.imported));
+  const [originalRecipe, setOriginalRecipe] = useState(Boolean(draft.originalRecipe));
   const [visibility, setVisibility] = useState<"public" | "private">(draft.visibility ?? (draft.imported ? "private" : "public"));
   const [sourceUrl, setSourceUrl] = useState(draft.sourceUrl ?? "");
   const [sourceCreatorName, setSourceCreatorName] = useState(draft.sourceCreatorName ?? "");
@@ -420,6 +422,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
         forkedFromId: draft.forkedFromId,
         visibility,
         imported,
+        originalRecipe,
         sourceUrl,
         sourceCreatorName,
         sourcePlatform,
@@ -510,8 +513,10 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
               <SocialImportPanel
                 onOrganize={(recipe, source, meta) => {
                   applyOrganized(recipe, source, recipe.difficulty);
-                  setImported(true);
-                  setVisibility("private");
+                  const original = Boolean(meta?.originalRecipe);
+                  setOriginalRecipe(original);
+                  setImported(!original);
+                  setVisibility(original ? "public" : "private");
                   setSourceUrl(meta?.sourceUrl ?? "");
                   setSourceCreatorName(meta?.sourceCreatorName ?? "");
                   setSourcePlatform(meta?.sourcePlatform ?? "");
@@ -552,9 +557,11 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
       <section className="rounded-[20px] border border-line bg-paper px-4 py-3">
         <p className="text-sm font-semibold">{visibility === "private" ? "Private in your Cookbook" : "Public recipe"}</p>
         <p className="mt-1 text-sm text-muted">
-          {imported
-            ? "Imports default to private in your Cookbook. Only you can open this recipe until you share it."
-            : "Public recipes can appear on Home, Search, and your profile. Private recipes stay in your Cookbook."}
+          {originalRecipe
+            ? "Your original Reel or TikTok can publish as a public recipe after you confirm the quantities."
+            : imported
+              ? "Imports default to private in your Cookbook. Only you can open this recipe until you share it."
+              : "Public recipes can appear on Home, Search, and your profile. Private recipes stay in your Cookbook."}
         </p>
         <button type="button" className="btn btn-ghost mt-3" onClick={() => setVisibility((value) => (value === "private" ? "public" : "private"))}>
           {visibility === "private" ? "Make public" : "Keep private"}
@@ -1087,7 +1094,7 @@ function StepClipField({ clips, onChange }: { clips: StepMedia[]; onChange: (cli
     setError("");
     try {
       if (isVideoFile(file)) {
-        const url = await uploadVideo(file, setProgress, edits);
+        const url = await uploadVideo(file, setProgress, edits, "step");
         onChange([...clips, { url, kind: "video", focalX: 50, focalY: 50 }]);
       } else if (file.type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)) {
         const prepared = await compressPhoto(file);

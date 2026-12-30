@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ProfileGrid, type ProfileTile } from "./profile-grid";
 import { useTheme, fonts } from "./theme";
 
-type RecipeCard = { id: string; slug: string; title: string; image: string; video?: boolean; remixed?: boolean; likeCount?: number };
+type RecipeCard = { id: string; slug: string; title: string; image: string; video?: boolean; remixed?: boolean; likeCount?: number; cookCount?: number };
 type SavedCard = { id: string; title: string; image: string; href: string; video?: boolean };
 
 export function ProfileLibrary({
@@ -34,10 +34,10 @@ export function ProfileLibrary({
 
   const items: ProfileTile[] =
     tab === "remixes"
-      ? remixes.map((recipe) => ({ key: recipe.slug, href: `/recipe/${recipe.slug}`, image: recipe.image, title: recipe.title, video: recipe.video, likes: recipe.likeCount }))
+      ? remixes.map((recipe) => ({ key: recipe.slug, href: `/recipe/${recipe.slug}`, image: recipe.image, title: recipe.title, video: recipe.video, likes: recipe.likeCount, cookCount: recipe.cookCount }))
       : tab === "saved"
           ? saved.map((item) => ({ key: item.id, href: mobileHref(item.href), image: item.image, title: item.title, video: item.video }))
-          : originals.map((recipe) => ({ key: recipe.slug, href: `/recipe/${recipe.slug}`, image: recipe.image, title: recipe.title, video: recipe.video, likes: recipe.likeCount }));
+          : originals.map((recipe) => ({ key: recipe.slug, href: `/recipe/${recipe.slug}`, image: recipe.image, title: recipe.title, video: recipe.video, likes: recipe.likeCount, cookCount: recipe.cookCount }));
 
   const empty =
     tab === "remixes"

@@ -11,6 +11,7 @@ export type ProfileTile = {
   title: string;
   video?: boolean;
   likes?: number;
+  cookCount?: number;
 };
 
 export function ProfileGrid({ items }: { items: ProfileTile[] }) {
@@ -36,7 +37,11 @@ export function ProfileGrid({ items }: { items: ProfileTile[] }) {
                 <Play size={11} color="#FFFFFF" fill="#FFFFFF" />
               </View>
             ) : null}
-            {typeof item.likes === "number" ? (
+            {typeof item.cookCount === "number" ? (
+              <View style={styles.likes}>
+                <Text style={styles.likeCount}>{item.cookCount === 1 ? "1 cook" : `${item.cookCount} cooks`}</Text>
+              </View>
+            ) : typeof item.likes === "number" ? (
               <View style={styles.likes}>
                 <Heart size={11} color="#FFFFFF" />
                 <Text style={styles.likeCount}>{item.likes}</Text>

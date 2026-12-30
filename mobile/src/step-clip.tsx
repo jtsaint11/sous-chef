@@ -59,7 +59,7 @@ export function StepClipField({
     setError("");
     try {
       if (current.kind === "video") {
-        const url = await uploadVideo(current.uri, setProgress, edits);
+        const url = await uploadVideo(current.uri, setProgress, edits, "step");
         onChange([...clips, { url, kind: "video", focalX: 50, focalY: 50 }]);
       } else {
         const url = await uploadPhoto(current.uri, edits);

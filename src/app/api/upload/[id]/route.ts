@@ -10,6 +10,7 @@ import { CHUNK_MAX, PHOTO_MAX, sniffMedia } from "@/lib/media-type";
 import { ensurePlayable, ensurePoster } from "@/lib/poster";
 import { bakePhoto, bakeVideo, photoFromUpload, posterAt } from "@/lib/media-edit";
 import { parseEdits } from "@/lib/media-edits";
+import { guardUploadedVideo, parseVideoPurpose } from "@/lib/video-guard";
 
 export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
@@ -92,8 +93,9 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
     if (asNum(total?.n) >= 2000) throw new HttpError(400, "The kitchen is full of uploads for now.");
     const mediaId = `med_${randomBytes(16).toString("hex")}`;
     const edited = await bakeVideo(bytes, mime, edits);
-    const stored = edited ?? bytes;
-    const storedMime = edited ? "video/mp4" : mime;
+    const guarded = await guardUploadedVideo(edited ?? bytes, edited ? "video/mp4" : mime, finished.purpose);
+    const stored = guarded.bytes;
+    const storedMime = guarded.mime;
     await sql(`insert into media (id, owner_id, mime, bytes) values ($1,$2,$3,$4)`, [mediaId, user.id, storedMime, stored]);
     await sql(`delete from uploads where id = $1 and owner_id = $2`, [id, user.id]);
     if (edits && (edits.coverSec > 0 || edited)) {
@@ -111,10 +113,10 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
 
 async function readFinish(req: Request) {
   const type = req.headers.get("content-type") ?? "";
-  if (!type.includes("application/json")) return { edits: null, target: "media" as const };
-  const body = (await req.json().catch(() => null)) as { edits?: unknown; target?: unknown } | null;
+  if (!type.includes("application/json")) return { edits: null, target: "media" as const, purpose: "hero" as const };
+  const body = (await req.json().catch(() => null)) as { edits?: unknown; target?: unknown; purpose?: unknown } | null;
   const target = body?.target === "avatar" || body?.target === "cover" ? body.target : "media";
-  return { edits: body?.edits ?? null, target };
+  return { edits: body?.edits ?? null, target, purpose: parseVideoPurpose(body?.purpose) };
 }
 
 async function finishPhoto(userId: string, uploadId: string, incoming: Uint8Array, mimeIn: string, edits: ReturnType<typeof parseEdits>) {

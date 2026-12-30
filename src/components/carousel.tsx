@@ -54,7 +54,7 @@ export function Carousel({ slides, label, playing }: { slides: Slide[]; label: s
       >
         {media.map((slide, slideIndex) => (
           <div key={`${slide.url}-${slideIndex}`} data-slide className="relative w-full shrink-0 snap-start snap-always">
-            {slide.kind === "video" ? <FeedVideo src={slide.url} active={index === slideIndex && (playing ?? true)} gated={playing !== undefined} label={slide.alt || label} /> : (
+            {slide.kind === "video" ? <FeedVideo src={slide.url} active={index === slideIndex && (playing ?? true)} gated={playing !== undefined} preloadNext={slideIndex === index || slideIndex === index + 1} label={slide.alt || label} /> : (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={slide.url} alt={slide.alt || label} className="aspect-[4/5] w-full object-cover md:aspect-square" />
             )}
@@ -85,7 +85,7 @@ export function Carousel({ slides, label, playing }: { slides: Slide[]; label: s
   );
 }
 
-function FeedVideo({ src, active, gated, label }: { src: string; active: boolean; gated: boolean; label: string }) {
+function FeedVideo({ src, active, gated, preloadNext, label }: { src: string; active: boolean; gated: boolean; preloadNext: boolean; label: string }) {
   const ref = useRef<HTMLVideoElement>(null);
   const muted = useFeedMuted();
   const [progress, setProgress] = useState(0);
@@ -154,7 +154,7 @@ function FeedVideo({ src, active, gated, label }: { src: string; active: boolean
         muted={muted}
         loop
         playsInline
-        preload="auto"
+        preload={preloadNext ? "auto" : "metadata"}
         aria-label={label}
         className="aspect-[4/5] w-full object-cover md:aspect-square"
         onPlaying={() => {

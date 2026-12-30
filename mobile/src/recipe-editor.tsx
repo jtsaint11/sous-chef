@@ -38,6 +38,7 @@ export type RecipeEditorValue = {
   steps: StepDraft[];
   visibility: "public" | "private";
   imported: boolean;
+  originalRecipe: boolean;
   sourceUrl: string;
   sourceCreatorName: string;
   sourcePlatform: string;
@@ -57,6 +58,7 @@ export function draftFromRecipe(recipe: Recipe): RecipeEditorValue {
     slides: recipe.media.map((slide) => ({ url: slide.url, kind: slide.kind })),
     visibility: recipe.visibility === "private" ? "private" : "public",
     imported: Boolean(recipe.imported),
+    originalRecipe: false,
     sourceUrl: recipe.sourceUrl ?? "",
     sourceCreatorName: recipe.sourceCreatorName ?? "",
     sourcePlatform: recipe.sourcePlatform ?? "",
@@ -92,6 +94,7 @@ export function emptyDraft(): RecipeEditorValue {
     steps: [{ body: "", timerSeconds: null, clips: [] }],
     visibility: "public",
     imported: false,
+    originalRecipe: false,
     sourceUrl: "",
     sourceCreatorName: "",
     sourcePlatform: "",
@@ -116,6 +119,7 @@ export function recipePayload(draft: RecipeEditorValue) {
       .map((step) => ({ body: step.body, timerSeconds: step.timerSeconds, clips: step.clips, videoUrl: step.clips[0]?.url ?? "" })),
     visibility: draft.visibility,
     imported: draft.imported,
+    originalRecipe: draft.originalRecipe,
     sourceUrl: draft.sourceUrl,
     sourceCreatorName: draft.sourceCreatorName,
     sourcePlatform: draft.sourcePlatform,
@@ -177,7 +181,7 @@ export function RecipeEditor({
 
   function applyRecipe(
     recipe: { title: string; description: string; prep: number; cook: number; servings: number; difficulty?: "easy" | "medium" | "chef"; tags: string[]; ingredients: Ingredient[]; steps: { body: string; minutes: string }[] },
-    meta?: { imported?: boolean; sourceUrl?: string; sourceCreatorName?: string; sourcePlatform?: string },
+    meta?: { imported?: boolean; originalRecipe?: boolean; sourceUrl?: string; sourceCreatorName?: string; sourcePlatform?: string },
   ) {
     setUndo(value);
     onChange({
@@ -199,8 +203,9 @@ export function RecipeEditor({
         : value.steps,
       aiParsed: true,
       quantitiesConfirmed: false,
-      imported: meta?.imported ?? value.imported,
-      visibility: meta?.imported ? "private" : value.visibility,
+      imported: meta?.originalRecipe ? false : (meta?.imported ?? value.imported),
+      originalRecipe: Boolean(meta?.originalRecipe),
+      visibility: meta?.originalRecipe ? "public" : meta?.imported ? "private" : value.visibility,
       sourceUrl: meta?.sourceUrl ?? value.sourceUrl,
       sourceCreatorName: meta?.sourceCreatorName ?? value.sourceCreatorName,
       sourcePlatform: meta?.sourcePlatform ?? value.sourcePlatform,
@@ -361,7 +366,7 @@ export function RecipeEditor({
             {notesOpen ? <NotesCard onOrganize={(recipe) => applyRecipe(recipe)} /> : null}
             {socialOpen ? (
               <SocialCard
-                onOrganize={(recipe, _source, meta) => applyRecipe(recipe, { imported: true, ...meta })}
+                onOrganize={(recipe, _source, meta) => applyRecipe(recipe, { imported: !meta?.originalRecipe, ...meta })}
                 onUseNotes={() => {
                   setSocialOpen(false);
                   setNotesOpen(true);
@@ -564,9 +569,11 @@ export function RecipeEditor({
       <View style={styles.panel}>
         <Text style={[styles.fieldLabel, { color: colors.ink }]}>{value.visibility === "private" ? "Private in your Cookbook" : "Public recipe"}</Text>
         <Text style={{ color: colors.muted, marginTop: 4 }}>
-          {value.imported
-            ? "Imports default to private in your Cookbook. Only you can open this recipe until you share it."
-            : "Private recipes stay in your Cookbook and stay out of Home, Search, and profiles."}
+          {value.originalRecipe
+            ? "Your original Reel or TikTok can publish as a public recipe after you confirm the quantities."
+            : value.imported
+              ? "Imports default to private in your Cookbook. Only you can open this recipe until you share it."
+              : "Private recipes stay in your Cookbook and stay out of Home, Search, and profiles."}
         </Text>
         <Button label={value.visibility === "private" ? "Make public" : "Keep private"} tone="ghost" onPress={() => patch({ visibility: value.visibility === "private" ? "public" : "private" })} />
       </View>

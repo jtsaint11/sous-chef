@@ -16,6 +16,7 @@ import { TypeCover } from "@/components/type-cover";
 import { PrivacyToggle } from "@/components/privacy-toggle";
 import { ClaimForm } from "@/components/claim-form";
 import { getCurrentUser } from "@/lib/auth";
+import { cookedThisLabel } from "@/lib/cook-count";
 import { getChallenge, getRecipe } from "@/lib/data";
 import { ago, clock, minutesLabel } from "@/lib/format";
 import type { LineageNode } from "@/lib/types";
@@ -108,6 +109,7 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
         {minutesLabel(recipe.prep)} prep · {minutesLabel(recipe.cook)} cook · {recipe.servings} servings
         {recipe.difficulty ? ` · ${recipe.difficulty === "chef" ? "Chef" : recipe.difficulty === "medium" ? "Medium" : "Easy"}` : ""}
       </p>
+      <p className="mt-2 text-sm font-semibold text-ink">{cookedThisLabel(recipe.cookCount ?? 0)}</p>
       <RecipeKitchen slug={recipe.slug} recipeId={recipe.id} servings={recipe.servings} ingredients={recipe.ingredients} signedIn={signedIn} />
 
       {recipe.parent ? (
