@@ -241,13 +241,9 @@ export function StepClip({
             <button
               type="button"
               aria-label="Play clip"
-              className="absolute inset-0 z-10 grid place-items-center bg-black/10 text-white"
+              className="absolute inset-0 z-10"
               onClick={armAndPlay}
-            >
-              <span className="grid h-14 w-14 place-items-center rounded-full bg-[rgba(255,255,255,0.86)] text-[#1c1917] shadow-[0_1px_10px_rgba(0,0,0,0.18)]">
-                <PlayIcon size={26} />
-              </span>
-            </button>
+            />
             {durationHint ? (
               <span className="nums pointer-events-none absolute bottom-3 left-3 z-20 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-semibold text-white">
                 <PlayIcon size={10} />
@@ -345,19 +341,13 @@ export function StepClip({
           }}
         />
         ) : null}
-        {armed && !playing ? (
+        {armed ? (
           <button
             type="button"
-            aria-label="Play clip"
-            className="absolute inset-0 z-10 grid place-items-center bg-black/10 text-white"
+            aria-label={playing ? "Pause clip" : "Play clip"}
+            className="absolute inset-0 z-10"
             onClick={togglePlay}
-          >
-            <span className={`grid place-items-center rounded-full ${compact && !expanded ? "h-14 w-14 bg-[rgba(255,255,255,0.86)] text-[#1c1917] shadow-[0_1px_10px_rgba(0,0,0,0.18)]" : "h-14 w-14 bg-black/60"}`}>
-              <PlayIcon size={26} />
-            </span>
-          </button>
-        ) : armed ? (
-          <button type="button" aria-label="Pause clip" className="absolute inset-0 z-10" onClick={togglePlay} />
+          />
         ) : null}
         {armed && compact && duration && !playing ? (
           <span className="nums pointer-events-none absolute bottom-3 left-3 z-20 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-semibold text-white">
