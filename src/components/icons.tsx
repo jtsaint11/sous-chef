@@ -23,9 +23,12 @@ export function ChefHatMark({ size = 30, color = "#E85D04" }: { size?: number; c
 
 export function Wordmark({ className = "", mark = 30 }: { className?: string; mark?: number }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap ${className}`}>
+    <span className={`inline-flex items-center gap-1.5 overflow-visible whitespace-nowrap ${className}`}>
       <ChefHatMark size={mark} />
-      <span className="font-display font-medium leading-none tracking-[-0.03em] text-ink" style={{ fontSize: mark * 0.72 }}>
+      <span
+        className="font-wordmark leading-none tracking-normal text-ink"
+        style={{ fontSize: mark * 0.84, transform: "translateY(0.08em)" }}
+      >
         passata
       </span>
     </span>

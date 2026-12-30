@@ -25,16 +25,17 @@ export function ChefHatMark({ size = 28 }: { size?: number }) {
   );
 }
 
-export function Wordmark({ mark = 28, textSize = 20 }: { mark?: number; textSize?: number }) {
+export function Wordmark({ mark = 28, textSize = 22 }: { mark?: number; textSize?: number }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
-  // Newsreader leaves descender space under the baseline. "passata" has a
-  // descender on p, so a smaller nudge keeps the letters sitting on the hat rim.
-  const baselineDrop = Math.round(textSize * 0.12);
+  // Courgette draws lowercase around mid-em, with a deep p descender.
+  // Extra line height keeps that descender from clipping beside the hat.
+  const lineHeight = Math.round(textSize * 1.38);
+  const baselineDrop = Math.round(textSize * 0.06);
   return (
     <View style={styles.wordmark}>
       <ChefHatMark size={mark} />
-      <Text style={[styles.word, { fontSize: textSize, lineHeight: textSize, transform: [{ translateY: baselineDrop }] }]}>passata</Text>
+      <Text style={[styles.word, { fontSize: textSize, lineHeight, transform: [{ translateY: baselineDrop }] }]}>passata</Text>
     </View>
   );
 }
@@ -239,8 +240,8 @@ export function Button({ label, onPress, tone = "ink" }: { label: string; onPres
 
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   return StyleSheet.create({
-  wordmark: { flexDirection: "row", alignItems: "flex-end", gap: 6 },
-  word: { fontFamily: fonts.display, fontSize: 20, color: colors.ink, letterSpacing: -0.6, includeFontPadding: false },
+  wordmark: { flexDirection: "row", alignItems: "center", gap: 6, overflow: "visible" },
+  word: { fontFamily: fonts.wordmark, fontSize: 22, color: colors.ink, letterSpacing: 0, includeFontPadding: false },
   slide: { width: "100%", aspectRatio: 4 / 5, backgroundColor: colors.chip },
   poster: { position: "absolute", left: 0, right: 0, top: 0 },
   button: { backgroundColor: colors.button, paddingHorizontal: 16, paddingVertical: 12, alignItems: "center", borderRadius: 999 },

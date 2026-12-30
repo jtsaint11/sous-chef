@@ -129,7 +129,7 @@ export default function HomeScreen() {
             </Pressable>
           </View>
           <Pressable accessibilityLabel="Refresh feed" onPress={() => void refreshHome()} style={styles.brand}>
-            <Wordmark mark={26} textSize={25} />
+            <Wordmark mark={26} textSize={24} />
           </Pressable>
           <View style={[styles.side, styles.sideEnd]}>
             <Pressable
