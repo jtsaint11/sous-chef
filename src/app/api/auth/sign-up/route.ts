@@ -17,7 +17,7 @@ export async function POST(req: Request) {
       firstName: body.firstName ?? "",
       lastName: body.lastName ?? "",
       neighborhood: body.neighborhood ?? "",
-      role: body.role ?? "",
+      role: body.role ?? "home_cook",
       bio: body.bio ?? "",
     });
     const jar = await cookies();

@@ -43,7 +43,7 @@ export async function userFromToken(token: string) {
     username: String(row.username),
     displayName: String(row.display_name),
     role: row.role === "chef" ? ("chef" as const) : ("home_cook" as const),
-    neighborhood: String(row.neighborhood),
+    neighborhood: String(row.neighborhood ?? "").trim(),
     hue: Number(row.hue),
     bio: String(row.bio ?? ""),
     avatarUrl: String(row.avatar_url ?? ""),
