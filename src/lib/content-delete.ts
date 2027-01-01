@@ -82,6 +82,25 @@ async function detachGroceryRecipe(q: Querier, recipeId: string) {
   }
 }
 
+async function clearRecipeLinks(q: Querier, recipeId: string) {
+  await q(
+    `delete from step_clips
+     where step_id in (select id from steps where recipe_id = $1)`,
+    [recipeId],
+  );
+  await q(`delete from weekly_plan_dinners where recipe_id = $1`, [recipeId]);
+  await q(`delete from cook_events where recipe_id = $1`, [recipeId]);
+  await q(`delete from challenge_entries where recipe_id = $1`, [recipeId]);
+  await q(`delete from recipe_tweaks where recipe_id = $1`, [recipeId]);
+  await q(`delete from recipe_tags where recipe_id = $1`, [recipeId]);
+  await q(`delete from ingredients where recipe_id = $1`, [recipeId]);
+  await q(`delete from steps where recipe_id = $1`, [recipeId]);
+  await q(`update posts set recipe_id = null where recipe_id = $1`, [recipeId]);
+  await q(`update recipes set forked_from_id = null where forked_from_id = $1`, [recipeId]);
+  await q(`update recipes set root_id = null where root_id = $1 and id <> $1`, [recipeId]);
+  await q(`update creator_claims set recipe_id = null where recipe_id = $1`, [recipeId]);
+}
+
 export async function deleteRecipe(user: SessionUser, key: string) {
   await ensureSeeded();
   const lookup = key.trim();
@@ -97,6 +116,7 @@ export async function deleteRecipe(user: SessionUser, key: string) {
     await clearSocial(q, "recipe", recipe.id);
     await clearShares(q, "recipe", recipe.id, `/recipes/${recipe.slug}`);
     await detachGroceryRecipe(q, recipe.id);
+    await clearRecipeLinks(q, recipe.id);
     await q(`delete from recipes where id = $1 and author_id = $2`, [recipe.id, user.id]);
   });
 
@@ -114,6 +134,7 @@ export async function deletePost(user: SessionUser, id: string) {
   await transaction(async (q) => {
     await clearSocial(q, "post", post.id);
     await clearShares(q, "post", post.id, `/p/${post.id}`);
+    await q(`delete from challenge_entries where post_id = $1`, [post.id]);
     await q(`delete from posts where id = $1 and author_id = $2`, [post.id, user.id]);
   });
 

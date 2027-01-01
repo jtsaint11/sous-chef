@@ -249,7 +249,7 @@ export default function CookbookScreen() {
                         .catch((err) => setGroceryNote(err instanceof Error ? err.message : "Could not add that recipe."));
                     }}
                   >
-                    <Text style={styles.cook}>Grocery</Text>
+                    <Text style={styles.groceryCompact}>Grocery</Text>
                   </Pressable>
                 ) : null}
                 <Pressable onPress={() => void unsave(item)}>
@@ -304,6 +304,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     tileTitle: { marginTop: 8, paddingHorizontal: 10, fontFamily: fonts.display, fontSize: 18, color: colors.ink },
     cardActions: { marginTop: 8, paddingHorizontal: 10, flexDirection: "row", justifyContent: "space-between" },
     cook: { color: colors.accent, fontWeight: "600", fontSize: 13 },
+    groceryCompact: { color: colors.ink, fontWeight: "600", fontSize: 12 },
     headerLinks: { marginTop: 14, flexDirection: "row", flexWrap: "wrap", gap: 8 },
     groceryLink: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.chip, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
     groceryLinkText: { color: colors.ink, fontWeight: "700" },

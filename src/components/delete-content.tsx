@@ -9,13 +9,24 @@ export function DeleteContent({
   kind,
   endpoint,
   afterHref,
+  hideTrigger = false,
+  open: openProp,
+  onOpenChange,
 }: {
   kind: "recipe" | "post";
   endpoint: string;
   afterHref: string;
+  hideTrigger?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = openProp ?? uncontrolledOpen;
+  function setOpen(next: boolean) {
+    onOpenChange?.(next);
+    if (openProp == null) setUncontrolledOpen(next);
+  }
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const noun = kind === "recipe" ? "recipe" : "post";
@@ -35,7 +46,7 @@ export function DeleteContent({
     setPending(true);
     setError("");
     try {
-      const res = await fetch(endpoint, { method: "DELETE" });
+      const res = await fetch(endpoint, { method: "DELETE", credentials: "same-origin" });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(data.error || `Could not delete that ${noun}.`);
       setOpen(false);
@@ -49,14 +60,16 @@ export function DeleteContent({
 
   return (
     <>
-      <button
-        type="button"
-        className="text-sm font-semibold text-terra"
-        data-testid={`delete-${kind}`}
-        onClick={() => setOpen(true)}
-      >
-        Delete
-      </button>
+      {hideTrigger ? null : (
+        <button
+          type="button"
+          className="text-sm font-semibold text-terra"
+          data-testid={`delete-${kind}`}
+          onClick={() => setOpen(true)}
+        >
+          Delete
+        </button>
+      )}
       {open ? (
         <DeleteSheet title={title} onClose={close}>
           <p className="text-sm leading-relaxed text-muted">{copy}</p>

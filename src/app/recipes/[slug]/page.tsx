@@ -6,16 +6,17 @@ import { BlockButton, FollowButton, LikeButton, SafetyFooter, SubmitButton } fro
 import { RecipeKitchen } from "@/components/recipe-kitchen";
 import { SaveButton, SendButton } from "@/components/share";
 import { Thread } from "@/components/thread";
-import { MessageIcon, PencilIcon, StepsIcon } from "@/components/icons";
+import { MessageIcon, StepsIcon } from "@/components/icons";
 import { RemixAttribution, RemixList } from "@/components/remix";
 import { RecipeSection } from "@/components/recipe-section";
 import { StepClipStrip } from "@/components/step-clip";
 import { stepClips } from "@/lib/step-clips";
-import { AuthorLine, Photo } from "@/components/ui";
+import { Photo } from "@/components/ui";
 import { TypeCover } from "@/components/type-cover";
-import { PrivacyToggle } from "@/components/privacy-toggle";
 import { ClaimForm } from "@/components/claim-form";
-import { DeleteContent } from "@/components/delete-content";
+import { RecipeByline } from "@/components/recipe-byline";
+import { RecipeOwnerMenu } from "@/components/recipe-owner-menu";
+import { RecipeTags } from "@/components/recipe-tags";
 import { getCurrentUser } from "@/lib/auth";
 import { cookedThisLabel } from "@/lib/cook-count";
 import { getChallenge, getRecipe } from "@/lib/data";
@@ -62,34 +63,39 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
 
   return (
     <article className="mx-auto max-w-[640px]">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{recipe.tags.slice(0, 3).join(" · ")}</p>
-      <div className="mt-2 flex items-start justify-between gap-3">
-        <h1 className="font-display text-4xl leading-[1.05] tracking-[-0.03em] sm:text-5xl">{recipe.title}</h1>
-        {recipe.isAuthor ? (
-          <div className="flex shrink-0 items-center gap-3">
-            <Link href={`/recipes/${recipe.slug}/edit`} className="btn btn-ghost">
-              <PencilIcon size={16} /> Edit
-            </Link>
-            <DeleteContent kind="recipe" endpoint={`/api/recipes/${recipe.slug}`} afterHref={`/u/${recipe.author.username}`} />
-          </div>
-        ) : null}
-      </div>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <AuthorLine
-          username={recipe.author.username}
-          displayName={recipe.author.displayName}
-          hue={recipe.author.hue}
-          role={recipe.author.role}
-          neighborhood={recipe.author.neighborhood}
-          avatarUrl={recipe.author.avatarUrl}
-        />
-        <div className="flex items-center gap-3">
-          {recipe.isAuthor ? null : <FollowButton username={recipe.author.username} following={recipe.following} signedIn={signedIn} variant="text" />}
-          <LikeButton targetType="recipe" targetId={recipe.id} liked={recipe.liked} count={recipe.likeCount} signedIn={signedIn} />
-          <SaveButton saved={recipe.bookmarked} signedIn={signedIn} targetType="recipe" targetId={recipe.id} />
-          <SendButton signedIn={signedIn} targetType="recipe" targetId={recipe.id} />
+      <header className="border-b pb-5" style={{ borderColor: "var(--hairline)" }}>
+        <div className="flex items-start justify-between gap-3">
+          <p className="pt-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">
+            {recipe.visibility === "private" ? "Private recipe" : "Recipe"}
+          </p>
+          {recipe.isAuthor ? (
+            <RecipeOwnerMenu
+              slug={recipe.slug}
+              visibility={recipe.visibility === "private" ? "private" : "public"}
+              authorUsername={recipe.author.username}
+            />
+          ) : null}
         </div>
-      </div>
+        <h1 className="mt-2 max-w-[18ch] font-display text-[2.55rem] leading-[0.96] tracking-[-0.038em] sm:max-w-none sm:text-[3.35rem]">
+          {recipe.title}
+        </h1>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+          <RecipeByline
+            username={recipe.author.username}
+            displayName={recipe.author.displayName}
+            hue={recipe.author.hue}
+            role={recipe.author.role}
+            neighborhood={recipe.author.neighborhood}
+            avatarUrl={recipe.author.avatarUrl}
+          />
+          <div className="flex items-center gap-3">
+            {recipe.isAuthor ? null : <FollowButton username={recipe.author.username} following={recipe.following} signedIn={signedIn} variant="text" />}
+            <LikeButton targetType="recipe" targetId={recipe.id} liked={recipe.liked} count={recipe.likeCount} signedIn={signedIn} />
+            <SaveButton saved={recipe.bookmarked} signedIn={signedIn} targetType="recipe" targetId={recipe.id} />
+            <SendButton signedIn={signedIn} targetType="recipe" targetId={recipe.id} />
+          </div>
+        </div>
+      </header>
       <div className="-mx-4 mt-5 overflow-hidden border-y border-line md:mx-0 md:border">
         {recipe.media.length || recipe.image ? <Carousel slides={recipe.media} label={recipe.title} /> : <TypeCover title={recipe.title} kicker={recipe.visibility === "private" ? "Private recipe" : "Recipe"} className="aspect-[4/3] max-h-[420px] px-6 py-8" />}
       </div>
@@ -107,7 +113,6 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
           ) : null}
         </p>
       ) : null}
-      {recipe.isAuthor ? <PrivacyToggle slug={recipe.slug} visibility={recipe.visibility === "private" ? "private" : "public"} imported={Boolean(recipe.imported)} /> : null}
       <p className="mt-6 font-display text-xl italic leading-relaxed">{recipe.description}</p>
       <p className="nums mt-3 text-sm text-muted">
         {minutesLabel(recipe.prep)} prep · {minutesLabel(recipe.cook)} cook · {recipe.servings} servings
@@ -205,6 +210,7 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
           <Thread comments={recipe.comments} targetType="recipe" targetId={recipe.id} signedIn={signedIn} framed />
         </RecipeSection>
       </div>
+      <RecipeTags tags={recipe.tags} />
       {recipe.isAuthor ? null : <SafetyFooter targetType="recipe" targetId={recipe.id} username={recipe.author.username} signedIn={signedIn} />}
     </article>
   );

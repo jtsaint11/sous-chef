@@ -10,6 +10,7 @@ import { clipsOf } from "../../src/types";
 import { BackButton, useScreenTop } from "../../src/back-button";
 import { Avatar, Button, SlideView } from "../../src/ui";
 import { List, MessageCircle, ListOrdered, ShoppingBag } from "lucide-react-native";
+import { OverflowMenu } from "../../src/overflow-menu";
 import { ServingsScale } from "../../src/servings-scale";
 import { groupedIngredients, ingredientLine, scaleIngredient } from "../../src/quantity";
 import { LikeHat, likeHaptic } from "../../src/like-hat";
@@ -36,6 +37,7 @@ export default function RecipeScreen() {
   const [error, setError] = useState("");
   const [scale, setScale] = useState(1);
   const [groceryNote, setGroceryNote] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   async function load() {
     const data = await api<{ recipe: Recipe }>(`/api/mobile/recipes/${slug}`);
@@ -92,12 +94,37 @@ export default function RecipeScreen() {
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={[styles.content, { paddingTop: top }]}>
-      <BackButton />
-      <Text style={styles.kicker}>{recipe.tags.slice(0, 3).join(" · ")}</Text>
+      <View style={styles.topBar}>
+        <BackButton />
+        {recipe.isAuthor ? (
+          <OverflowMenu
+            label="Recipe options"
+            items={[
+              { label: "Edit recipe", onPress: () => router.push(`/recipe/${recipe.slug}/edit`) },
+              {
+                label: recipe.visibility === "private" ? "Make public" : "Keep private",
+                onPress: () => {
+                  void api(`/api/mobile/recipes/${recipe.slug}`, {
+                    method: "PATCH",
+                    body: JSON.stringify({ visibility: recipe.visibility === "private" ? "public" : "private" }),
+                  }).then(() => load());
+                },
+              },
+              { label: "Delete", danger: true, onPress: () => setConfirmDelete(true) },
+            ]}
+          />
+        ) : (
+          <View />
+        )}
+      </View>
+      <Text style={styles.kicker}>{recipe.visibility === "private" ? "Private recipe" : "Recipe"}</Text>
       <Text style={styles.title}>{recipe.title}</Text>
       <Pressable style={styles.byline} onPress={() => router.push(`/user/${recipe.author.username}`)}>
         <Avatar name={recipe.author.displayName} uri={recipe.author.avatarUrl} />
-        <Text style={styles.author}>{recipe.author.displayName}</Text>
+        <View>
+          <Text style={styles.author}>{recipe.author.displayName}</Text>
+          <Text style={styles.handle}>@{recipe.author.username}</Text>
+        </View>
       </Pressable>
       {slides.length ? (
         <ScrollView
@@ -127,18 +154,6 @@ export default function RecipeScreen() {
           </Text>
         </Pressable>
       ) : null}
-      {recipe.isAuthor ? (
-        <Button
-          label={recipe.visibility === "private" ? "Make public" : "Keep private"}
-          tone="ghost"
-          onPress={() => {
-            void api(`/api/mobile/recipes/${recipe.slug}`, {
-              method: "PATCH",
-              body: JSON.stringify({ visibility: recipe.visibility === "private" ? "public" : "private" }),
-            }).then(() => load());
-          }}
-        />
-      ) : null}
       <Text style={styles.headnote}>{recipe.description}</Text>
       <Text style={styles.meta}>{recipe.prep} min prep · {recipe.cook} min cook · {recipe.servings} servings</Text>
       <Text style={styles.meta}>{(recipe.cookCount ?? 0) === 1 ? "1 person cooked this" : `${recipe.cookCount ?? 0} people cooked this`}</Text>
@@ -154,28 +169,31 @@ export default function RecipeScreen() {
         </Pressable>
         <Button label="Cook" onPress={() => router.push(`/recipe/${recipe.slug}/cook?scale=${scale}`)} />
         <RemixButton slug={recipe.slug} />
+        <Pressable
+          accessibilityLabel="Add to grocery list"
+          style={styles.groceryBtn}
+          onPress={() => {
+            void api<{ message?: string }>("/api/mobile/grocery-list/add-recipe", {
+              method: "POST",
+              body: JSON.stringify({ slug: recipe.slug, recipeId: recipe.id, scale }),
+            })
+              .then((data) => setGroceryNote(data.message || "Added to grocery list"))
+              .catch((err) => setGroceryNote(err instanceof Error ? err.message : "Could not add that recipe."));
+          }}
+        >
+          <ShoppingBag size={15} color={colors.ink} />
+          <Text style={styles.groceryText}>Grocery</Text>
+        </Pressable>
         <SendButton targetType="recipe" targetId={recipe.id} />
       </View>
-      <Pressable
-        style={styles.groceryBtn}
-        onPress={() => {
-          void api<{ message?: string }>("/api/mobile/grocery-list/add-recipe", {
-            method: "POST",
-            body: JSON.stringify({ slug: recipe.slug, recipeId: recipe.id, scale }),
-          })
-            .then((data) => setGroceryNote(data.message || "Added to grocery list"))
-            .catch((err) => setGroceryNote(err instanceof Error ? err.message : "Could not add that recipe."));
-        }}
-      >
-        <ShoppingBag size={16} color={colors.ink} />
-        <Text style={styles.groceryText}>Add to Grocery List</Text>
-      </Pressable>
       {groceryNote ? <Text style={styles.meta}>{groceryNote}</Text> : null}
-      {recipe.isAuthor ? <Button label="Edit recipe" tone="ghost" onPress={() => router.push(`/recipe/${recipe.slug}/edit`)} /> : null}
       {recipe.isAuthor ? (
         <DeleteContent
           kind="recipe"
           endpoint={`/api/mobile/recipes/${recipe.slug}`}
+          hideTrigger
+          open={confirmDelete}
+          onOpenChange={setConfirmDelete}
           onDeleted={() => router.replace(`/user/${recipe.author.username}`)}
         />
       ) : null}
@@ -240,6 +258,15 @@ export default function RecipeScreen() {
         <TextInput style={styles.input} placeholder="Add a comment" placeholderTextColor={colors.muted} value={comment} onChangeText={setComment} />
         <Button label="Comment" onPress={() => void sendComment()} />
       </View>
+      {recipe.tags.length ? (
+        <View style={styles.tags}>
+          {recipe.tags.map((tag) => (
+            <Text key={tag} style={styles.tag}>
+              {tag.replace(/-/g, " ")}
+            </Text>
+          ))}
+        </View>
+      ) : null}
       {recipe.isAuthor ? null : (
         <SafetyFooter
           targetType="recipe"
@@ -260,10 +287,12 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   return StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
   content: { padding: 16, paddingBottom: 48, gap: 8 },
-  kicker: { color: colors.muted, letterSpacing: 1.4, textTransform: "uppercase", fontSize: 11, fontWeight: "700" },
-  title: { fontFamily: fonts.display, fontSize: 40, color: colors.ink, lineHeight: 42 },
-  byline: { flexDirection: "row", alignItems: "center", gap: 10 },
-  author: { fontWeight: "600", color: colors.ink },
+  topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  kicker: { color: colors.muted, letterSpacing: 1.6, textTransform: "uppercase", fontSize: 11, fontWeight: "700" },
+  title: { fontFamily: fonts.display, fontSize: 40, color: colors.ink, lineHeight: 40, letterSpacing: -0.8 },
+  byline: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  author: { fontFamily: fonts.display, fontSize: 18, color: colors.ink },
+  handle: { color: colors.muted, fontSize: 13, marginTop: 2 },
   headnote: { fontFamily: fonts.displayItalic, fontSize: 20, color: colors.ink, lineHeight: 28 },
   meta: { color: colors.muted },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
@@ -286,7 +315,9 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   timer: { color: colors.muted, fontSize: 13, marginTop: 6 },
   input: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, padding: 12, color: colors.ink },
   error: { color: colors.accent },
-  groceryBtn: { marginTop: 4, minHeight: 44, borderRadius: 999, backgroundColor: colors.chip, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start" },
-  groceryText: { color: colors.ink, fontWeight: "700" },
+  groceryBtn: { minHeight: 36, borderRadius: 999, backgroundColor: colors.chip, paddingHorizontal: 10, flexDirection: "row", alignItems: "center", gap: 6 },
+  groceryText: { color: colors.ink, fontWeight: "700", fontSize: 13 },
+  tags: { marginTop: 18, flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  tag: { overflow: "hidden", borderRadius: 999, backgroundColor: colors.chip, color: colors.muted, paddingHorizontal: 10, paddingVertical: 6, fontSize: 12, fontWeight: "700", textTransform: "capitalize" },
   });
 }

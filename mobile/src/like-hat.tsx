@@ -56,7 +56,7 @@ export function LikeHat({ liked, color, size = 18 }: { liked: boolean; color: st
 
   const rotate = tilt.interpolate({ inputRange: [-10, 0, 4], outputRange: ["-10deg", "0deg", "4deg"] });
   const haloScale = halo.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1.8] });
-  const haloOpacity = halo.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] });
+  const haloOpacity = halo.interpolate({ inputRange: [0, 0.01, 1], outputRange: [0, 0.55, 0] });
 
   return (
     <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>

@@ -8,14 +8,25 @@ export function DeleteContent({
   kind,
   endpoint,
   onDeleted,
+  hideTrigger = false,
+  open: openProp,
+  onOpenChange,
 }: {
   kind: "recipe" | "post";
   endpoint: string;
   onDeleted: () => void;
+  hideTrigger?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = openProp ?? uncontrolledOpen;
+  function setOpen(next: boolean) {
+    onOpenChange?.(next);
+    if (openProp == null) setUncontrolledOpen(next);
+  }
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const noun = kind === "recipe" ? "recipe" : "post";
@@ -48,9 +59,11 @@ export function DeleteContent({
 
   return (
     <View>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${noun}`} onPress={() => setOpen(true)} style={styles.trigger}>
-        <Text style={styles.triggerText}>Delete</Text>
-      </Pressable>
+      {hideTrigger ? null : (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${noun}`} onPress={() => setOpen(true)} style={styles.trigger}>
+          <Text style={styles.triggerText}>Delete</Text>
+        </Pressable>
+      )}
       <Modal visible={open} animationType="slide" transparent onRequestClose={close}>
         <Pressable style={styles.scrim} onPress={close}>
           <Pressable style={styles.sheet} onPress={() => undefined}>

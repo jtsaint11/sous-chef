@@ -44,7 +44,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   const res = await fetch(`${API}${path}`, { ...init, headers });
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new Error(data.error || "Something went wrong.");
+  if (!res.ok) throw new Error(data.error || (res.status === 404 ? "That item is gone." : "Could not finish that request."));
   return data;
 }
 
