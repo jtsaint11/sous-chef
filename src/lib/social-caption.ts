@@ -1,4 +1,4 @@
-import { lookup } from "node:dns/promises";
+import { fetchPublic } from "./public-host";
 import {
   assertSafeSocialUrl,
   captionFromHtml,
@@ -64,44 +64,21 @@ async function safeFetch(raw: string, accept: string) {
   let current = assertSafeSocialUrl(raw).toString();
   for (let hop = 0; hop < 6; hop += 1) {
     const url = assertSafeSocialUrl(current);
-    await assertPublicHost(url.hostname);
-    const res = await fetch(url, {
-      method: "GET",
-      redirect: "manual",
-      headers: { ...BROWSER_HEADERS, accept },
-      signal: AbortSignal.timeout(12_000),
-    });
+    const res = await fetchPublic(url, { ...BROWSER_HEADERS, accept });
     if (res.status >= 300 && res.status < 400) {
-      const location = res.headers.get("location");
-      if (!location) throw new Error("That post is private or unavailable. Paste the recipe into Notes to Recipe instead.");
-      current = new URL(location, url).toString();
+      if (!res.location) throw new Error("That post is private or unavailable. Paste the recipe into Notes to Recipe instead.");
+      current = new URL(res.location, url).toString();
       continue;
     }
     if (res.status === 404 || res.status === 401 || res.status === 403) {
       throw new Error("That post is private or unavailable. Paste the recipe into Notes to Recipe instead.");
     }
-    if (!res.ok) throw new Error("Could not read that post. Paste the recipe into Notes to Recipe instead.");
-    const body = await res.text();
+    if (res.status < 200 || res.status >= 300) throw new Error("Could not read that post. Paste the recipe into Notes to Recipe instead.");
+    const body = res.body;
     if (/login|sign up to see|this page isn't available|couldn't find this account/i.test(body) && body.length < 4000) {
       throw new Error("That post is private or unavailable. Paste the recipe into Notes to Recipe instead.");
     }
     return { url: url.toString(), body };
   }
   throw new Error("That link redirected too many times.");
-}
-
-async function assertPublicHost(hostname: string) {
-  const records = await lookup(hostname, { all: true });
-  if (!records.length) throw new Error("Could not read that post. Paste the recipe into Notes to Recipe instead.");
-  for (const record of records) {
-    if (isPrivateAddress(record.address)) throw new Error("Only Instagram and TikTok links can be imported.");
-  }
-}
-
-function isPrivateAddress(address: string) {
-  if (address === "::1" || address.startsWith("fe80:") || address.startsWith("fc") || address.startsWith("fd")) return true;
-  const parts = address.split(".").map(Number);
-  if (parts.length !== 4 || parts.some((part) => !Number.isFinite(part))) return false;
-  const [a, b] = parts;
-  return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
 }
