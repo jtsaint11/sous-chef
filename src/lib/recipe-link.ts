@@ -1,5 +1,5 @@
-import { lookup } from "node:dns/promises";
 import { captionFromSocialInput } from "./social-caption";
+import { fetchPublic } from "./public-host";
 import { extractSocialLink } from "./social-import";
 
 const BROWSER_HEADERS = {
@@ -42,43 +42,16 @@ async function fetchPublicPage(raw: string) {
   let current = raw;
   for (let hop = 0; hop < 5; hop += 1) {
     const url = new URL(current);
-    await assertPublicHost(url.hostname);
-    const res = await fetch(url, {
-      method: "GET",
-      redirect: "manual",
-      headers: BROWSER_HEADERS,
-      signal: AbortSignal.timeout(12_000),
-    });
+    const res = await fetchPublic(url, BROWSER_HEADERS);
     if (res.status >= 300 && res.status < 400) {
-      const location = res.headers.get("location");
-      if (!location) throw new Error("That page could not be opened.");
-      current = new URL(location, url).toString();
+      if (!res.location) throw new Error("That page could not be opened.");
+      current = new URL(res.location, url).toString();
       continue;
     }
-    if (!res.ok) throw new Error("That page could not be opened.");
-    const body = await res.text();
-    return { url: url.toString(), body: body.slice(0, 1_500_000) };
+    if (res.status < 200 || res.status >= 300) throw new Error("That page could not be opened.");
+    return { url: url.toString(), body: res.body };
   }
   throw new Error("That link redirected too many times.");
-}
-
-async function assertPublicHost(hostname: string) {
-  if (!hostname || hostname === "localhost" || hostname.endsWith(".local")) {
-    throw new Error("That link cannot be imported.");
-  }
-  const records = await lookup(hostname, { all: true });
-  if (!records.length) throw new Error("That page could not be opened.");
-  for (const record of records) {
-    if (isPrivateAddress(record.address)) throw new Error("That link cannot be imported.");
-  }
-}
-
-function isPrivateAddress(address: string) {
-  if (address === "::1" || address.startsWith("fe80:") || address.startsWith("fc") || address.startsWith("fd")) return true;
-  const parts = address.split(".").map(Number);
-  if (parts.length !== 4 || parts.some((part) => !Number.isFinite(part))) return false;
-  const [a, b] = parts;
-  return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
 }
 
 function recipeFromJsonLd(html: string) {

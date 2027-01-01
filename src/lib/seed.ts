@@ -1,5 +1,6 @@
 import { sql, withClient, type Querier } from "./db";
 import { seedLaunch } from "./launch";
+import { ensurePhonePepper } from "./phone-pepper";
 
 const g = globalThis as unknown as { chefSeed?: Promise<void> };
 
@@ -21,6 +22,7 @@ async function ensureOnboardingColumns() {
   await sql(`alter table users add column if not exists phone_hash text`);
   await sql(`alter table users add column if not exists onboarding_completed boolean not null default true`);
   await sql(`create index if not exists users_phone_hash_idx on users (phone_hash)`);
+  await ensurePhonePepper();
 }
 
 function hoursAgo(hours: number) {
