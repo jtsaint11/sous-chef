@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { deletePost, deleteRecipe } from "../src/lib/content-delete";
-import { one, sql } from "../src/lib/db";
+import { closeDb, one, sql } from "../src/lib/db";
 import { HttpError } from "../src/lib/http";
-import { ensureSeeded } from "../src/lib/seed";
+import { ensureSeeded, resetSeedCache } from "../src/lib/seed";
 import type { SessionUser } from "../src/lib/types";
 
 const owner: SessionUser = {
@@ -49,7 +49,10 @@ before(async () => {
 after(async () => {
   await sql(`delete from recipes where author_id in ($1, $2)`, [owner.id, other.id]).catch(() => undefined);
   await sql(`delete from posts where author_id in ($1, $2)`, [owner.id, other.id]).catch(() => undefined);
+  await sql(`delete from grocery_items where user_id in ($1, $2)`, [owner.id, other.id]).catch(() => undefined);
   await sql(`delete from users where id in ($1, $2)`, [owner.id, other.id]).catch(() => undefined);
+  await closeDb();
+  resetSeedCache();
 });
 
 describe("owner-only recipe delete", () => {

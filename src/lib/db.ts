@@ -108,3 +108,16 @@ export async function withClient<T>(fn: (query: Querier) => Promise<T>): Promise
   await sql("select 1");
   return fn(sql);
 }
+
+/** Close local or pooled connections. Used by tests so the process can exit. */
+export async function closeDb() {
+  if (cache.dbPool) {
+    await cache.dbPool.end().catch(() => undefined);
+    cache.dbPool = undefined;
+  }
+  if (cache.dbLocal) {
+    const db = await cache.dbLocal.catch(() => null);
+    cache.dbLocal = undefined;
+    await db?.close().catch(() => undefined);
+  }
+}
