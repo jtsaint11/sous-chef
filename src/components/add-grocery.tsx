@@ -48,9 +48,18 @@ export function AddGroceryButton({
 
   return (
     <span className="inline-flex flex-col items-start gap-1">
-      <button type="button" className={compact ? "text-sm font-semibold text-terra" : "btn btn-ghost"} disabled={busy} onClick={() => void add()}>
-        {compact ? null : <GroceryIcon size={16} />}
-        {busy ? "Adding…" : "Add to Grocery List"}
+      <button
+        type="button"
+        className={
+          compact
+            ? "inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-chip px-2.5 text-[12.5px] font-semibold text-ink"
+            : "btn btn-ghost"
+        }
+        disabled={busy}
+        onClick={() => void add()}
+      >
+        <GroceryIcon size={compact ? 15 : 16} />
+        {busy ? "Adding…" : compact ? "Grocery" : "Add to Grocery List"}
       </button>
       {note ? <span className="text-xs text-muted">{note}</span> : null}
     </span>

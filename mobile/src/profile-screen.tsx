@@ -1,7 +1,8 @@
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import * as Clipboard from "expo-clipboard";
-import { Copy, Image as ImageIcon, MessageCircle, Settings, Share } from "lucide-react-native";
+import { Image as ImageIcon, MessageCircle, Settings } from "lucide-react-native";
+import { OverflowMenu } from "./overflow-menu";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Share as NativeShare, StyleSheet, Text, View } from "react-native";
 import { API, api, mediaUrl, posterUrl } from "./api";
@@ -113,14 +114,29 @@ export function ProfileScreen({ username, own = false }: { username: string; own
               <Pressable accessibilityLabel="Change header photo" onPress={() => router.push("/edit-profile")} style={styles.iconBtn}>
                 <ImageIcon size={18} color={colors.ink} />
               </Pressable>
+              <View style={styles.iconBtn}>
+                <OverflowMenu
+                  label="Profile options"
+                  items={[
+                    { label: "Copy link", onPress: () => void copyLink() },
+                    { label: "Share profile", onPress: () => void share() },
+                  ]}
+                />
+              </View>
               <Pressable accessibilityLabel="Settings" onPress={() => router.push("/settings")} style={styles.iconBtn}>
                 <Settings size={18} color={colors.ink} />
               </Pressable>
             </View>
           ) : (
-            <Pressable accessibilityLabel="Share profile" onPress={() => void share()} style={styles.iconBtn}>
-              <Share size={18} color={colors.ink} />
-            </Pressable>
+            <View style={styles.iconBtn}>
+              <OverflowMenu
+                label="Profile options"
+                items={[
+                  { label: "Copy link", onPress: () => void copyLink() },
+                  { label: "Share profile", onPress: () => void share() },
+                ]}
+              />
+            </View>
           )}
         </View>
       </View>
@@ -149,10 +165,6 @@ export function ProfileScreen({ username, own = false }: { username: string; own
               </View>
             ) : null}
             {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : self ? <Text style={styles.bioMuted}>Add a bio from Settings.</Text> : null}
-            <Pressable accessibilityRole="button" accessibilityLabel="Copy profile link" onPress={() => void copyLink()} style={styles.copyPill}>
-              <Copy size={16} color={colors.ink} />
-              <Text style={styles.shareText}>Copy link</Text>
-            </Pressable>
           </View>
 
           <View style={styles.stats}>
@@ -180,10 +192,6 @@ export function ProfileScreen({ username, own = false }: { username: string; own
                 <View style={styles.actionGrow}>
                   <Button label="Edit Profile" tone="ghost" onPress={() => router.push("/edit-profile")} />
                 </View>
-                <Pressable accessibilityLabel="Share profile" onPress={() => void share()} style={styles.sharePill}>
-                  <Share size={16} color={colors.ink} />
-                  <Text style={styles.shareText}>Share Profile</Text>
-                </Pressable>
               </>
             ) : (
               <>

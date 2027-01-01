@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { CopyProfileLink } from "@/components/copy-profile-link";
 import { CreatorBio } from "@/components/creator-bio";
 import { ProfileHeader } from "@/components/edit-profile";
 import { ProfileStats } from "@/components/profile-stats";
@@ -121,9 +120,6 @@ async function Profile({
         followingCount={profile.followingCount}
         likeCount={profile.likeCount}
       />
-      <div className="mt-4 flex justify-center px-4 lg:px-0">
-        <CopyProfileLink username={profile.username} />
-      </div>
 
       {profile.blockedByMe ? (
         <p className="mt-8 px-4 text-muted lg:px-0">You blocked {profile.displayName}. Their cooking is hidden from your feeds.</p>

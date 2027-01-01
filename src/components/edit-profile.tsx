@@ -6,7 +6,7 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { createPortal } from "react-dom";
 import { BlockButton, FollowButton } from "@/components/engage";
 import { CloseIcon, ImageIcon, MessageIcon, MinusIcon, PlusIcon, SettingsIcon } from "@/components/icons";
-import { ShareProfile } from "@/components/share-profile";
+import { ProfileOverflowMenu } from "@/components/profile-overflow-menu";
 import { Avatar, Badge } from "@/components/ui";
 import { act } from "@/lib/client";
 import { ENABLE_MESSAGES } from "@/lib/flags";
@@ -84,15 +84,22 @@ export function ProfileHeader({
             >
               <ImageIcon size={18} />
             </button>
-            <Link
-              href="/settings"
-              aria-label="Settings"
-              className="absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-full bg-paper/85 text-ink shadow-[0_8px_24px_rgba(20,20,19,0.08)] backdrop-blur-md"
-            >
-              <SettingsIcon size={18} />
-            </Link>
+            <div className="absolute right-4 top-4 flex items-center gap-2">
+              <ProfileOverflowMenu username={username} />
+              <Link
+                href="/settings"
+                aria-label="Settings"
+                className="grid h-11 w-11 place-items-center rounded-full bg-paper/85 text-ink shadow-[0_8px_24px_rgba(20,20,19,0.08)] backdrop-blur-md"
+              >
+                <SettingsIcon size={18} />
+              </Link>
+            </div>
           </>
-        ) : null}
+        ) : (
+          <div className="absolute right-4 top-4">
+            <ProfileOverflowMenu username={username} />
+          </div>
+        )}
       </div>
 
       <div className="relative -mt-14 px-4 pb-1 lg:px-5">
@@ -134,7 +141,6 @@ export function ProfileHeader({
               <button type="button" className="btn btn-ghost" onClick={() => setOpen(true)}>
                 Edit Profile
               </button>
-              <ShareProfile username={username} />
             </>
           ) : (
             <>
@@ -145,7 +151,6 @@ export function ProfileHeader({
                   Message
                 </Link>
               ) : null}
-              <ShareProfile username={username} compact />
               <BlockButton username={username} blocked={blockedByMe} signedIn={signedIn} />
             </>
           )}

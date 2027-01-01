@@ -8,15 +8,40 @@ export class HttpError extends Error {
   }
 }
 
+function requestHost(req: Request) {
+  const forwarded = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const host = forwarded || req.headers.get("host") || "";
+  if (host) return host.toLowerCase();
+  try {
+    return new URL(req.url).host.toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+function originHost(origin: string) {
+  try {
+    return new URL(origin).host.toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+function originMatchesRequest(req: Request) {
+  const origin = req.headers.get("origin");
+  if (!origin || origin === "null") return false;
+  const from = originHost(origin);
+  const to = requestHost(req);
+  return Boolean(from && to && from === to);
+}
+
 export function assertSameOrigin(req: Request) {
   const auth = req.headers.get("authorization") ?? "";
   if (/^Bearer [a-f0-9]{64}$/i.test(auth.trim())) return;
   const site = req.headers.get("sec-fetch-site");
   if (site === "same-origin" || site === "none") return;
-  if (site == null) {
-    const origin = req.headers.get("origin");
-    if (origin && origin !== "null") return;
-  }
+  // Custom domains and reverse proxies can report same-site, or omit the header.
+  if ((site == null || site === "same-site") && originMatchesRequest(req)) return;
   throw new HttpError(403, "That request was refused.");
 }
 

@@ -33,12 +33,12 @@ export function RecipeKitchen({
       <div className="mt-5">
         <ServingsScale servings={servings} scale={scale} onChange={setScale} />
       </div>
-      <div className="mt-5 flex flex-wrap items-center gap-3">
+      <div className="mt-5 flex flex-wrap items-center gap-2">
         <Link href={cookHref} className="btn btn-primary">
           Start Cook-Along
         </Link>
-        <AddGroceryButton slug={slug} recipeId={recipeId} scale={scale} signedIn={signedIn} />
         <RemixButton slug={slug} signedIn={signedIn} />
+        <AddGroceryButton slug={slug} recipeId={recipeId} scale={scale} signedIn={signedIn} compact />
       </div>
       <div className="mt-10">
         <RecipeSection title="Ingredients" count={`${scaled.length} ${scaled.length === 1 ? "item" : "items"}`} icon={<ListIcon size={20} />}>

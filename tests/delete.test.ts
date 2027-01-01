@@ -97,6 +97,80 @@ describe("owner-only recipe delete", () => {
     );
     await sql(`insert into likes (user_id, target_type, target_id) values ($1, 'recipe', 'recipe_gone')`, [other.id]);
     await sql(`insert into bookmarks (user_id, target_type, target_id) values ($1, 'recipe', 'recipe_gone')`, [other.id]);
+    await sql(`insert into reactions (user_id, target_type, target_id, emoji) values ($1, 'recipe', 'recipe_gone', 'fire')`, [other.id]);
+    await sql(
+      `insert into views (id, user_id, target_type, target_id, dwell_ms)
+       values ('view_gone', $1, 'recipe', 'recipe_gone', 1200)`,
+      [other.id],
+    );
+    await sql(
+      `insert into reports (id, reporter_id, target_type, target_id, reason)
+       values ('report_gone', $1, 'recipe', 'recipe_gone', 'spam')`,
+      [other.id],
+    );
+    await sql(
+      `insert into reports (id, reporter_id, target_type, target_id, reason)
+       values ('report_comment_gone', $1, 'comment', 'comment_gone', 'spam')`,
+      [owner.id],
+    );
+    await sql(`insert into hidden_for (user_id, target_type, target_id) values ($1, 'recipe', 'recipe_gone')`, [other.id]);
+    await sql(`insert into hidden_for (user_id, target_type, target_id) values ($1, 'comment', 'comment_gone')`, [owner.id]);
+    await sql(
+      `insert into moderation_queue (id, target_type, target_id, reason)
+       values ('mod_gone', 'recipe', 'recipe_gone', 'spam')`,
+    );
+    await sql(
+      `insert into moderation_queue (id, target_type, target_id, reason)
+       values ('mod_comment_gone', 'comment', 'comment_gone', 'spam')`,
+    );
+    await sql(`insert into recipe_tweaks (recipe_id, position, label) values ('recipe_gone', 1, 'Less salt')`);
+    await sql(
+      `insert into cook_events (id, user_id, recipe_id, completed_at, source, step_index)
+       values ('cook_gone', $1, 'recipe_gone', now(), 'cook_mode', 0)`,
+      [owner.id],
+    );
+    await sql(
+      `insert into weekly_plans (id, user_id, week_start)
+       values ('plan_gone', $1, '2026-12-27')
+       on conflict (user_id, week_start) do nothing`,
+      [owner.id],
+    );
+    const plan = await one<{ id: string }>(`select id from weekly_plans where user_id = $1 and week_start = '2026-12-27'`, [owner.id]);
+    assert.ok(plan);
+    await sql(
+      `insert into weekly_plan_dinners (id, plan_id, user_id, recipe_id, slot, cook_event_id)
+       values ('dinner_gone', $1, $2, 'recipe_gone', 1, 'cook_gone')`,
+      [plan.id, owner.id],
+    );
+    await sql(
+      `insert into challenge_entries (id, challenge_id, user_id, recipe_id)
+       values ('entry_gone', 'challenge_citrus', $1, 'recipe_gone')`,
+      [owner.id],
+    );
+    await sql(`insert into challenge_votes (entry_id, user_id) values ('entry_gone', $1)`, [other.id]);
+    await sql(
+      `insert into creator_claims (id, recipe_id, recipe_slug, source_url, claimant_name, claimant_email, kind)
+       values ('claim_gone', 'recipe_gone', 'gone-recipe', 'https://example.test/gone', 'Pat', 'pat@example.test', 'claim')`,
+    );
+    await sql(
+      `insert into notifications (id, user_id, actor_id, kind, href, message)
+       values ('note_gone', $1, $2, 'like', '/recipes/gone-recipe', 'Someone liked Gone Recipe.')`,
+      [owner.id, other.id],
+    );
+    await sql(`insert into conversations (id) values ('convo_gone')`);
+    await sql(`insert into conversation_members (conversation_id, user_id) values ('convo_gone', $1), ('convo_gone', $2)`, [
+      owner.id,
+      other.id,
+    ]);
+    await sql(
+      `insert into messages (id, conversation_id, sender_id, body, share_type, share_id)
+       values ('msg_gone', 'convo_gone', $1, 'Try this.', 'recipe', 'recipe_gone')`,
+      [other.id],
+    );
+    await sql(
+      `insert into collection_items (collection_id, target_type, target_id)
+       select id, 'recipe', 'recipe_gone' from collections where user_id = 'user_maya' limit 1`,
+    );
     await sql(
       `insert into grocery_items (id, user_id, ingredient_name, normalized_name, source_recipe_ids, source_recipe_titles)
        values ('groc_gone', $1, 'salt', 'salt', $2::jsonb, $3::jsonb)`,
@@ -123,7 +197,30 @@ describe("owner-only recipe delete", () => {
     assert.equal(await count("comments", "target_type = 'recipe' and target_id = $1", ["recipe_gone"]), 0);
     assert.equal(await count("likes", "target_type = 'recipe' and target_id = $1", ["recipe_gone"]), 0);
     assert.equal(await count("bookmarks", "target_type = 'recipe' and target_id = $1", ["recipe_gone"]), 0);
+    assert.equal(await count("reactions", "target_type = 'recipe' and target_id = $1", ["recipe_gone"]), 0);
+    assert.equal(await count("views", "target_type = 'recipe' and target_id = $1", ["recipe_gone"]), 0);
+    assert.equal(await count("reports", "target_type = 'recipe' and target_id = $1", ["recipe_gone"]), 0);
+    assert.equal(await count("reports", "id = $1", ["report_comment_gone"]), 0);
+    assert.equal(await count("hidden_for", "target_type = 'recipe' and target_id = $1", ["recipe_gone"]), 0);
+    assert.equal(await count("moderation_queue", "target_id in ('recipe_gone', 'comment_gone')", []), 0);
+    assert.equal(await count("recipe_tweaks", "recipe_id = $1", ["recipe_gone"]), 0);
+    assert.equal(await count("recipe_tags", "recipe_id = $1", ["recipe_gone"]), 0);
+    assert.equal(await count("cook_events", "recipe_id = $1", ["recipe_gone"]), 0);
+    assert.equal(await count("weekly_plan_dinners", "recipe_id = $1", ["recipe_gone"]), 0);
+    assert.equal(await count("challenge_entries", "recipe_id = $1", ["recipe_gone"]), 0);
+    assert.equal(await count("challenge_votes", "entry_id = $1", ["entry_gone"]), 0);
+    assert.equal(await count("collection_items", "target_type = 'recipe' and target_id = $1", ["recipe_gone"]), 0);
+    assert.equal(await count("notifications", "id = $1", ["note_gone"]), 0);
     assert.equal(await count("grocery_items", "id = $1", ["groc_gone"]), 0);
+
+    const claim = await one<{ recipe_id: string | null }>(`select recipe_id from creator_claims where id = 'claim_gone'`);
+    assert.ok(claim);
+    assert.equal(claim.recipe_id, null);
+
+    const share = await one<{ share_id: string | null; body: string }>(`select share_id, body from messages where id = 'msg_gone'`);
+    assert.ok(share);
+    assert.equal(share.share_id, null);
+    assert.equal(share.body, "Try this.");
 
     const keptGrocery = await one<{ source_recipe_ids: unknown }>(`select source_recipe_ids from grocery_items where id = 'groc_keep'`);
     assert.ok(keptGrocery);
