@@ -3,8 +3,8 @@ import { useRouter } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { Image as ImageIcon, MessageCircle, Settings } from "lucide-react-native";
 import { OverflowMenu } from "./overflow-menu";
-import { useEffect, useState } from "react";
-import { Pressable, ScrollView, Share as NativeShare, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { Pressable, RefreshControl, ScrollView, Share as NativeShare, StyleSheet, Text, View } from "react-native";
 import { API, api, mediaUrl, posterUrl } from "./api";
 import { BackButton, useScreenTop } from "./back-button";
 import { ProfileLibrary } from "./profile-library";
@@ -45,20 +45,35 @@ export function ProfileScreen({ username, own = false }: { username: string; own
   const [profile, setProfile] = useState<CreatorProfile | null>(null);
   const [saved, setSaved] = useState<SavedCard[]>([]);
   const [error, setError] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
   const self = own || Boolean(profile?.isSelf) || user?.username === username;
 
-  async function load() {
+  const load = useCallback(async () => {
     const data = await api<{ profile: CreatorProfile }>(`/api/mobile/users/${username}`);
     setProfile(data.profile);
     if (own || data.profile.isSelf || user?.username === username) {
       const book = await api<{ saved: SavedCard[] }>("/api/mobile/cookbook").catch(() => ({ saved: [] as SavedCard[] }));
       setSaved((book.saved ?? []).filter((item) => item.href.startsWith("/recipes/")));
+    } else {
+      setSaved([]);
     }
-  }
+  }, [own, user?.username, username]);
 
   useEffect(() => {
     load().catch((err) => setError(err instanceof Error ? err.message : "That cook isn't here."));
-  }, [username]);
+  }, [load]);
+
+  const refreshProfile = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await load();
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not refresh this profile.");
+    } finally {
+      setRefreshing(false);
+    }
+  }, [load]);
 
   async function follow() {
     if (!profile) return;
@@ -97,7 +112,20 @@ export function ProfileScreen({ username, own = false }: { username: string; own
   const followers = profile?.followerCount ?? profile?.followers ?? 0;
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.page}
+      contentContainerStyle={styles.content}
+      alwaysBounceVertical
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => void refreshProfile()}
+          tintColor={colors.accent}
+          colors={[colors.accent]}
+          progressBackgroundColor={colors.card}
+        />
+      }
+    >
       <View style={[styles.hero, { paddingTop: top }]}>
         {headerUri ? (
           <Image source={{ uri: headerUri }} style={styles.header} contentFit="cover" />
@@ -235,7 +263,7 @@ export function ProfileScreen({ username, own = false }: { username: string; own
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"], scheme: "light" | "dark") {
   return StyleSheet.create({
     page: { flex: 1, backgroundColor: colors.paper },
-    content: { paddingBottom: 48 },
+    content: { paddingBottom: 48, flexGrow: 1 },
     hero: { height: 168, overflow: "hidden", backgroundColor: colors.chip },
     cover: { ...StyleSheet.absoluteFill, transform: [{ scale: 1.12 }] },
     header: { ...StyleSheet.absoluteFill },

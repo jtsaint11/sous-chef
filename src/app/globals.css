@@ -183,6 +183,15 @@ h3,
   font-weight: 400;
 }
 
+/* Courgette's p has a left overhang (xMin -142) and a deep descender (yMin -560).
+   Extra line-height and padding keep the bowl, stem, and tail fully visible. */
+.wordmark-text {
+  display: inline-block;
+  overflow: visible;
+  line-height: 1.4;
+  padding: 0.08em 0.06em 0.24em 0.16em;
+}
+
 ::selection {
   background: #f6d7c4;
 }

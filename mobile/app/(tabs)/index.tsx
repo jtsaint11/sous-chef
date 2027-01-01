@@ -335,11 +335,11 @@ const FeedCard = memo(function FeedCard({ item, signedIn, onChange, playing, war
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   return StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.paper },
-  header: { backgroundColor: colors.paper },
-  bar: { flexDirection: "row", alignItems: "center", paddingHorizontal: 8, minHeight: 48 },
+  header: { backgroundColor: colors.paper, overflow: "visible" },
+  bar: { flexDirection: "row", alignItems: "center", paddingHorizontal: 8, minHeight: 52, overflow: "visible" },
   side: { width: 52, alignItems: "flex-start", justifyContent: "center" },
   sideEnd: { alignItems: "flex-end" },
-  brand: { flex: 1, alignItems: "center" },
+  brand: { flex: 1, alignItems: "center", overflow: "visible" },
   iconButton: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
   dot: { position: "absolute", top: 7, right: 7, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent, borderWidth: 1.5, borderColor: colors.paper },
   tabs: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colors.line },

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CreatorBio } from "@/components/creator-bio";
 import { ProfileHeader } from "@/components/edit-profile";
+import { ProfileRefresh } from "@/components/profile-refresh";
 import { ProfileStats } from "@/components/profile-stats";
 import { AwardIcon, BookmarkIcon, ChefHatIcon, HeartIcon, PencilIcon, RemixIcon, UtensilsIcon } from "@/components/icons";
 import { Avatar, Photo } from "@/components/ui";
@@ -54,10 +55,12 @@ async function Profile({
 
   if (profile.blockedMe) {
     return (
-      <div className="mx-auto max-w-lg py-10">
-        <h1 className="font-display text-4xl">This profile isn&apos;t available</h1>
-        <p className="mt-3 text-muted">This cook isn&apos;t available to you.</p>
-      </div>
+      <ProfileRefresh>
+        <div className="mx-auto max-w-lg py-10">
+          <h1 className="font-display text-4xl">This profile isn&apos;t available</h1>
+          <p className="mt-3 text-muted">This cook isn&apos;t available to you.</p>
+        </div>
+      </ProfileRefresh>
     );
   }
 
@@ -67,14 +70,16 @@ async function Profile({
 
   if (!signedIn) {
     return (
-      <CreatorBio
-        displayName={profile.displayName}
-        username={profile.username}
-        bio={profile.bio}
-        hue={profile.hue}
-        avatarUrl={profile.avatarUrl}
-        recipes={profile.recipes.filter((recipe) => recipe.image || recipe.title)}
-      />
+      <ProfileRefresh>
+        <CreatorBio
+          displayName={profile.displayName}
+          username={profile.username}
+          bio={profile.bio}
+          hue={profile.hue}
+          avatarUrl={profile.avatarUrl}
+          recipes={profile.recipes.filter((recipe) => recipe.image || recipe.title)}
+        />
+      </ProfileRefresh>
     );
   }
   const cover = profile.recipes[0] ?? null;
@@ -92,115 +97,117 @@ async function Profile({
       ];
 
   return (
-    <div className="mx-auto max-w-[640px]">
-      <ProfileHeader
-        key={profile.isSelf && query.edit === "1" ? "editing" : "profile"}
-        startOpen={profile.isSelf && query.edit === "1"}
-        displayName={profile.displayName}
-        username={profile.username}
-        bio={profile.bio}
-        hue={profile.hue}
-        role={profile.role}
-        avatarUrl={profile.avatarUrl}
-        headerUrl={profile.coverUrl}
-        isSelf={profile.isSelf}
-        following={profile.following}
-        signedIn={signedIn}
-        blockedByMe={profile.blockedByMe}
-        neighborhood={profile.neighborhood}
-        coverUrl={cover?.image ?? dishes[0]?.image ?? ""}
-        coverVideo={cover?.video ?? false}
-      />
+    <ProfileRefresh>
+      <div className="mx-auto max-w-[640px]">
+        <ProfileHeader
+          key={profile.isSelf && query.edit === "1" ? "editing" : "profile"}
+          startOpen={profile.isSelf && query.edit === "1"}
+          displayName={profile.displayName}
+          username={profile.username}
+          bio={profile.bio}
+          hue={profile.hue}
+          role={profile.role}
+          avatarUrl={profile.avatarUrl}
+          headerUrl={profile.coverUrl}
+          isSelf={profile.isSelf}
+          following={profile.following}
+          signedIn={signedIn}
+          blockedByMe={profile.blockedByMe}
+          neighborhood={profile.neighborhood}
+          coverUrl={cover?.image ?? dishes[0]?.image ?? ""}
+          coverVideo={cover?.video ?? false}
+        />
 
-      <ProfileStats
-        key={`${profile.username}:${profile.followerCount}`}
-        username={profile.username}
-        recipeCount={profile.recipeCount}
-        followerCount={profile.followerCount}
-        followingCount={profile.followingCount}
-        likeCount={profile.likeCount}
-      />
+        <ProfileStats
+          key={`${profile.username}:${profile.followerCount}`}
+          username={profile.username}
+          recipeCount={profile.recipeCount}
+          followerCount={profile.followerCount}
+          followingCount={profile.followingCount}
+          likeCount={profile.likeCount}
+        />
 
-      {profile.blockedByMe ? (
-        <p className="mt-8 px-4 text-muted lg:px-0">You blocked {profile.displayName}. Their cooking is hidden from your feeds.</p>
-      ) : (
-        <>
-          <nav className="mt-6 flex border-b px-1" style={{ borderColor: "var(--hairline)" }}>
-            {tabs.map((item) => (
-              <Tab key={item.id} href={item.href} active={tab === item.id} label={item.label} icon={item.icon} />
-            ))}
-          </nav>
-          <div className="-mx-4 mt-px lg:mx-0">
-            {tab === "dishes" ? (
-              <Grid
-                items={dishes.map((post) => ({ href: `/p/${post.id}`, image: post.image, alt: post.imageAlt, title: post.notes || "A cooked plate", video: looksLikeVideo(post.image) }))}
-                emptyTitle="No plates yet"
-                emptyBody={profile.isSelf ? "Cook a recipe and the plate will live here." : `${profile.displayName} hasn't shared a cooked plate yet.`}
-              />
-            ) : null}
-            {tab === "recipes" ? (
-              <Grid
-                items={recipes.map((recipe) => ({
-                  href: `/recipes/${recipe.slug}`,
-                  image: recipe.image,
-                  alt: recipe.imageAlt,
-                  title: recipe.title,
-                  video: recipe.video,
-                  likes: recipe.likeCount,
-                  cookCount: recipe.cookCount,
-                  editHref: profile.isSelf ? `/recipes/${recipe.slug}/edit` : undefined,
-                }))}
-                emptyTitle={profile.isSelf ? "Your kitchen is waiting" : "No recipes yet"}
-                emptyBody={profile.isSelf ? "Share the first recipe from this kitchen." : `${profile.displayName} hasn't published a recipe yet.`}
-                cta={profile.isSelf ? { href: "/recipes/new", label: "Share Your First Recipe" } : undefined}
-              />
-            ) : null}
-            {tab === "remixes" ? (
-              <Grid
-                items={remixes.map((recipe) => ({
-                  href: `/recipes/${recipe.slug}`,
-                  image: recipe.image,
-                  alt: recipe.imageAlt,
-                  title: recipe.title,
-                  video: recipe.video,
-                  likes: recipe.likeCount,
-                  editHref: profile.isSelf ? `/recipes/${recipe.slug}/edit` : undefined,
-                }))}
-                emptyTitle="No remixes yet"
-                emptyBody={profile.isSelf ? "Open a recipe you love and make it yours." : `${profile.displayName} hasn't remixed a recipe yet.`}
-              />
-            ) : null}
-            {tab === "saved" ? (
-              <Grid
-                items={saved.map((item) => ({ href: item.href, image: item.image, alt: item.title, title: item.title, video: item.video }))}
-                emptyTitle="Nothing saved yet"
-                emptyBody="Save recipes you want to cook later."
-              />
-            ) : null}
-            {tab === "followers" ? <People people={profile.followerList} empty="No followers yet." /> : null}
-            {tab === "following" ? <People people={profile.followingList} empty="Not following anyone yet." /> : null}
-          </div>
-        </>
-      )}
+        {profile.blockedByMe ? (
+          <p className="mt-8 px-4 text-muted lg:px-0">You blocked {profile.displayName}. Their cooking is hidden from your feeds.</p>
+        ) : (
+          <>
+            <nav className="mt-6 flex border-b px-1" style={{ borderColor: "var(--hairline)" }}>
+              {tabs.map((item) => (
+                <Tab key={item.id} href={item.href} active={tab === item.id} label={item.label} icon={item.icon} />
+              ))}
+            </nav>
+            <div className="-mx-4 mt-px lg:mx-0">
+              {tab === "dishes" ? (
+                <Grid
+                  items={dishes.map((post) => ({ href: `/p/${post.id}`, image: post.image, alt: post.imageAlt, title: post.notes || "A cooked plate", video: looksLikeVideo(post.image) }))}
+                  emptyTitle="No plates yet"
+                  emptyBody={profile.isSelf ? "Cook a recipe and the plate will live here." : `${profile.displayName} hasn't shared a cooked plate yet.`}
+                />
+              ) : null}
+              {tab === "recipes" ? (
+                <Grid
+                  items={recipes.map((recipe) => ({
+                    href: `/recipes/${recipe.slug}`,
+                    image: recipe.image,
+                    alt: recipe.imageAlt,
+                    title: recipe.title,
+                    video: recipe.video,
+                    likes: recipe.likeCount,
+                    cookCount: recipe.cookCount,
+                    editHref: profile.isSelf ? `/recipes/${recipe.slug}/edit` : undefined,
+                  }))}
+                  emptyTitle={profile.isSelf ? "Your kitchen is waiting" : "No recipes yet"}
+                  emptyBody={profile.isSelf ? "Share the first recipe from this kitchen." : `${profile.displayName} hasn't published a recipe yet.`}
+                  cta={profile.isSelf ? { href: "/recipes/new", label: "Share Your First Recipe" } : undefined}
+                />
+              ) : null}
+              {tab === "remixes" ? (
+                <Grid
+                  items={remixes.map((recipe) => ({
+                    href: `/recipes/${recipe.slug}`,
+                    image: recipe.image,
+                    alt: recipe.imageAlt,
+                    title: recipe.title,
+                    video: recipe.video,
+                    likes: recipe.likeCount,
+                    editHref: profile.isSelf ? `/recipes/${recipe.slug}/edit` : undefined,
+                  }))}
+                  emptyTitle="No remixes yet"
+                  emptyBody={profile.isSelf ? "Open a recipe you love and make it yours." : `${profile.displayName} hasn't remixed a recipe yet.`}
+                />
+              ) : null}
+              {tab === "saved" ? (
+                <Grid
+                  items={saved.map((item) => ({ href: item.href, image: item.image, alt: item.title, title: item.title, video: item.video }))}
+                  emptyTitle="Nothing saved yet"
+                  emptyBody="Save recipes you want to cook later."
+                />
+              ) : null}
+              {tab === "followers" ? <People people={profile.followerList} empty="No followers yet." /> : null}
+              {tab === "following" ? <People people={profile.followingList} empty="Not following anyone yet." /> : null}
+            </div>
+          </>
+        )}
 
-      {kitchen ? (
-        <details className="mx-4 mt-10 border-t pt-4 lg:mx-0" style={{ borderColor: "var(--hairline)" }}>
-          <summary className="cursor-pointer text-sm font-semibold text-muted">Kitchen notes</summary>
-          <p className="nums mt-3 text-sm text-muted">Level {kitchen.level} · {kitchen.streak} day streak · {kitchen.xp} total</p>
-          <ul className="mt-3 space-y-2">
-            {kitchen.badges.map((badge) => (
-              <li key={badge.id} className="flex items-start gap-2 text-sm">
-                <AwardIcon size={14} />
-                <span>
-                  <span className={badge.earned ? "font-semibold" : "text-muted"}>{badge.name}</span>
-                  <span className="block text-xs text-muted">{badge.hint}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      ) : null}
-    </div>
+        {kitchen ? (
+          <details className="mx-4 mt-10 border-t pt-4 lg:mx-0" style={{ borderColor: "var(--hairline)" }}>
+            <summary className="cursor-pointer text-sm font-semibold text-muted">Kitchen notes</summary>
+            <p className="nums mt-3 text-sm text-muted">Level {kitchen.level} · {kitchen.streak} day streak · {kitchen.xp} total</p>
+            <ul className="mt-3 space-y-2">
+              {kitchen.badges.map((badge) => (
+                <li key={badge.id} className="flex items-start gap-2 text-sm">
+                  <AwardIcon size={14} />
+                  <span>
+                    <span className={badge.earned ? "font-semibold" : "text-muted"}>{badge.name}</span>
+                    <span className="block text-xs text-muted">{badge.hint}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+      </div>
+    </ProfileRefresh>
   );
 }
 
