@@ -56,13 +56,12 @@ export async function hideForUser(userId: string, targetType: string, targetId: 
 }
 
 export function isModerator(user: SessionUser | null) {
-  if (!user) return false;
+  if (!user || user.isDemo) return false;
   const listed = (process.env.MODERATION_ADMINS ?? "")
     .split(",")
     .map((item) => item.trim().toLowerCase())
     .filter(Boolean);
-  if (listed.includes(user.username.toLowerCase()) || listed.includes(user.id.toLowerCase())) return true;
-  return user.username === "maya";
+  return listed.includes(user.username.toLowerCase()) || listed.includes(user.id.toLowerCase());
 }
 
 export async function loadModerationDesk() {
