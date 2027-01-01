@@ -3,7 +3,7 @@ export const metadata = { title: "Privacy" };
 export default function PrivacyPage() {
   return (
     <article className="mx-auto max-w-[640px]">
-      <p className="font-wordmark text-[18px] leading-none tracking-normal text-muted">passata</p>
+      <p className="wordmark-text font-wordmark text-[18px] tracking-normal text-muted">passata</p>
       <h1 className="mt-2 font-display text-4xl tracking-[-0.03em]">Privacy</h1>
       <p className="mt-4 font-display text-xl italic leading-relaxed">What the kitchen at passataapp.com keeps, and what you can take back.</p>
       <div className="mt-8 space-y-6 text-[15px] leading-relaxed">

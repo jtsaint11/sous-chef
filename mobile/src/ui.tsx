@@ -28,14 +28,29 @@ export function ChefHatMark({ size = 28 }: { size?: number }) {
 export function Wordmark({ mark = 28, textSize = 22 }: { mark?: number; textSize?: number }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
-  // Courgette draws lowercase around mid-em, with a deep p descender.
-  // Extra line height keeps that descender from clipping beside the hat.
-  const lineHeight = Math.round(textSize * 1.38);
-  const baselineDrop = Math.round(textSize * 0.06);
+  // Courgette's p has xMin -142 and yMin -560 in a 2048 em.
+  // Padding and line height keep the left stroke, bowl, and descender from clipping.
+  const lineHeight = Math.round(textSize * 1.5);
+  const padLeft = Math.max(2, Math.ceil(textSize * 0.12));
+  const padBottom = Math.max(2, Math.ceil(textSize * 0.16));
+  const padRight = Math.max(1, Math.ceil(textSize * 0.06));
   return (
     <View style={styles.wordmark}>
       <ChefHatMark size={mark} />
-      <Text style={[styles.word, { fontSize: textSize, lineHeight, transform: [{ translateY: baselineDrop }] }]}>passata</Text>
+      <Text
+        style={[
+          styles.word,
+          {
+            fontSize: textSize,
+            lineHeight,
+            paddingLeft: padLeft,
+            paddingRight: padRight,
+            paddingBottom: padBottom,
+          },
+        ]}
+      >
+        passata
+      </Text>
     </View>
   );
 }
@@ -240,8 +255,15 @@ export function Button({ label, onPress, tone = "ink" }: { label: string; onPres
 
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   return StyleSheet.create({
-  wordmark: { flexDirection: "row", alignItems: "center", gap: 6, overflow: "visible" },
-  word: { fontFamily: fonts.wordmark, fontSize: 22, color: colors.ink, letterSpacing: 0, includeFontPadding: false },
+  wordmark: { flexDirection: "row", alignItems: "center", gap: 4, overflow: "visible" },
+  word: {
+    fontFamily: fonts.wordmark,
+    fontSize: 22,
+    color: colors.ink,
+    letterSpacing: 0,
+    includeFontPadding: true,
+    overflow: "visible",
+  },
   slide: { width: "100%", aspectRatio: 4 / 5, backgroundColor: colors.chip },
   poster: { position: "absolute", left: 0, right: 0, top: 0 },
   button: { backgroundColor: colors.button, paddingHorizontal: 16, paddingVertical: 12, alignItems: "center", borderRadius: 999 },

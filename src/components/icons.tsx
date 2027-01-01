@@ -26,8 +26,8 @@ export function Wordmark({ className = "", mark = 30 }: { className?: string; ma
     <span className={`inline-flex items-center gap-1.5 overflow-visible whitespace-nowrap ${className}`}>
       <ChefHatMark size={mark} />
       <span
-        className="font-wordmark leading-none tracking-normal text-ink"
-        style={{ fontSize: mark * 0.84, transform: "translateY(0.08em)" }}
+        className="wordmark-text font-wordmark tracking-normal text-ink"
+        style={{ fontSize: mark * 0.84 }}
       >
         passata
       </span>
@@ -551,6 +551,15 @@ export function RotateIcon(props: IconProps) {
   return (
     <Svg {...props}>
       <path d="M21 12a9 9 0 1 1-3-6.7" />
+      <path d="M21 4v5h-5" />
+    </Svg>
+  );
+}
+
+export function RefreshIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M21 12a9 9 0 1 1-2.6-6.3" />
       <path d="M21 4v5h-5" />
     </Svg>
   );
