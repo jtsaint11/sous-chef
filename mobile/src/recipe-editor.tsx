@@ -20,9 +20,9 @@ import { PhotoCard } from "./photo-card";
 import { formatCookTime, formatServings, splitTags, visibleRecipeTags, withQuickMealTag } from "./cook-time";
 import { TimeDialField } from "./time-dial-picker";
 
-type Ingredient = { amount: string; unit: string; name: string; note: string };
+type Ingredient = { amount: string; unit: string; name: string; note: string; group?: string };
 type StepClipDraft = { url: string; kind: "image" | "video"; focalX?: number; focalY?: number };
-type StepDraft = { body: string; timerSeconds: number | null; clips: StepClipDraft[] };
+type StepDraft = { title: string; body: string; note: string; timerSeconds: number | null; clips: StepClipDraft[] };
 type Difficulty = "easy" | "medium" | "chef";
 
 export type RecipeEditorValue = {
@@ -64,10 +64,12 @@ export function draftFromRecipe(recipe: Recipe): RecipeEditorValue {
     sourcePlatform: recipe.sourcePlatform ?? "",
     aiParsed: false,
     quantitiesConfirmed: true,
-    ingredients: recipe.ingredients.length ? recipe.ingredients : [{ amount: "", unit: "", name: "", note: "" }],
+    ingredients: recipe.ingredients.length ? recipe.ingredients.map((item) => ({ ...item, group: item.group ?? "" })) : [{ amount: "", unit: "", name: "", note: "", group: "" }],
     steps: recipe.steps.length
       ? recipe.steps.map((step) => ({
+          title: step.title ?? "",
           body: step.body,
+          note: step.note ?? "",
           timerSeconds: step.timerSeconds,
           clips: clipsOf(step).map((clip) => ({
             url: clip.videoUrl,
@@ -76,7 +78,7 @@ export function draftFromRecipe(recipe: Recipe): RecipeEditorValue {
             focalY: clip.focalY ?? 50,
           })),
         }))
-      : [{ body: "", timerSeconds: null, clips: [] }],
+      : [{ title: "", body: "", note: "", timerSeconds: null, clips: [] }],
   };
 }
 
@@ -90,8 +92,8 @@ export function emptyDraft(): RecipeEditorValue {
     difficulty: "easy",
     tags: "weeknight",
     slides: [],
-    ingredients: [{ amount: "", unit: "", name: "", note: "" }],
-    steps: [{ body: "", timerSeconds: null, clips: [] }],
+    ingredients: [{ amount: "", unit: "", name: "", note: "", group: "" }],
+    steps: [{ title: "", body: "", note: "", timerSeconds: null, clips: [] }],
     visibility: "public",
     imported: false,
     originalRecipe: false,
@@ -115,8 +117,8 @@ export function recipePayload(draft: RecipeEditorValue) {
     tags: withQuickMealTag(splitTags(draft.tags), Number(draft.prepMinutes) || 0, Number(draft.cookMinutes) || 0).join(", "),
     ingredients: draft.ingredients.filter((item) => item.name.trim()),
     steps: draft.steps
-      .filter((step) => step.body.trim())
-      .map((step) => ({ body: step.body, timerSeconds: step.timerSeconds, clips: step.clips, videoUrl: step.clips[0]?.url ?? "" })),
+      .filter((step) => step.body.trim() || step.title.trim())
+      .map((step) => ({ title: step.title, body: step.body || step.title, note: step.note, timerSeconds: step.timerSeconds, clips: step.clips, videoUrl: step.clips[0]?.url ?? "" })),
     visibility: draft.visibility,
     imported: draft.imported,
     originalRecipe: draft.originalRecipe,
@@ -180,7 +182,7 @@ export function RecipeEditor({
   }
 
   function applyRecipe(
-    recipe: { title: string; description: string; prep: number; cook: number; servings: number; difficulty?: "easy" | "medium" | "chef"; tags: string[]; ingredients: Ingredient[]; steps: { body: string; minutes: string }[] },
+    recipe: { title: string; description: string; prep: number; cook: number; servings: number; difficulty?: "easy" | "medium" | "chef"; tags: string[]; ingredients: Ingredient[]; steps: { title?: string; body: string; note?: string; minutes: string }[] },
     meta?: { imported?: boolean; originalRecipe?: boolean; sourceUrl?: string; sourceCreatorName?: string; sourcePlatform?: string },
   ) {
     setUndo(value);
@@ -193,10 +195,12 @@ export function RecipeEditor({
       servings: String(recipe.servings || value.servings),
       difficulty: recipe.difficulty === "medium" || recipe.difficulty === "chef" ? recipe.difficulty : value.difficulty,
       tags: visibleRecipeTags(recipe.tags).join(", ") || visibleRecipeTags(splitTags(value.tags)).join(", "),
-      ingredients: recipe.ingredients.length ? recipe.ingredients : value.ingredients,
+      ingredients: recipe.ingredients.length ? recipe.ingredients.map((item) => ({ ...item, group: item.group ?? "" })) : value.ingredients,
       steps: recipe.steps.length
         ? recipe.steps.map((step) => ({
+            title: step.title ?? "",
             body: step.body,
+            note: step.note ?? "",
             timerSeconds: step.minutes ? Number(step.minutes) * 60 : null,
             clips: [],
           }))
@@ -492,18 +496,20 @@ export function RecipeEditor({
           <View style={styles.panel}>
             <TextInput style={styles.input} placeholder="Search the catalog" placeholderTextColor={colors.muted} value={query} onChangeText={(next) => void search(next)} />
             {catalog.slice(0, 6).map((item) => (
-              <Pressable key={item.name} onPress={() => patch({ ingredients: [...value.ingredients.filter((row) => row.name), { amount: item.amount, unit: item.unit, name: item.name, note: item.note }] })}>
+              <Pressable key={item.name} onPress={() => patch({ ingredients: [...value.ingredients.filter((row) => row.name), { amount: item.amount, unit: item.unit, name: item.name, note: item.note, group: value.ingredients.at(-1)?.group ?? "" }] })}>
                 <Text style={styles.catalog}>{item.name}</Text>
               </Pressable>
             ))}
           </View>
           {value.ingredients.map((item, index) => (
             <View key={index} style={styles.rowCard}>
+              {item.group && item.group !== value.ingredients[index - 1]?.group ? <Text style={styles.sectionHint}>{item.group}</Text> : null}
               <View style={styles.row}>
                 <TextInput style={[styles.input, styles.small]} placeholder="Amt" placeholderTextColor={colors.muted} value={item.amount} onChangeText={(amount) => patch({ ingredients: value.ingredients.map((row, rowIndex) => (rowIndex === index ? { ...row, amount } : row)) })} />
                 <TextInput style={[styles.input, styles.small]} placeholder="Unit" placeholderTextColor={colors.muted} value={item.unit} onChangeText={(unit) => patch({ ingredients: value.ingredients.map((row, rowIndex) => (rowIndex === index ? { ...row, unit } : row)) })} />
                 <TextInput style={[styles.input, styles.flex]} placeholder="Ingredient" placeholderTextColor={colors.muted} value={item.name} onChangeText={(name) => patch({ ingredients: value.ingredients.map((row, rowIndex) => (rowIndex === index ? { ...row, name } : row)) })} />
               </View>
+              <TextInput style={styles.input} placeholder="Group, optional" placeholderTextColor={colors.muted} value={item.group ?? ""} onChangeText={(group) => patch({ ingredients: value.ingredients.map((row, rowIndex) => (rowIndex === index ? { ...row, group } : row)) })} />
               <TextInput style={styles.input} placeholder="Note, optional" placeholderTextColor={colors.muted} value={item.note} onChangeText={(note) => patch({ ingredients: value.ingredients.map((row, rowIndex) => (rowIndex === index ? { ...row, note } : row)) })} />
               <View style={styles.row}>
                 <Pressable onPress={() => moveIngredient(index, -1)}><Text style={styles.move}>Up</Text></Pressable>
@@ -512,7 +518,7 @@ export function RecipeEditor({
               </View>
             </View>
           ))}
-          <Button label="Add ingredient" tone="ghost" onPress={() => patch({ ingredients: [...value.ingredients, { amount: "", unit: "", name: "", note: "" }] })} />
+          <Button label="Add ingredient" tone="ghost" onPress={() => patch({ ingredients: [...value.ingredients, { amount: "", unit: "", name: "", note: "", group: value.ingredients.at(-1)?.group ?? "" }] })} />
         </View>
       ) : null}
       {section === "steps" ? (
@@ -525,12 +531,26 @@ export function RecipeEditor({
                 <Text style={styles.stepTitle}>Step {index + 1}</Text>
               </View>
               <TextInput
+                style={styles.input}
+                placeholder="Step title, optional"
+                placeholderTextColor={colors.muted}
+                value={step.title}
+                onChangeText={(title) => patch({ steps: value.steps.map((row, rowIndex) => (rowIndex === index ? { ...row, title } : row)) })}
+              />
+              <TextInput
                 style={[styles.input, styles.area]}
                 multiline
                 placeholder={`Step ${index + 1}`}
                 placeholderTextColor={colors.muted}
                 value={step.body}
                 onChangeText={(body) => patch({ steps: value.steps.map((row, rowIndex) => (rowIndex === index ? { ...row, body } : row)) })}
+              />
+              <TextInput
+                style={styles.input}
+                placeholder="Note, such as The Science"
+                placeholderTextColor={colors.muted}
+                value={step.note}
+                onChangeText={(note) => patch({ steps: value.steps.map((row, rowIndex) => (rowIndex === index ? { ...row, note } : row)) })}
               />
               <TextInput
                 style={styles.input}
@@ -563,7 +583,7 @@ export function RecipeEditor({
               </View>
             </View>
           ))}
-          <Button label="Add step" tone="ghost" onPress={() => patch({ steps: [...value.steps, { body: "", timerSeconds: null, clips: [] }] })} />
+          <Button label="Add step" tone="ghost" onPress={() => patch({ steps: [...value.steps, { title: "", body: "", note: "", timerSeconds: null, clips: [] }] })} />
         </View>
       ) : null}
       <View style={styles.panel}>
@@ -654,6 +674,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   stepNum: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: colors.accent },
   stepNumText: { color: "#FFFFFF", fontWeight: "700", fontSize: 12 },
   stepTitle: { fontFamily: fonts.display, fontSize: 22, color: colors.ink },
+  sectionHint: { fontSize: 11, fontWeight: "700", letterSpacing: 1.4, textTransform: "uppercase", color: colors.muted, marginBottom: 6 },
   stepFoot: { gap: 8, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   hairline: { height: StyleSheet.hairlineWidth, backgroundColor: colors.line },
   title: { fontFamily: fonts.display, fontSize: 40, color: colors.ink },

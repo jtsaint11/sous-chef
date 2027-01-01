@@ -449,11 +449,11 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
   const id = String(row.id);
   const [ingredients, steps, clipRows, tags, lineage, remixRows, cooked, comments, entered] = await Promise.all([
     sql<Record<string, unknown>>(
-      `select amount, unit, name, note from ingredients where recipe_id = $1 order by position`,
+      `select amount, unit, name, note, group_name from ingredients where recipe_id = $1 order by position`,
       [id],
     ),
     sql<Record<string, unknown>>(
-      `select id, body, timer_seconds, video_url from steps where recipe_id = $1 order by position`,
+      `select id, body, timer_seconds, video_url, title, note from steps where recipe_id = $1 order by position`,
       [id],
     ),
     sql<Record<string, unknown>>(
@@ -539,6 +539,7 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
         unit: String(item.unit ?? ""),
         name: String(item.name),
         note: String(item.note ?? ""),
+        group: String(item.group_name ?? ""),
       }),
     ),
     steps: steps.map((step): Step => {
@@ -547,7 +548,9 @@ export async function getRecipe(slug: string, viewer: SessionUser | null) {
         .map((clip) => clipOf(String(clip.video_url), clip.kind === "image" ? "image" : "video", clip.focal_x, clip.focal_y));
       const clips = listed.length ? listed : step.video_url ? [clipOf(String(step.video_url), "video")] : [];
       return {
+        title: String(step.title ?? ""),
         body: String(step.body),
+        note: String(step.note ?? ""),
         timerSeconds: step.timer_seconds == null ? null : asNum(step.timer_seconds),
         videoUrl: clips[0]?.videoUrl ?? null,
         posterUrl: clips[0]?.posterUrl ?? null,

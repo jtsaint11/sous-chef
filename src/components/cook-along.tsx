@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { act } from "@/lib/client";
 import { clock, ingredientLine } from "@/lib/format";
-import { clampScale, scaleIngredient } from "@/lib/quantity";
+import { clampScale, groupedIngredients, scaleIngredient } from "@/lib/quantity";
 import type { Ingredient, Step } from "@/lib/types";
 import { stepClips } from "@/lib/step-clips";
 import { StepClipReel } from "./step-clip";
@@ -213,13 +213,20 @@ export function CookAlong({
             <div className="mt-6 max-w-xl">
               <ServingsScale servings={servings} scale={scale} onChange={setScale} tone="cook" />
             </div>
-            <ul className="mt-8 grid gap-3 sm:grid-cols-2">
-              {scaled.map((item, i) => (
-                <li key={i} className="text-xl leading-snug sm:text-2xl">
-                  {ingredientLine(item)}
-                </li>
+            <div className="mt-8 grid gap-6">
+              {groupedIngredients(scaled).map((group) => (
+                <div key={group.name || "ingredients"}>
+                  {group.name ? <p className="mb-3 text-sm font-semibold uppercase tracking-[0.18em] text-[#E65F29]">{group.name}</p> : null}
+                  <ul className="grid gap-3 sm:grid-cols-2">
+                    {group.items.map((item, i) => (
+                      <li key={`${item.name}-${i}`} className="text-xl leading-snug sm:text-2xl">
+                        {ingredientLine(item)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ))}
-            </ul>
+            </div>
           </div>
         ) : null}
         {step ? (
@@ -230,7 +237,9 @@ export function CookAlong({
               </div>
             ) : null}
             <p className={`text-sm font-semibold uppercase tracking-[0.18em] text-[#E65F29] ${hasMedia ? "mt-5" : ""}`}>Step {index}</p>
-            <h1 className="mt-2 max-w-4xl font-display text-[2rem] leading-tight sm:text-5xl">{step.body}</h1>
+            {step.title ? <h1 className="mt-2 max-w-4xl font-display text-[2rem] leading-tight sm:text-5xl">{step.title}</h1> : null}
+            <p className={`mt-3 max-w-4xl leading-relaxed ${step.title ? "text-xl sm:text-2xl" : "font-display text-[2rem] leading-tight sm:text-5xl"}`}>{step.body}</p>
+            {step.note ? <p className="mt-4 max-w-3xl text-base leading-relaxed text-[#cbbbaa]">{step.note}</p> : null}
             {timer ? (
               <div className="mt-8">
                 <p className="nums font-display text-7xl text-[#E65F29] sm:text-8xl">{clock(left)}</p>

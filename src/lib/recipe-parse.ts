@@ -1,17 +1,5 @@
 import { organizeSpeech, type OrganizedRecipe, type SpokenIngredient, type SpokenStep } from "@/lib/dictate";
 
-const FRACTIONS: Record<string, string> = {
-  "½": "1/2",
-  "¼": "1/4",
-  "¾": "3/4",
-  "⅓": "1/3",
-  "⅔": "2/3",
-  "⅛": "1/8",
-  "⅜": "3/8",
-  "⅝": "5/8",
-  "⅞": "7/8",
-};
-
 const UNITS: Record<string, string> = {
   teaspoon: "tsp",
   teaspoons: "tsp",
@@ -38,8 +26,11 @@ const UNITS: Record<string, string> = {
   milliliter: "ml",
   milliliters: "ml",
   ml: "ml",
-  liter: "l",
-  liters: "l",
+  liter: "L",
+  liters: "L",
+  litre: "L",
+  litres: "L",
+  l: "L",
   clove: "cloves",
   cloves: "cloves",
   pinch: "pinch",
@@ -52,29 +43,42 @@ const UNITS: Record<string, string> = {
   cans: "can",
 };
 
+const AMOUNT = String.raw`(?:\d+\s+\d+\s*\/\s*\d+|\d+\s*\/\s*\d+|\d+[½¼¾⅓⅔⅛⅜⅝⅞⅙⅚]|\d+(?:\.\d+)?|[½¼¾⅓⅔⅛⅜⅝⅞⅙⅚]|\d+\s*[-–—]\s*\d+)`;
+const UNIT_WORDS = Object.keys(UNITS).sort((a, b) => b.length - a.length).join("|");
 const NOISE = /^(jump to recipe|print( recipe)?|pin recipe|save recipe|rate this|leave a comment|nutrition|calories|advertisement|you may also like|related recipes|copyright|all rights reserved|share this|follow me)\b/i;
 const INGREDIENT_HEADER = /^(ingredients?|what you(?:'|’)ll need)\s*:?\s*$/i;
 const STEP_HEADER = /^(instructions?|directions?|method|steps|preparation|how to make)\s*:?\s*$/i;
-const SECTION = /^(for the .+|the .+|sauce|glaze|marinade|topping|dough|filling)\s*:?\s*$/i;
+const STEP_NOTE = /^(?:the\s+)?(science|note|notes|tip|tips|why|cook'?s note|chef'?s note)\s*:/i;
+const META_LINE = /^(prep(?:\s*time)?|cook(?:\s*time)?|bake(?:\s*time)?|total(?:\s*time)?|serves|servings|yield|difficulty|cuisine|category)\b/i;
 
-export function organizeNotes(raw: string): OrganizedRecipe & { difficulty?: "easy" | "medium" | "chef"; cuisine?: string } {
+export type ParsedRecipe = OrganizedRecipe & { difficulty?: "easy" | "medium" | "chef"; cuisine?: string };
+
+export function organizeNotes(raw: string): ParsedRecipe {
   const text = normalize(raw);
   const structured = parseStructured(text);
-  if (structured.ingredients.length && structured.steps.length) return structured;
+  if (structured.ingredients.length && structured.steps.length) return fillMissingMeta(structured, text);
   const spoken = organizeSpeech(text);
-  return {
-    ...spoken,
-    title: structured.title || spoken.title,
-    description: structured.description || spoken.description,
-    prep: structured.prep || spoken.prep,
-    cook: structured.cook || spoken.cook,
-    servings: structured.servings || spoken.servings,
-    tags: structured.tags.length ? structured.tags : spoken.tags,
-    ingredients: structured.ingredients.length ? structured.ingredients : spoken.ingredients,
-    steps: structured.steps.length ? structured.steps : spoken.steps,
-    difficulty: structured.difficulty,
-    cuisine: structured.cuisine,
-  };
+  return fillMissingMeta(
+    {
+      ...spoken,
+      title: structured.title && structured.title !== "Untitled recipe" ? structured.title : spoken.title,
+      description: structured.description || spoken.description,
+      prep: structured.prep || spoken.prep,
+      cook: structured.cook || spoken.cook,
+      servings: structured.servings || spoken.servings,
+      tags: structured.tags.length ? structured.tags : spoken.tags,
+      ingredients: structured.ingredients.length ? structured.ingredients : spoken.ingredients,
+      steps: structured.steps.length ? structured.steps : spoken.steps,
+      difficulty: structured.difficulty,
+      cuisine: structured.cuisine,
+    },
+    text,
+  );
+}
+
+export function looksLikeStructuredRecipe(raw: string) {
+  const text = normalize(raw);
+  return INGREDIENT_HEADER.test(text.split("\n").find((line) => line.trim()) ?? "") || /\ningredients?\s*$/im.test(text) || (/^\s*ingredients?\s*$/im.test(text) && /^\s*(method|instructions?|directions?|steps)\s*$/im.test(text));
 }
 
 function parseStructured(text: string) {
@@ -90,86 +94,145 @@ function parseStructured(text: string) {
   const ingredients: SpokenIngredient[] = [];
   const steps: SpokenStep[] = [];
   let mode: "meta" | "ingredients" | "steps" = "meta";
-  let section = "";
+  let group = "";
+  let current: SpokenStep | null = null;
 
-  for (const line of lines) {
+  const pushStep = () => {
+    if (!current) return;
+    if (current.body.trim() || current.title?.trim()) steps.push(finishStep(current));
+    current = null;
+  };
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i] ?? "";
     if (NOISE.test(line) || /^https?:\/\//i.test(line)) continue;
-    const meta = readMeta(line);
-    if (meta) {
-      prep = meta.prep ?? prep;
-      cook = meta.cook ?? cook;
-      servings = meta.servings ?? servings;
-      difficulty = meta.difficulty ?? difficulty;
-      cuisine = meta.cuisine || cuisine;
-      if (meta.cuisine && !tags.includes(meta.cuisine)) tags.push(meta.cuisine);
-      continue;
+    if (META_LINE.test(line) || /^(prep|cook|bake|total)\b/i.test(line)) {
+      const meta = readMeta(line);
+      if (meta) {
+        prep = meta.prep ?? prep;
+        cook = meta.cook ?? cook;
+        servings = meta.servings ?? servings;
+        difficulty = meta.difficulty ?? difficulty;
+        cuisine = meta.cuisine || cuisine;
+        if (meta.cuisine && !tags.includes(meta.cuisine)) tags.push(meta.cuisine);
+        continue;
+      }
     }
     if (INGREDIENT_HEADER.test(line)) {
+      pushStep();
       mode = "ingredients";
+      group = "";
       continue;
     }
     if (STEP_HEADER.test(line)) {
+      pushStep();
       mode = "steps";
-      section = "";
+      group = "";
       continue;
     }
-    if (SECTION.test(line) && mode !== "steps") {
-      section = line.replace(/:$/, "").replace(/^for the\s+/i, "").trim().toLowerCase();
+    if (mode !== "steps" && isSectionHeading(line, lines[i + 1] ?? "")) {
+      group = cleanHeading(line);
       mode = "ingredients";
       continue;
     }
-    if (!title && mode === "meta" && line.length >= 3 && line.length <= 80 && !looksLikeIngredient(line) && !looksLikeStep(line)) {
+    if (!title && mode === "meta" && line.length >= 3 && line.length <= 90 && !looksLikeIngredient(line) && !looksLikeNumberedStep(line)) {
       title = line.replace(/^#+\s*/, "");
       continue;
     }
-    if (!description && mode === "meta" && title && line.length > 20 && !looksLikeIngredient(line) && !looksLikeStep(line)) {
-      description = line.slice(0, 400);
+    if (!description && mode === "meta" && title && line.length > 20 && !looksLikeIngredient(line) && !looksLikeNumberedStep(line)) {
+      description = line.slice(0, 800);
       continue;
     }
-    if (mode === "steps" || (mode !== "ingredients" && looksLikeStep(line) && !looksLikeIngredient(line))) {
+    if (mode === "steps" || looksLikeNumberedStep(line) || (mode !== "ingredients" && looksLikeStep(line) && !looksLikeIngredient(line))) {
       mode = "steps";
-      for (const step of splitSteps(line)) steps.push(step);
+      if (looksLikeNumberedStep(line)) {
+        pushStep();
+        current = startStep(line);
+        continue;
+      }
+      if (!current) current = { body: "", minutes: "", title: "", note: "" };
+      if (isSectionHeading(line, lines[i + 1] ?? "") && looksLikeNumberedStep(lines[i + 1] ?? "")) continue;
+      if (isStepNote(line)) {
+        current.note = joinText(current.note, cleanNote(line));
+        continue;
+      }
+      if (/^[-*•●▪]\s+\S/.test(line) && (current.body || current.title)) {
+        pushStep();
+        current = startStep(stripBullet(line));
+        continue;
+      }
+      current.body = joinText(current.body, stripBullet(line));
+      if (!current.minutes) current.minutes = timerFrom(current.body);
       continue;
     }
-    const pieces = mode === "ingredients" || looksLikeIngredient(line) || /\bs\s*&\s*p\b|\bevoo\b/i.test(line) ? splitIngredientLine(line) : [line];
-    const ingredientLine = mode === "ingredients" || pieces.some((piece) => looksLikeIngredient(piece) || /^(s\s*&\s*p|evoo|salt and black pepper)\b/i.test(piece));
-    let added = false;
-    for (const piece of pieces) {
-      const ingredient = parseIngredientLine(piece, section);
-      if (!ingredient || !ingredientLine) continue;
+    const ingredient = parseIngredientLine(line, group);
+    if (ingredient) {
       ingredients.push(ingredient);
-      added = true;
+      mode = "ingredients";
     }
-    if (added) mode = "ingredients";
   }
+  pushStep();
 
   if (!steps.length) {
-    const block = lines.filter((line) => looksLikeStep(line)).join(" ");
-    if (block) steps.push(...splitSteps(block));
+    const block = lines.filter((line) => looksLikeNumberedStep(line) || looksLikeStep(line)).join("\n");
+    if (block) steps.push(...parseStructured(`Method\n${block}`).steps);
   }
 
   return {
     title: title || "Untitled recipe",
     description,
-    prep: prep || 15,
+    prep,
     cook,
-    servings: servings || 4,
+    servings,
     tags: tags.slice(0, 8),
-    ingredients: ingredients.slice(0, 40),
-    steps: steps.slice(0, 24),
+    ingredients: ingredients.slice(0, 60),
+    steps: steps.slice(0, 40),
     difficulty,
     cuisine,
   };
 }
 
+function fillMissingMeta(recipe: ParsedRecipe, text: string): ParsedRecipe {
+  const ingredients = recipe.ingredients;
+  const steps = recipe.steps;
+  const title = recipe.title && recipe.title !== "Untitled recipe" ? recipe.title : inferTitle(ingredients, steps, text);
+  const description = recipe.description || inferDescription(title, ingredients, steps);
+  const cook = recipe.cook || sumStepMinutes(steps);
+  const prep = recipe.prep || (ingredients.length >= 10 ? 20 : 15);
+  const servings = recipe.servings || inferServings(ingredients);
+  const difficulty = recipe.difficulty ?? inferDifficulty(ingredients, steps, cook);
+  const tags = recipe.tags.length ? recipe.tags : inferTags(title, ingredients, prep, cook);
+  return { ...recipe, title, description, prep, cook, servings, difficulty, tags };
+}
+
 function normalize(raw: string) {
-  let text = raw.replace(/\r/g, "").replace(/[\u{1F300}-\u{1FAFF}]/gu, " ");
-  for (const [glyph, value] of Object.entries(FRACTIONS)) text = text.split(glyph).join(value);
-  text = text.replace(/(\d)\s+(1\/\d|2\/3|3\/4)/g, "$1 $2");
-  return text.replace(/[ \t]+\n/g, "\n").trim();
+  let text = decodeEntities(raw).replace(/\r/g, "").replace(/[\u{1F300}-\u{1FAFF}]/gu, " ");
+  text = restoreBreaks(text);
+  return text.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+function decodeEntities(value: string) {
+  return value
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">");
+}
+
+function restoreBreaks(text: string) {
+  if (text.includes("\n")) return text;
+  return text
+    .replace(/^(ingredients?)\s+/i, "$1\n")
+    .replace(/\s+(ingredients?|method|instructions?|directions?|steps)\b/gi, "\n$1\n")
+    .replace(/\s+[•●▪]\s+/g, "\n• ")
+    .replace(/\s+(The [A-Z][^•\n]{2,70}?)\s+(?=•)/g, "\n$1\n")
+    .replace(/\s+(\d+\.\s+[A-Z])/g, "\n$1");
 }
 
 function readMeta(line: string) {
+  if (!META_LINE.test(line) && !/^(prep|cook|bake|total)\b/i.test(line)) return null;
   const prep = duration(line, /prep(?:\s*time)?/i);
   const cook = duration(line, /cook(?:\s*time)?|bake(?:\s*time)?/i);
   const total = duration(line, /total(?:\s*time)?/i);
@@ -177,7 +240,6 @@ function readMeta(line: string) {
   const difficulty = /\b(easy|medium|hard|chef)\b/i.exec(line)?.[1]?.toLowerCase();
   const cuisine = line.match(/\b(?:cuisine|category)\s*:?\s*([a-z][a-z -]{2,22})/i)?.[1]?.trim().toLowerCase();
   if (prep == null && cook == null && total == null && !serves && !difficulty && !cuisine) return null;
-  if (!/prep|cook|bake|total|serves|servings|yield|difficulty|cuisine|category|easy|medium|hard/i.test(line)) return null;
   return {
     prep: prep ?? undefined,
     cook: cook ?? (total != null && prep != null ? Math.max(0, total - prep) : undefined),
@@ -195,72 +257,237 @@ function duration(line: string, label: RegExp) {
   return (hours ? Number(hours[1]) * 60 : 0) + (minutes ? Number(minutes[1]) : 0);
 }
 
+function isSectionHeading(line: string, next: string) {
+  const text = cleanHeading(line);
+  if (!text || text.length > 70) return false;
+  if (looksLikeIngredient(text) || looksLikeNumberedStep(text) || STEP_NOTE.test(text)) return false;
+  if (/[.!?]$/.test(text) && text.split(" ").length > 6) return false;
+  if (/^(for the|the)\b/i.test(text)) return true;
+  if (/^[A-Z][A-Za-z0-9 &'’/+()-]{2,}$/.test(text) && !looksLikeIngredient(next) === false) return Boolean(next);
+  return Boolean(next) && looksLikeIngredient(next) && !looksLikeIngredient(text) && text.split(" ").length <= 8;
+}
+
+function cleanHeading(line: string) {
+  return stripBullet(line).replace(/:$/, "").trim();
+}
+
 function looksLikeIngredient(line: string) {
-  const text = line.replace(/^[-*•]\s*/, "");
-  return /^(\d|1\/|2\/|3\/)/.test(text) || /\b(tsp|tbsp|cup|cups|oz|lb|lbs|g|ml|cloves?|pinch)\b/i.test(text);
+  const text = stripBullet(line);
+  return new RegExp(`^(${AMOUNT})\\b`, "i").test(text) || new RegExp(`\\b(${UNIT_WORDS})\\b`, "i").test(text);
+}
+
+function looksLikeNumberedStep(line: string) {
+  return /^(?:step\s*)?\d+\s*[.):]\s+\S/i.test(line);
 }
 
 function looksLikeStep(line: string) {
-  const text = line.replace(/^(?:step\s*)?\d+\s*[.):]\s*/i, "");
-  if (/^(?:step\s*)?\d+\s*[.):]/i.test(line)) return true;
-  return /^(heat|preheat|sear|boil|stir|toss|bake|roast|simmer|mix|whisk|add|cook|serve|season|pour|combine|place|bring|let|remove|transfer|garnish|chop|slice|brown)\b/i.test(text) && /\b(the|until|minutes?|oven|skillet|pan|then)\b/i.test(text);
+  const text = stripBullet(line).replace(/^(?:step\s*)?\d+\s*[.):]\s*/i, "");
+  return /^(heat|preheat|sear|boil|stir|toss|bake|roast|simmer|mix|whisk|add|cook|serve|season|pour|combine|place|bring|let|remove|transfer|garnish|chop|slice|brown|pat|render|build|deglaze|wilt|scoop|mash|discard)\b/i.test(text);
 }
 
-function splitIngredientLine(line: string) {
-  const text = line.replace(/^[-*•]\s*/, "").trim();
-  if (!text.includes(",")) return [text];
-  const parts = text.split(",").map((part) => part.trim()).filter(Boolean);
-  if (parts.length < 2) return [text];
-  if (parts.some((part) => looksLikeIngredient(part)) && parts.every((part) => looksLikeIngredient(part) || /^(s\s*&\s*p|evoo|salt|pepper)\b/i.test(part) || /^[a-z]/i.test(part))) return parts;
-  return [text];
+function isStepNote(line: string) {
+  return STEP_NOTE.test(stripBullet(line));
 }
 
-function parseIngredientLine(raw: string, section: string): SpokenIngredient | null {
-  let text = raw.replace(/^[-*•]\s*/, "").replace(/^(?:\d+[.)]\s+)/, "").trim();
+function parseIngredientLine(raw: string, group: string): SpokenIngredient | null {
+  let text = stripBullet(raw).replace(/^(?:\d+[.)]\s+)/, "").trim();
   if (!text || text.length < 2) return null;
+  if (isSectionHeading(text, "1 cup water")) return null;
   text = text.replace(/\bs\s*&\s*p\b/gi, "salt and black pepper").replace(/\bevoo\b/gi, "extra-virgin olive oil");
-  text = text.replace(/\bchuck\b/i, "beef chuck roast");
   const taste = text.match(/^(.+?)\s+to taste$/i);
-  if (taste) return named("", "to taste", taste[1], "", section);
-  const match = text.match(/^((?:\d+\s+)?\d+\/\d+|\d+\s*-\s*\d+|\d+(?:\.\d+)?)(?:\s+|(?=[A-Za-z]))(.*)$/);
+  if (taste && !new RegExp(`^(${AMOUNT})\\b`).test(text)) {
+    return named("", "to taste", taste[1] ?? "", "", group);
+  }
+  const match = text.match(new RegExp(`^(${AMOUNT})(?:\\s+|(?=[A-Za-zµ]))(.*)$`));
   if (!match) {
-    if (!/[a-z]/i.test(text) || looksLikeStep(text)) return null;
-    return named("", "", text, "", section);
+    if (!/[a-z]/i.test(text) || looksLikeNumberedStep(text) || isStepNote(text)) return null;
+    return named("", "", text, "", group);
   }
-  const amount = match[1].replace(/\s+/g, " ").trim();
-  let rest = match[2].replace(/^of\s+/i, "").trim();
+  const amount = (match[1] ?? "").replace(/\s+/g, " ").trim();
+  let rest = (match[2] ?? "").replace(/^of\s+/i, "").trim();
   let unit = "";
-  const unitMatch = rest.match(/^([A-Za-z]+)\.?\s+(.*)$/);
-  if (unitMatch && UNITS[unitMatch[1].toLowerCase()]) {
-    unit = UNITS[unitMatch[1].toLowerCase()];
-    rest = unitMatch[2].replace(/^of\s+/i, "");
+  const unitMatch = rest.match(new RegExp(`^(${UNIT_WORDS})\\b\\.?\\s*(.*)$`, "i"));
+  if (unitMatch && UNITS[unitMatch[1]!.toLowerCase()]) {
+    unit = UNITS[unitMatch[1]!.toLowerCase()] ?? "";
+    rest = (unitMatch[2] ?? "").replace(/^of\s+/i, "").trim();
   }
-  const paren = rest.match(/^(.*?)\s*(\([^)]*\))\s*(.*)$/);
-  let note = "";
-  if (paren) {
-    note = paren[2].replace(/[()]/g, "").trim();
-    rest = `${paren[1]} ${paren[3]}`.trim();
+  let dual = "";
+  const dualMatch = rest.match(/^\(([^)]+)\)\s*(.*)$/);
+  if (dualMatch && looksLikeMeasure(dualMatch[1] ?? "")) {
+    dual = (dualMatch[1] ?? "").trim();
+    rest = (dualMatch[2] ?? "").trim();
   }
-  const bits = rest.split(",").map((bit) => bit.trim()).filter(Boolean);
-  if (!note && bits[1]) note = bits.slice(1).join(", ");
-  return named(amount, unit, bits[0] || rest, note, section);
+  const { name, prep } = splitNameAndPrep(rest);
+  const note = [dual, prep].filter(Boolean).join("; ");
+  return named(amount, unit, name, note, group);
 }
 
-function named(amount: string, unit: string, name: string, note: string, section: string): SpokenIngredient | null {
-  let clean = name.replace(/\s+/g, " ").trim();
+function looksLikeMeasure(value: string) {
+  return new RegExp(`(?:${AMOUNT}|\\b(?:${UNIT_WORDS}|cans?|oz|lb|lbs)\\b)`, "i").test(value);
+}
+
+function splitNameAndPrep(rest: string) {
+  const text = rest.replace(/\s+/g, " ").trim();
+  if (!text) return { name: "", prep: "" };
+  const comma = commaOutsideParens(text);
+  if (comma > 0) {
+    const head = text.slice(0, comma).trim();
+    const tail = text.slice(comma + 1).trim();
+    if (looksLikePrep(tail)) return { name: head, prep: tail };
+    return { name: text, prep: "" };
+  }
+  return { name: text, prep: "" };
+}
+
+function commaOutsideParens(text: string) {
+  let depth = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const char = text[i];
+    if (char === "(") depth += 1;
+    else if (char === ")") depth = Math.max(0, depth - 1);
+    else if (char === "," && depth === 0) return i;
+  }
+  return -1;
+}
+
+function looksLikePrep(value: string) {
+  return /^(plus|about|optional|for serving|finely|roughly|thinly|peeled|diced|minced|sliced|chopped|drained|rinsed|warmed|melted|softened|divided|torn|ribboned|zested|juiced|crushed|grated|trimmed|halved|quartered|cubed|beaten|sifted|packed|room temp|at room|stems|or more)\b/i.test(value);
+}
+
+function named(amount: string, unit: string, name: string, note: string, group: string): SpokenIngredient | null {
+  const clean = name.replace(/\s+/g, " ").trim();
   if (clean.length < 2) return null;
-  if (section && !clean.toLowerCase().includes(section)) clean = `${clean} (for ${section})`;
-  return { amount, unit, name: clean.slice(0, 80), note: note.slice(0, 40) };
+  return {
+    amount: amount.slice(0, 40),
+    unit: unit.slice(0, 24),
+    name: clean.slice(0, 160),
+    note: note.slice(0, 240),
+    group: group.slice(0, 80),
+  };
 }
 
-function splitSteps(line: string): SpokenStep[] {
+function startStep(line: string): SpokenStep {
   const cleaned = line.replace(/^(?:step\s*)?\d+\s*[.):]\s*/i, "").trim();
-  const pieces = cleaned.split(/(?<=\.)\s+(?=[A-Z])/);
-  return pieces
-    .map((piece) => piece.replace(/^(?:step\s*)?\d+\s*[.):]\s*/i, "").trim())
-    .filter((piece) => piece.length > 2)
-    .map((body) => {
-      const timer = body.match(/(\d+)\s*(?:minutes?|mins?)\b/i);
-      return { body: body.charAt(0).toUpperCase() + body.slice(1), minutes: timer?.[1] ?? "" };
-    });
+  const titled = cleaned.match(/^(.{3,80}?)\s*[:(]\s*(?:about\s*)?(\d+(?:\s*[-–—]\s*\d+)?)\s*(minutes?|mins?|hours?|hrs?)\)?\.?$/i)
+    ?? cleaned.match(/^(.{3,80}?)\.\s*$/);
+  if (titled && cleaned.length <= 90 && !/[.!?].+\S/.test(cleaned.replace(/\([^)]*\)/g, ""))) {
+    const title = (titled[1] ?? cleaned).replace(/[.:]\s*$/, "").trim();
+    return { title, body: "", minutes: timerFrom(cleaned), note: "" };
+  }
+  const first = cleaned.match(/^(.{3,80}?[.!?])\s+(.+)$/);
+  if (first && first[1] && first[1].split(" ").length <= 10) {
+    return { title: first[1].replace(/[.:]\s*$/, "").trim(), body: first[2] ?? "", minutes: timerFrom(cleaned), note: "" };
+  }
+  return { title: "", body: cleaned, minutes: timerFrom(cleaned), note: "" };
+}
+
+function finishStep(step: SpokenStep): SpokenStep {
+  const body = step.body.trim() || step.title?.trim() || "";
+  return {
+    title: (step.title ?? "").slice(0, 120),
+    body: body.slice(0, 4000),
+    minutes: step.minutes || timerFrom(`${step.title ?? ""} ${body}`),
+    note: (step.note ?? "").slice(0, 1200),
+  };
+}
+
+function timerFrom(text: string) {
+  const range = text.match(/(\d+)\s*[-–—]\s*(\d+)\s*(minutes?|mins?|hours?|hrs?)\b/i);
+  if (range) {
+    const high = Number(range[2]);
+    return /hour|hr/i.test(range[3] ?? "") ? String(high * 60) : String(high);
+  }
+  const single = text.match(/(\d+)\s*(minutes?|mins?|hours?|hrs?)\b/i);
+  if (!single) return "";
+  const value = Number(single[1]);
+  return /hour|hr/i.test(single[2] ?? "") ? String(value * 60) : String(value);
+}
+
+function inferTitle(ingredients: SpokenIngredient[], steps: SpokenStep[], text: string) {
+  const names = ingredients.map((item) => item.name.toLowerCase());
+  const blob = `${text} ${names.join(" ")} ${steps.map((step) => `${step.title ?? ""} ${step.body}`).join(" ")}`.toLowerCase();
+  const protein = names.find((name) => /chicken|beef|pork|shrimp|salmon|tofu|turkey|lamb/.test(name) && !/stock|broth|fat|bouillon/.test(name));
+  const bean = names.find((name) => /bean|lentil|chickpea/.test(name));
+  const starch = names.find((name) => /\brice\b|pasta|potato|noodle/.test(name));
+  const soup = /\bsoup\b|\bbroth\b|\bstock\b/.test(blob);
+  const proteinLabel = protein ? titleCase(shortName(protein).replace(/\b(thighs?|breasts?|wings?|drumsticks?)\b/gi, "").trim() || shortName(protein)) : "";
+  const beanLabel = bean ? titleCase(shortName(bean).replace(/s$/i, "")) : "";
+  const starchLabel = starch ? titleCase(shortName(starch).replace(/long-grain white /i, "")) : "";
+  const bits = [proteinLabel, beanLabel, starchLabel].filter(Boolean);
+  if (soup && bits.length) return `${bits.join(", ").replace(/, ([^,]*)$/, " and $1")} Soup`;
+  if (bits.length) return bits.join(" ");
+  const first = ingredients[0]?.name;
+  return first ? titleCase(shortName(first)) : "Untitled recipe";
+}
+
+function inferDescription(title: string, ingredients: SpokenIngredient[], steps: SpokenStep[]) {
+  const featured = ingredients
+    .map((item) => item.name.replace(/\(.*?\)/g, "").trim())
+    .filter((name) => name.length > 2 && !/olive oil|kosher salt|black pepper/.test(name.toLowerCase()))
+    .slice(0, 5);
+  const finish = steps.at(-1)?.title || "";
+  const finishText = finish ? ` ${finish}.` : "";
+  return `${title} made with ${featured.join(", ")}.${finishText}`.slice(0, 800);
+}
+
+function inferServings(ingredients: SpokenIngredient[]) {
+  const protein = ingredients.find((item) => /chicken|beef|pork|turkey|lamb/.test(item.name.toLowerCase()) && /lb|g|kg/.test(item.unit));
+  if (protein?.unit === "lb") {
+    const n = Number(protein.amount);
+    if (n >= 1) return Math.max(2, Math.min(8, Math.round(n * 2.5)));
+  }
+  if (protein?.unit === "g") {
+    const n = Number(protein.amount);
+    if (n >= 400) return Math.max(2, Math.min(8, Math.round(n / 170)));
+  }
+  return 4;
+}
+
+function inferDifficulty(ingredients: SpokenIngredient[], steps: SpokenStep[], cook: number) {
+  if (steps.length >= 6 || cook >= 50 || ingredients.length >= 16) return "medium" as const;
+  return "easy" as const;
+}
+
+function inferTags(title: string, ingredients: SpokenIngredient[], prep: number, cook: number) {
+  const blob = `${title} ${ingredients.map((item) => item.name).join(" ")}`.toLowerCase();
+  const tags: string[] = [];
+  if (prep + cook > 0 && prep + cook <= 30) tags.push("under 30m");
+  if (/pepper flake|chili|spicy/.test(blob)) tags.push("spicy");
+  if (/lemon|lime|citrus/.test(blob)) tags.push("florida citrus");
+  if (/chicken|beef|pork|turkey/.test(blob)) tags.push("high protein");
+  if (/dutch oven|one[- ]pot|soup/.test(blob)) tags.push("one-pan");
+  return tags.slice(0, 8);
+}
+
+function sumStepMinutes(steps: SpokenStep[]) {
+  return steps.reduce((total, step) => total + (Number(step.minutes) || 0), 0);
+}
+
+function shortName(name: string) {
+  return name
+    .replace(/\(.*?\)/g, "")
+    .replace(/\b(bone-in|skin-on|boneless|skinless|fresh|dried|low-sodium)\b/gi, "")
+    .replace(/,/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function titleCase(value: string) {
+  return value
+    .split(" ")
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+function stripBullet(line: string) {
+  return line.replace(/^[-*•●▪]\s*/, "").trim();
+}
+
+function cleanNote(line: string) {
+  return stripBullet(line).replace(/\s+/g, " ").trim();
+}
+
+function joinText(left: string | undefined, right: string) {
+  return [left?.trim(), right.trim()].filter(Boolean).join(" ");
 }

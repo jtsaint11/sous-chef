@@ -12,8 +12,8 @@ export type SpokenRecipe = {
   servings: number;
   difficulty?: "easy" | "medium" | "chef";
   tags: string[];
-  ingredients: { amount: string; unit: string; name: string; note: string }[];
-  steps: { body: string; minutes: string }[];
+  ingredients: { amount: string; unit: string; name: string; note: string; group?: string }[];
+  steps: { title?: string; body: string; note?: string; minutes: string }[];
 };
 
 export function DictateCard({ onOrganize }: { onOrganize: (recipe: SpokenRecipe, source: "ai" | "local") => void }) {

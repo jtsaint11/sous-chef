@@ -47,7 +47,9 @@ async function prepareSteps(steps: Body[]) {
   const prepared = [];
   for (const step of steps) {
     prepared.push({
-      body: required(step.body, 800, "Every step needs instructions."),
+      title: text(step.title, 120),
+      note: text(step.note, 1200),
+      body: required(step.body, 4000, "Every step needs instructions."),
       timer:
         step.timerSeconds == null || step.timerSeconds === ""
           ? null
@@ -393,8 +395,8 @@ async function createRecipe(user: SessionUser, body: Body) {
   const cook = numberIn(body.cookMinutes, 0, 1440, "Cook time looks off.");
   const servings = numberIn(body.servings, 1, 50, "Servings should be between 1 and 50.");
   const difficulty = body.difficulty === "medium" || body.difficulty === "chef" ? body.difficulty : "easy";
-  const ingredients = listOf(body.ingredients, 40, "Add at least one ingredient.");
-  const steps = listOf(body.steps, 30, "Add at least one step.");
+  const ingredients = listOf(body.ingredients, 60, "Add at least one ingredient.");
+  const steps = listOf(body.steps, 40, "Add at least one step.");
   const tags = withQuickMealTag(cleanTags(body.tags), prep, cook);
   if (body.enterChallenge === true && visibility === "public" && !tags.includes("florida citrus") && tags.length < 8) tags.push("florida citrus");
   const sourceUrl = text(body.sourceUrl, 400);
@@ -434,10 +436,11 @@ async function createRecipe(user: SessionUser, body: Body) {
   if (taken) slug = `${slug}-${randomBytes(2).toString("hex")}`;
   const id = crypto.randomUUID();
   const preparedIngredients = ingredients.map((item) => ({
-    name: required(item.name, 80, "Every ingredient needs a name."),
-    amount: text(item.amount, 20),
-    unit: text(item.unit, 20),
-    note: text(item.note, 80),
+    name: required(item.name, 160, "Every ingredient needs a name."),
+    amount: text(item.amount, 40),
+    unit: text(item.unit, 24),
+    note: text(item.note, 240),
+    group: text(item.group ?? item.group_name, 80),
   }));
   const preparedSteps = await prepareSteps(steps);
   const inheritedUrl = sourceUrl || (parent?.source_url ? String(parent.source_url) : "");
@@ -452,16 +455,16 @@ async function createRecipe(user: SessionUser, body: Body) {
     for (let i = 0; i < preparedIngredients.length; i++) {
       const item = preparedIngredients[i];
       await q(
-        `insert into ingredients (id, recipe_id, position, amount, unit, name, note) values ($1,$2,$3,$4,$5,$6,$7)`,
-        [crypto.randomUUID(), id, i + 1, item.amount, item.unit, item.name, item.note],
+        `insert into ingredients (id, recipe_id, position, amount, unit, name, note, group_name) values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [crypto.randomUUID(), id, i + 1, item.amount, item.unit, item.name, item.note, item.group],
       );
     }
     for (let i = 0; i < preparedSteps.length; i++) {
       const step = preparedSteps[i];
       const stepId = crypto.randomUUID();
       await q(
-        `insert into steps (id, recipe_id, position, body, timer_seconds, video_url) values ($1,$2,$3,$4,$5,$6)`,
-        [stepId, id, i + 1, step.body, step.timer, step.videoUrl],
+        `insert into steps (id, recipe_id, position, body, timer_seconds, video_url, title, note) values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [stepId, id, i + 1, step.body, step.timer, step.videoUrl, step.title, step.note],
       );
       await insertClips(q, stepId, step.clips);
     }
@@ -525,14 +528,15 @@ async function updateRecipe(user: SessionUser, body: Body) {
   const cook = numberIn(body.cookMinutes, 0, 1440, "Cook time looks off.");
   const servings = numberIn(body.servings, 1, 50, "Servings should be between 1 and 50.");
   const difficulty = body.difficulty === "medium" || body.difficulty === "chef" ? body.difficulty : "easy";
-  const ingredients = listOf(body.ingredients, 40, "Add at least one ingredient.");
-  const steps = listOf(body.steps, 30, "Add at least one step.");
+  const ingredients = listOf(body.ingredients, 60, "Add at least one ingredient.");
+  const steps = listOf(body.steps, 40, "Add at least one step.");
   const tags = withQuickMealTag(cleanTags(body.tags), prep, cook);
   const preparedIngredients = ingredients.map((item) => ({
-    name: required(item.name, 80, "Every ingredient needs a name."),
-    amount: text(item.amount, 20),
-    unit: text(item.unit, 20),
-    note: text(item.note, 80),
+    name: required(item.name, 160, "Every ingredient needs a name."),
+    amount: text(item.amount, 40),
+    unit: text(item.unit, 24),
+    note: text(item.note, 240),
+    group: text(item.group ?? item.group_name, 80),
   }));
   const preparedSteps = await prepareSteps(steps);
   const id = existing.id;
@@ -550,16 +554,16 @@ async function updateRecipe(user: SessionUser, body: Body) {
     for (let i = 0; i < preparedIngredients.length; i++) {
       const item = preparedIngredients[i];
       await q(
-        `insert into ingredients (id, recipe_id, position, amount, unit, name, note) values ($1,$2,$3,$4,$5,$6,$7)`,
-        [crypto.randomUUID(), id, i + 1, item.amount, item.unit, item.name, item.note],
+        `insert into ingredients (id, recipe_id, position, amount, unit, name, note, group_name) values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [crypto.randomUUID(), id, i + 1, item.amount, item.unit, item.name, item.note, item.group],
       );
     }
     for (let i = 0; i < preparedSteps.length; i++) {
       const step = preparedSteps[i];
       const stepId = crypto.randomUUID();
       await q(
-        `insert into steps (id, recipe_id, position, body, timer_seconds, video_url) values ($1,$2,$3,$4,$5,$6)`,
-        [stepId, id, i + 1, step.body, step.timer, step.videoUrl],
+        `insert into steps (id, recipe_id, position, body, timer_seconds, video_url, title, note) values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [stepId, id, i + 1, step.body, step.timer, step.videoUrl, step.title, step.note],
       );
       await insertClips(q, stepId, step.clips);
     }

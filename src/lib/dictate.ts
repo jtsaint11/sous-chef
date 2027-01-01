@@ -1,7 +1,7 @@
 import { CATALOG } from "@/lib/catalog";
 
-export type SpokenIngredient = { amount: string; unit: string; name: string; note: string };
-export type SpokenStep = { body: string; minutes: string };
+export type SpokenIngredient = { amount: string; unit: string; name: string; note: string; group?: string };
+export type SpokenStep = { body: string; minutes: string; title?: string; note?: string };
 
 export type OrganizedRecipe = {
   title: string;

@@ -11,7 +11,7 @@ import { BackButton, useScreenTop } from "../../src/back-button";
 import { Avatar, Button, SlideView } from "../../src/ui";
 import { List, MessageCircle, ListOrdered, ShoppingBag } from "lucide-react-native";
 import { ServingsScale } from "../../src/servings-scale";
-import { ingredientLine, scaleIngredient } from "../../src/quantity";
+import { groupedIngredients, ingredientLine, scaleIngredient } from "../../src/quantity";
 import { LikeHat, likeHaptic } from "../../src/like-hat";
 import { SaveBook, saveHaptic } from "../../src/save-book";
 import { prefetchRecipeMedia } from "../../src/video-cache";
@@ -177,14 +177,20 @@ export default function RecipeScreen() {
           <Text style={styles.cardTitle}>Ingredients</Text>
           <Text style={styles.badge}>{recipe.ingredients.length} {recipe.ingredients.length === 1 ? "item" : "items"}</Text>
         </View>
-        {recipe.ingredients.map((item, itemIndex) => {
-          const scaled = scaleIngredient(item, scale);
-          return (
-            <Pressable key={`${item.name}-${itemIndex}`} onPress={() => setChecked((current) => ({ ...current, [itemIndex]: !current[itemIndex] }))}>
-              <Text style={[styles.line, checked[itemIndex] && styles.checked]}>{ingredientLine(scaled)}</Text>
-            </Pressable>
-          );
-        })}
+        {groupedIngredients(recipe.ingredients).map((group) => (
+          <View key={group.name || "ingredients"}>
+            {group.name ? <Text style={styles.kicker}>{group.name}</Text> : null}
+            {group.items.map((item) => {
+              const itemIndex = recipe.ingredients.indexOf(item);
+              const scaled = scaleIngredient(item, scale);
+              return (
+                <Pressable key={`${item.name}-${itemIndex}`} onPress={() => setChecked((current) => ({ ...current, [itemIndex]: !current[itemIndex] }))}>
+                  <Text style={[styles.line, checked[itemIndex] && styles.checked]}>{ingredientLine(scaled)}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
       </View>
       <View style={styles.stepsSection}>
         <View style={styles.cardHead}>
@@ -199,7 +205,9 @@ export default function RecipeScreen() {
               <View style={styles.stepHead}>
                 <Text style={styles.stepNum}>{String(stepIndex + 1).padStart(2, "0")}</Text>
                 <View style={styles.stepCopy}>
+                  {step.title ? <Text style={styles.stepTitle}>{step.title}</Text> : null}
                   <Text style={styles.step}>{step.body}</Text>
+                  {step.note ? <Text style={styles.meta}>{step.note}</Text> : null}
                   {step.timerSeconds ? <Text style={styles.timer}>Timer {Math.floor(step.timerSeconds / 60)}:{(step.timerSeconds % 60).toString().padStart(2, "0")}</Text> : null}
                 </View>
               </View>
@@ -265,6 +273,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   stepDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   stepNum: { width: 28, paddingTop: 2, fontFamily: fonts.display, fontSize: 22, lineHeight: 24, color: colors.accent },
   stepCopy: { flex: 1, minWidth: 0, paddingTop: 1 },
+  stepTitle: { color: colors.ink, fontFamily: fonts.display, fontSize: 22, lineHeight: 26, marginBottom: 4 },
   step: { color: colors.ink, fontSize: 17, lineHeight: 25 },
   timer: { color: colors.muted, fontSize: 13, marginTop: 6 },
   input: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, padding: 12, color: colors.ink },

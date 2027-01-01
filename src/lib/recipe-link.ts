@@ -18,7 +18,11 @@ export async function recipeTextFromLink(input: string) {
   if (structured) return structured;
   const text = visibleText(page.body);
   if (text.length < 40) throw new Error("No recipe was found on that page.");
-  return text.slice(0, 12_000);
+  return text.slice(0, 20_000);
+}
+
+export function recipeTextFromHtml(html: string) {
+  return recipeFromJsonLd(html) || visibleText(html);
 }
 
 function publicHttpUrl(input: string) {
@@ -112,7 +116,7 @@ function findRecipe(value: unknown): string {
   }
   const types = Array.isArray(node["@type"]) ? node["@type"].map(String) : [String(node["@type"] ?? "")];
   if (!types.some((type) => type.toLowerCase() === "recipe")) return "";
-  const ingredients = listOf(node.recipeIngredient);
+  const ingredients = ingredientLines(node.recipeIngredient);
   const steps = instructionLines(node.recipeInstructions);
   if (ingredients.length < 1 || steps.length < 1) return "";
   const title = textOf(node.name) || "Untitled recipe";
@@ -128,29 +132,58 @@ function findRecipe(value: unknown): string {
     servings ? `Servings: ${servings}` : "",
     "Ingredients",
     ...ingredients,
-    "Steps",
+    "Method",
     ...steps,
   ]
     .filter(Boolean)
     .join("\n");
 }
 
-function instructionLines(value: unknown): string[] {
+function ingredientLines(value: unknown): string[] {
   if (!value) return [];
   if (typeof value === "string") return value.split(/\n+/).map((line) => line.trim()).filter(Boolean);
-  if (Array.isArray(value)) return value.flatMap((item) => instructionLines(item));
+  if (Array.isArray(value)) return value.flatMap((item) => ingredientLines(item));
   if (typeof value === "object") {
     const node = value as Record<string, unknown>;
-    if (node.itemListElement) return instructionLines(node.itemListElement);
-    const text = textOf(node.text) || textOf(node.name);
+    const heading = textOf(node.name);
+    if (node.itemListElement || node.recipeIngredient) {
+      return [heading, ...ingredientLines(node.itemListElement ?? node.recipeIngredient)].filter(Boolean);
+    }
+    const text = textOf(node.text) || heading;
     return text ? [text] : [];
   }
   return [];
 }
 
-function listOf(value: unknown) {
-  if (!Array.isArray(value)) return typeof value === "string" && value.trim() ? [value.trim()] : [];
-  return value.map((item) => textOf(item)).filter(Boolean);
+function instructionLines(value: unknown): string[] {
+  if (!value) return [];
+  if (typeof value === "string") return value.split(/\n+/).map((line) => line.trim()).filter(Boolean);
+  if (Array.isArray(value)) return value.flatMap((item, index) => numberedInstructions(item, index));
+  if (typeof value === "object") {
+    const node = value as Record<string, unknown>;
+    const types = Array.isArray(node["@type"]) ? node["@type"].map(String) : [String(node["@type"] ?? "")];
+    if (types.some((type) => type.toLowerCase() === "howtosection") || node.itemListElement) {
+      const heading = textOf(node.name);
+      return [heading, ...instructionLines(node.itemListElement)].filter(Boolean);
+    }
+    const name = textOf(node.name);
+    const text = textOf(node.text);
+    if (name && text && name !== text) return [`${name}. ${text}`];
+    return text || name ? [text || name] : [];
+  }
+  return [];
+}
+
+function numberedInstructions(value: unknown, index: number) {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const node = value as Record<string, unknown>;
+    const types = Array.isArray(node["@type"]) ? node["@type"].map(String) : [String(node["@type"] ?? "")];
+    if (types.some((type) => type.toLowerCase() === "howtosection") || node.itemListElement) return instructionLines(value);
+  }
+  const lines = instructionLines(value);
+  if (!lines.length) return [];
+  if (/^(?:step\s*)?\d+\s*[.):]/i.test(lines[0] ?? "")) return lines;
+  return [`${index + 1}. ${lines[0]}`, ...lines.slice(1)];
 }
 
 function textOf(value: unknown): string {
@@ -165,9 +198,20 @@ function visibleText(html: string) {
   return html
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/section|\/article)[^>]*>/gi, "\n")
+    .replace(/<ol\b[^>]*>([\s\S]*?)<\/ol>/gi, (_, inner: string) => {
+      let n = 0;
+      return inner.replace(/<li[^>]*>/gi, () => `\n${++n}. `);
+    })
+    .replace(/<li[^>]*>/gi, "\n• ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
-    .replace(/\s+/g, " ")
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .split("\n")
+    .map((line) => line.replace(/[ \t]+/g, " ").trim())
+    .filter(Boolean)
+    .join("\n")
     .trim();
 }

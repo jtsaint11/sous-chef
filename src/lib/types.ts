@@ -76,6 +76,7 @@ export type Ingredient = {
   unit: string;
   name: string;
   note: string;
+  group?: string;
 };
 
 export type StepClip = {
@@ -92,6 +93,8 @@ export type Step = {
   videoUrl: string | null;
   posterUrl: string | null;
   clips: StepClip[];
+  title?: string;
+  note?: string;
 };
 
 export type Comment = {
