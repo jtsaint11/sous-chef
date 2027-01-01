@@ -10,6 +10,7 @@ import { withQuickMealTag } from "./cook-time";
 import { enqueueModeration, hideForUser, rejectObviousSpam, scanContent } from "./moderation";
 import { recipeReadable } from "./visibility";
 import { markRecipeCookedThisWeek } from "./weekly-plan";
+import { deletePost, deleteRecipe } from "./content-delete";
 
 type Body = Record<string, unknown>;
 
@@ -172,7 +173,9 @@ export async function performAction(user: SessionUser, body: Body) {
   if (type === "unblock") return block(user, required(body.username, 20, "Choose a cook."), false);
   if (type === "createRecipe") return createRecipe(user, body);
   if (type === "updateRecipe") return updateRecipe(user, body);
+  if (type === "deleteRecipe") return deleteRecipe(user, required(body.slug ?? body.id, 80, "That recipe is missing."));
   if (type === "createPost") return createPost(user, body);
+  if (type === "deletePost") return deletePost(user, required(body.id, 80, "That plate is missing."));
   if (type === "enterChallenge") return enterChallenge(user, body);
   if (type === "vote") return vote(user, required(body.entryId, 80, "Pick an entry."), true);
   if (type === "unvote") return vote(user, required(body.entryId, 80, "Pick an entry."), false);

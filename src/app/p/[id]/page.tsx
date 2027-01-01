@@ -5,6 +5,7 @@ import { Carousel } from "@/components/carousel";
 import { BlockButton, LikeButton, SafetyFooter, SubmitButton } from "@/components/engage";
 import { SaveButton, SendButton } from "@/components/share";
 import { Thread } from "@/components/thread";
+import { DeleteContent } from "@/components/delete-content";
 import { AuthorLine } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { getChallenge, getPost } from "@/lib/data";
@@ -57,6 +58,9 @@ async function Dish({ params }: { params: Promise<{ id: string }> }) {
           <LikeButton targetType="post" targetId={post.id} liked={post.liked} count={post.likeCount} signedIn={signedIn} />
           <SaveButton saved={post.bookmarked} signedIn={signedIn} targetType="post" targetId={post.id} />
           <SendButton signedIn={signedIn} targetType="post" targetId={post.id} />
+          {post.isAuthor ? (
+            <DeleteContent kind="post" endpoint={`/api/posts/${post.id}`} afterHref={`/u/${post.author.username}?tab=dishes`} />
+          ) : null}
         </div>
       </div>
       <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">I cooked this</p>

@@ -15,6 +15,7 @@ import { AuthorLine, Photo } from "@/components/ui";
 import { TypeCover } from "@/components/type-cover";
 import { PrivacyToggle } from "@/components/privacy-toggle";
 import { ClaimForm } from "@/components/claim-form";
+import { DeleteContent } from "@/components/delete-content";
 import { getCurrentUser } from "@/lib/auth";
 import { cookedThisLabel } from "@/lib/cook-count";
 import { getChallenge, getRecipe } from "@/lib/data";
@@ -65,9 +66,12 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
       <div className="mt-2 flex items-start justify-between gap-3">
         <h1 className="font-display text-4xl leading-[1.05] tracking-[-0.03em] sm:text-5xl">{recipe.title}</h1>
         {recipe.isAuthor ? (
-          <Link href={`/recipes/${recipe.slug}/edit`} className="btn btn-ghost shrink-0">
-            <PencilIcon size={16} /> Edit
-          </Link>
+          <div className="flex shrink-0 items-center gap-3">
+            <Link href={`/recipes/${recipe.slug}/edit`} className="btn btn-ghost">
+              <PencilIcon size={16} /> Edit
+            </Link>
+            <DeleteContent kind="recipe" endpoint={`/api/recipes/${recipe.slug}`} afterHref={`/u/${recipe.author.username}`} />
+          </div>
         ) : null}
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
