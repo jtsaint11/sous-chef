@@ -8,6 +8,16 @@ export class HttpError extends Error {
   }
 }
 
+const APP_HOSTS = new Set(["passataapp.com", "www.passataapp.com", "sous-chef.apps.grok.bot"]);
+
+function originHost(origin: string) {
+  try {
+    return new URL(origin).host.toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
 function requestHost(req: Request) {
   const forwarded = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
   const host = forwarded || req.headers.get("host") || "";
@@ -19,20 +29,15 @@ function requestHost(req: Request) {
   }
 }
 
-function originHost(origin: string) {
-  try {
-    return new URL(origin).host.toLowerCase();
-  } catch {
-    return "";
-  }
-}
-
-function originMatchesRequest(req: Request) {
+function originAllowed(req: Request) {
   const origin = req.headers.get("origin");
   if (!origin || origin === "null") return false;
   const from = originHost(origin);
-  const to = requestHost(req);
-  return Boolean(from && to && from === to);
+  if (!from) return false;
+  const hostname = from.split(":")[0] ?? "";
+  if (APP_HOSTS.has(from) || APP_HOSTS.has(hostname)) return true;
+  if (hostname === "localhost" || hostname === "127.0.0.1") return true;
+  return from === requestHost(req);
 }
 
 export function assertSameOrigin(req: Request) {
@@ -40,8 +45,9 @@ export function assertSameOrigin(req: Request) {
   if (/^Bearer [a-f0-9]{64}$/i.test(auth.trim())) return;
   const site = req.headers.get("sec-fetch-site");
   if (site === "same-origin" || site === "none") return;
-  // Custom domains and reverse proxies can report same-site, or omit the header.
-  if ((site == null || site === "same-site") && originMatchesRequest(req)) return;
+  // Published hosts rewrite Host to the provider address, so a custom-domain
+  // Origin cannot be required to equal x-forwarded-host.
+  if ((site == null || site === "same-site") && originAllowed(req)) return;
   throw new HttpError(403, "That request was refused.");
 }
 
