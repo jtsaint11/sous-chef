@@ -127,9 +127,6 @@ export function SignUpForm() {
     username: "",
     email: "",
     password: "",
-    neighborhood: "",
-    role: "home_cook",
-    bio: "",
   });
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -156,29 +153,20 @@ export function SignUpForm() {
     <form onSubmit={submit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="First name" id="first-name">
-          <input id="first-name" className="field" autoComplete="given-name" required value={form.firstName} onChange={(event) => set("firstName", event.target.value)} />
+          <input id="first-name" className="field" autoComplete="given-name" required maxLength={40} value={form.firstName} onChange={(event) => set("firstName", event.target.value)} />
         </Field>
         <Field label="Last name" id="last-name">
-          <input id="last-name" className="field" autoComplete="family-name" required value={form.lastName} onChange={(event) => set("lastName", event.target.value)} />
+          <input id="last-name" className="field" autoComplete="family-name" required maxLength={40} value={form.lastName} onChange={(event) => set("lastName", event.target.value)} />
         </Field>
       </div>
       <Field label="Username" id="username">
-        <input id="username" className="field" required minLength={3} maxLength={20} value={form.username} onChange={(event) => set("username", event.target.value)} />
+        <input id="username" className="field" autoComplete="username" required minLength={3} maxLength={20} value={form.username} onChange={(event) => set("username", event.target.value)} />
       </Field>
       <Field label="Email" id="email">
         <input id="email" type="email" autoComplete="email" className="field" required value={form.email} onChange={(event) => set("email", event.target.value)} />
       </Field>
       <Field label="Password" id="password">
         <input id="password" type="password" autoComplete="new-password" className="field" required minLength={8} value={form.password} onChange={(event) => set("password", event.target.value)} />
-      </Field>
-      <Field label="How do you cook?" id="role">
-        <select id="role" className="field" value={form.role} onChange={(event) => set("role", event.target.value)}>
-          <option value="home_cook">Home cook</option>
-          <option value="chef">Chef</option>
-        </select>
-      </Field>
-      <Field label="Bio" id="bio">
-        <textarea id="bio" className="field min-h-24" maxLength={400} value={form.bio} onChange={(event) => set("bio", event.target.value)} />
       </Field>
       {error ? <p className="text-sm text-terra">{error}</p> : null}
       <button className="btn btn-primary w-full" type="submit" disabled={pending}>

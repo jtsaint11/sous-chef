@@ -12,7 +12,7 @@ export async function POST(req: Request) {
       firstName: String(body.firstName ?? ""),
       lastName: String(body.lastName ?? ""),
       neighborhood: String(body.neighborhood ?? ""),
-      role: String(body.role ?? ""),
+      role: String(body.role ?? "home_cook"),
       bio: String(body.bio ?? ""),
     });
     return { token, user: await userFromToken(token) };

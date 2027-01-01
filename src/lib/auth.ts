@@ -70,7 +70,7 @@ function mapUser(row: Record<string, unknown>): SessionUser {
     username: String(row.username),
     displayName: String(row.display_name),
     role: asRole(row.role),
-    neighborhood: String(row.neighborhood),
+    neighborhood: String(row.neighborhood ?? "").trim(),
     hue: Number(row.hue),
     bio: String(row.bio ?? ""),
     avatarUrl: String(row.avatar_url ?? ""),
@@ -116,19 +116,20 @@ export async function signUpUser(input: {
   displayName?: string;
   firstName?: string;
   lastName?: string;
-  neighborhood: string;
-  role: string;
-  bio: string;
+  neighborhood?: string;
+  role?: string;
+  bio?: string;
 }) {
-  await prepareDb();
+  await ensureSeeded();
   const email = input.email.trim().toLowerCase();
   const username = input.username.trim().toLowerCase();
   const firstName = (input.firstName ?? "").trim().replace(/\s+/g, " ");
   const lastName = (input.lastName ?? "").trim().replace(/\s+/g, " ");
   const displayName = firstName && lastName ? `${firstName} ${lastName}` : (input.displayName ?? "").trim().replace(/\s+/g, " ");
-  const neighborhood = NEIGHBORHOODS.includes(input.neighborhood.trim()) ? input.neighborhood.trim() : "";
-  const bio = input.bio.trim();
-  const role = input.role === "chef" ? "chef" : input.role === "home_cook" ? "home_cook" : "";
+  const neighborhoodRaw = (input.neighborhood ?? "").trim();
+  const neighborhood = NEIGHBORHOODS.includes(neighborhoodRaw) ? neighborhoodRaw : "";
+  const bio = (input.bio ?? "").trim();
+  const role = input.role === "chef" ? "chef" : "home_cook";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) {
     throw new HttpError(400, "Enter a real email address.");
   }
@@ -138,10 +139,12 @@ export async function signUpUser(input: {
   if (!firstName || !lastName) {
     throw new HttpError(400, "Add your first and last name.");
   }
+  if (firstName.length > 40 || lastName.length > 40) {
+    throw new HttpError(400, "Keep each name under 40 characters.");
+  }
   if (displayName.length < 2 || displayName.length > 60) {
     throw new HttpError(400, "Add a name people will recognize.");
   }
-  if (!role) throw new HttpError(400, "Tell us if you're a home cook or a chef.");
   if (bio.length > 400) throw new HttpError(400, "Keep the bio under 400 characters.");
   if (input.password.length < 8 || input.password.length > 72) {
     throw new HttpError(400, "Use a password between 8 and 72 characters.");
