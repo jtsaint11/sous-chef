@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { BackLink } from "@/components/back-link";
+import { DeleteContent } from "@/components/delete-content";
 import { RecipeForm, type RecipeDraft } from "@/components/recipe-composer";
 import { getCurrentUser } from "@/lib/auth";
 import { getRecipe } from "@/lib/data";
@@ -77,6 +78,12 @@ async function Editor({ params }: { params: Promise<{ slug: string }> }) {
       <h1 className="mt-4 font-display text-3xl">Edit recipe</h1>
       <p className="mt-1 mb-3 text-sm text-muted">Change the words, the method, or the pictures. The link and the comments stay.</p>
       <RecipeForm draft={draft} challengeOpen={false} editing />
+      <div className="mt-8 border-t border-line pt-6">
+        <p className="text-sm text-muted">Delete this recipe if you no longer want it in the kitchen.</p>
+        <div className="mt-3">
+          <DeleteContent kind="recipe" endpoint={`/api/recipes/${recipe.slug}`} afterHref={`/u/${recipe.author.username}`} />
+        </div>
+      </div>
     </div>
   );
 }

@@ -13,6 +13,10 @@ export function ensureSeeded() {
   return g.chefSeed;
 }
 
+export function resetSeedCache() {
+  g.chefSeed = undefined;
+}
+
 async function ensureOnboardingColumns() {
   await sql(`alter table users add column if not exists phone_hash text`);
   await sql(`alter table users add column if not exists onboarding_completed boolean not null default true`);

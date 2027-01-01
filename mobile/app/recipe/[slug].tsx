@@ -19,6 +19,7 @@ import { RemixAttribution, RemixButton, RemixList } from "../../src/remix";
 import { Linking } from "react-native";
 import { ReportLink, SafetyFooter } from "../../src/safety";
 import { useSession } from "../../src/session";
+import { DeleteContent } from "../../src/delete-content";
 
 export default function RecipeScreen() {
   const { colors } = useTheme();
@@ -171,6 +172,13 @@ export default function RecipeScreen() {
       </Pressable>
       {groceryNote ? <Text style={styles.meta}>{groceryNote}</Text> : null}
       {recipe.isAuthor ? <Button label="Edit recipe" tone="ghost" onPress={() => router.push(`/recipe/${recipe.slug}/edit`)} /> : null}
+      {recipe.isAuthor ? (
+        <DeleteContent
+          kind="recipe"
+          endpoint={`/api/mobile/recipes/${recipe.slug}`}
+          onDeleted={() => router.replace(`/user/${recipe.author.username}`)}
+        />
+      ) : null}
       <View style={styles.card}>
         <View style={styles.cardHead}>
           <List size={18} color={colors.accent} strokeWidth={1.8} />

@@ -11,6 +11,7 @@ import { useSession } from "../../src/session";
 import { useTheme, fonts } from "../../src/theme";
 import type { Slide } from "../../src/types";
 import { Avatar, Button, SlideView } from "../../src/ui";
+import { DeleteContent } from "../../src/delete-content";
 
 type Post = {
   id: string;
@@ -151,6 +152,13 @@ export default function PostScreen() {
         </Pressable>
         <SendButton targetType="post" targetId={post.id} />
       </View>
+      {post.isAuthor ? (
+        <DeleteContent
+          kind="post"
+          endpoint={`/api/mobile/posts/${post.id}`}
+          onDeleted={() => router.replace(`/user/${post.author.username}`)}
+        />
+      ) : null}
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Comments</Text>
         {post.comments.map((item) => (
