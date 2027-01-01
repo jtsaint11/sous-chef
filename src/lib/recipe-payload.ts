@@ -33,8 +33,14 @@ export function publicRecipe(recipe: VoiceDraft) {
       unit: cleanText(item.unit),
       name: cleanText(item.name),
       note: cleanText(item.note),
+      group: cleanText(item.group ?? ""),
     })),
-    steps: recipe.steps.map((step) => ({ body: cleanText(step.body), minutes: step.minutes })),
+    steps: recipe.steps.map((step) => ({
+      title: cleanText(step.title ?? ""),
+      body: cleanText(step.body),
+      minutes: step.minutes,
+      note: cleanText(step.note ?? ""),
+    })),
   };
 }
 

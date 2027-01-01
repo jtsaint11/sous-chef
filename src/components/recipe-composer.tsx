@@ -23,9 +23,9 @@ import { act } from "@/lib/client";
 import type { OrganizedRecipe } from "@/lib/dictate";
 
 type Difficulty = "easy" | "medium" | "chef";
-type IngredientRow = { id: string; amount: string; unit: string; name: string; note: string };
+type IngredientRow = { id: string; amount: string; unit: string; name: string; note: string; group: string };
 type StepMedia = { url: string; kind: "image" | "video"; focalX?: number; focalY?: number };
-type StepRow = { id: string; body: string; minutes: string; seconds: string; clips: StepMedia[] };
+type StepRow = { id: string; title: string; body: string; note: string; minutes: string; seconds: string; clips: StepMedia[] };
 
 export type RecipeDraft = {
   title: string;
@@ -36,8 +36,8 @@ export type RecipeDraft = {
   servings: number;
   difficulty?: Difficulty | null;
   tags: string;
-  ingredients: { amount: string; unit: string; name: string; note: string }[];
-  steps: { body: string; minutes: string; seconds: string; videoUrl?: string; clips?: StepMedia[] }[];
+  ingredients: { amount: string; unit: string; name: string; note: string; group?: string }[];
+  steps: { title?: string; body: string; note?: string; minutes: string; seconds: string; videoUrl?: string; clips?: StepMedia[] }[];
   forkedFromId: string | null;
   attribution: { username: string; title: string; slug: string } | null;
   media?: { url: string; kind: "image" | "video" }[];
@@ -239,16 +239,16 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
     if (!fresh && template.label !== "Blank") return;
     setIngredients(
       template.label === "Blank"
-        ? [{ id: nextId("ing"), amount: "", unit: "", name: "", note: "" }]
+        ? [{ id: nextId("ing"), amount: "", unit: "", name: "", note: "", group: "" }]
         : [
-            { id: nextId("ing"), amount: "2", unit: "tbsp", name: "Olive oil", note: "" },
-            { id: nextId("ing"), amount: "1", unit: "tsp", name: "Kosher salt", note: "" },
+            { id: nextId("ing"), amount: "2", unit: "tbsp", name: "Olive oil", note: "", group: "" },
+            { id: nextId("ing"), amount: "1", unit: "tsp", name: "Kosher salt", note: "", group: "" },
           ],
     );
     setSteps(
       template.steps.length
-        ? template.steps.map((step) => ({ id: nextId("step"), body: step.body, minutes: step.minutes, seconds: "", clips: [] }))
-        : [{ id: nextId("step"), body: "", minutes: "", seconds: "", clips: [] }],
+        ? template.steps.map((step) => ({ id: nextId("step"), title: "", body: step.body, note: "", minutes: step.minutes, seconds: "", clips: [] }))
+        : [{ id: nextId("step"), title: "", body: "", note: "", minutes: "", seconds: "", clips: [] }],
     );
   }
 
@@ -263,19 +263,19 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
   }
 
   function addCatalogIngredient(item: CatalogItem, focus: "row" | "quick" = "row") {
-    addIngredient({ amount: item.amount, unit: item.unit, name: item.name, note: item.note }, focus === "row");
+    addIngredient({ amount: item.amount, unit: item.unit, name: item.name, note: item.note, group: ingredients.at(-1)?.group ?? "" }, focus === "row");
     if (focus === "quick") focusQuick();
   }
 
   function commitIngredientQuery() {
     const typed = ingredientQuery.trim();
     if (!typed) {
-      addIngredient({ amount: "", unit: "", name: "", note: "" });
+      addIngredient({ amount: "", unit: "", name: "", note: "", group: ingredients.at(-1)?.group ?? "" });
       return;
     }
     const exact = searchCatalog(typed, 8).find((item) => item.name.toLowerCase() === typed.toLowerCase());
     if (exact) addCatalogIngredient(exact, "quick");
-    else addIngredient({ amount: "", unit: "", name: typed, note: "" }, false);
+    else addIngredient({ amount: "", unit: "", name: typed, note: "", group: ingredients.at(-1)?.group ?? "" }, false);
     setIngredientQuery("");
     focusQuick();
   }
@@ -289,7 +289,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
   }
 
   function addStep(partial: { body: string; minutes: string }, replaceBlank = true) {
-    const row = { id: nextId("step"), body: partial.body, minutes: partial.minutes, seconds: "", clips: [] };
+    const row = { id: nextId("step"), title: "", body: partial.body, note: "", minutes: partial.minutes, seconds: "", clips: [] };
     setSteps((list) => {
       const onlyBlank = replaceBlank && list.length === 1 && !list[0].body;
       return onlyBlank ? [row] : [...list, row];
@@ -347,9 +347,9 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
     setServings(recipe.servings);
     if (nextDifficulty) setDifficulty(nextDifficulty);
     if (recipe.tags.length) setTags(visibleRecipeTags(recipe.tags));
-    if (recipe.ingredients.length) setIngredients(recipe.ingredients.map((item) => ({ ...item, id: nextId("ing") })));
+    if (recipe.ingredients.length) setIngredients(recipe.ingredients.map((item) => ({ ...item, group: item.group ?? "", id: nextId("ing") })));
     if (recipe.steps.length) {
-      const rows = recipe.steps.map((step) => ({ id: nextId("step"), body: step.body, minutes: step.minutes, seconds: "", clips: [] }));
+      const rows = recipe.steps.map((step) => ({ id: nextId("step"), title: step.title ?? "", body: step.body, note: step.note ?? "", minutes: step.minutes, seconds: "", clips: [] }));
       setSteps(rows);
       setActiveStep(rows[0]?.id ?? null);
     }
@@ -412,9 +412,11 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
         tags: withQuickMealTag(tags, prep, cook).join(", "),
         tweaks: tweaks.join(", "),
         enterChallenge: challenge,
-        ingredients: namedIngredients.map(({ amount, unit, name, note }) => ({ amount, unit, name, note })),
+        ingredients: namedIngredients.map(({ amount, unit, name, note, group }) => ({ amount, unit, name, note, group })),
         steps: readySteps.map((step) => ({
+          title: step.title,
           body: step.body,
+          note: step.note,
           timerSeconds: timerSeconds(step),
           clips: step.clips.map((clip) => ({ ...clip, focalX: clampFocal(clip.focalX), focalY: clampFocal(clip.focalY) })),
           videoUrl: step.clips[0]?.url ?? "",
@@ -748,6 +750,9 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
         </div>
         {ingredients.map((item, index) => (
           <article key={item.id} data-row-kind="ingredient" data-row-id={item.id} className="rounded-[18px] bg-chip p-3">
+            {item.group && item.group !== ingredients[index - 1]?.group ? (
+              <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{item.group}</p>
+            ) : null}
             <div className="flex items-start gap-2">
               <DragHandle label="Reorder ingredient" kind="ingredient" id={item.id} onReorder={setIngredients} />
               <div className="min-w-0 flex-1 space-y-2">
@@ -797,7 +802,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
                         if (event.key !== "Enter" || !item.name.trim()) return;
                         event.preventDefault();
                         setMenu(null);
-                        addIngredient({ amount: "", unit: "", name: "", note: "" });
+                        addIngredient({ amount: "", unit: "", name: "", note: "", group: item.group });
                       }}
                     />
                     {menu === `name:${item.id}` && item.name.trim() ? (
@@ -829,6 +834,8 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
                     </div>
                   </Picker>
                 </div>
+                <input aria-label="Ingredient group" className="field" placeholder="Group, optional" value={item.group} onChange={(event) => patchIngredient(item.id, { group: event.target.value })} />
+                <input aria-label="Ingredient note" className="field" placeholder="Prep, dual unit, or note" value={item.note} onChange={(event) => patchIngredient(item.id, { note: event.target.value })} />
                 <div className="flex gap-2 text-xs font-semibold text-muted">
                   <button type="button" aria-label="Move ingredient up" disabled={index === 0} onClick={() => setIngredients((list) => move(list, index, index - 1))}>Up</button>
                   <button type="button" aria-label="Move ingredient down" disabled={index === ingredients.length - 1} onClick={() => setIngredients((list) => move(list, index, index + 1))}>Down</button>
@@ -841,7 +848,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
           </article>
         ))}
         </div>
-        <button type="button" className="flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3.5 text-base font-semibold text-white" onClick={() => addIngredient({ amount: "", unit: "", name: "", note: "" }, true, false)}>
+        <button type="button" className="flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3.5 text-base font-semibold text-white" onClick={() => addIngredient({ amount: "", unit: "", name: "", note: "", group: ingredients.at(-1)?.group ?? "" }, true, false)}>
           <PlusIcon size={22} /> Add Ingredient
         </button>
       </section>
@@ -864,6 +871,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
                   <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-terra text-xs font-semibold text-white">{index + 1}</span>
                   <p className="font-display text-xl">Step {index + 1}</p>
                 </div>
+                <input aria-label={`Step ${index + 1} title`} className="field mt-2" placeholder="Step title, optional" value={step.title} onChange={(event) => patchStep(step.id, { title: event.target.value })} />
                 <textarea
                   ref={(node) => {
                     stepRefs.current[step.id] = node;
@@ -874,6 +882,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
                   onFocus={() => setActiveStep(step.id)}
                   onChange={(event) => patchStep(step.id, { body: event.target.value })}
                 />
+                <input aria-label={`Step ${index + 1} note`} className="field mt-2" placeholder="Note, such as The Science" value={step.note} onChange={(event) => patchStep(step.id, { note: event.target.value })} />
                 {activeStep === step.id && namedIngredients.length ? (
                   <div className="mt-2 flex flex-wrap gap-1">
                     {namedIngredients.map((item) => (
@@ -941,7 +950,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
             {namedIngredients.map((item) => (
               <li key={item.id}>
                 <span className="font-semibold text-terra">{[item.amount, item.unit].filter(Boolean).join(" ") || "No amount"}</span>
-                {" "}{item.name}{item.note ? ` · ${item.note}` : ""}
+                {" "}{item.name}{item.note ? ` · ${item.note}` : ""}{item.group ? ` · ${item.group}` : ""}
               </li>
             ))}
           </ul>
@@ -1054,14 +1063,16 @@ function DragHandle<T extends { id: string }>({ label, kind, id, onReorder }: { 
 }
 
 function rowsFrom(items: RecipeDraft["ingredients"], prefix: string): IngredientRow[] {
-  const source = items.length ? items : [{ amount: "", unit: "", name: "", note: "" }];
-  return source.map((item, index) => ({ ...item, id: `${prefix}-${index + 1}` }));
+  const source = items.length ? items : [{ amount: "", unit: "", name: "", note: "", group: "" }];
+  return source.map((item, index) => ({ ...item, group: item.group ?? "", id: `${prefix}-${index + 1}` }));
 }
 
 function stepRowsFrom(items: RecipeDraft["steps"], prefix: string): StepRow[] {
-  const source = items.length ? items : [{ body: "", minutes: "", seconds: "" }];
+  const source = items.length ? items : [{ title: "", body: "", note: "", minutes: "", seconds: "" }];
   return source.map((item, index) => ({
+    title: item.title ?? "",
     body: item.body,
+    note: item.note ?? "",
     minutes: item.minutes,
     seconds: item.seconds,
     clips: item.clips?.length

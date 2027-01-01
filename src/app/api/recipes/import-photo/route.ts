@@ -50,7 +50,7 @@ async function readRecipePhoto(bytes: Uint8Array, mime: string) {
           content: [
             {
               type: "text",
-              text: "Read this cookbook, magazine, or handwritten recipe photo. Return only the recipe text: title, description, times, servings, ingredients, and steps. Do not add commentary.",
+              text: "Read this cookbook, magazine, or handwritten recipe photo. Return only the recipe text with the original line breaks. Keep the title, description, times, servings, ingredient section headings, dual units, prep notes, numbered step titles, temperatures, durations, and nested notes such as The Science. Do not summarize, omit lines, or add commentary.",
             },
             { type: "image_url", image_url: { url: `data:${mime};base64,${Buffer.from(image).toString("base64")}` } },
           ],

@@ -154,12 +154,13 @@ const UNCOUNTABLE = new Set([
   "flakes",
 ]);
 
-export function displayName(name: string, quantity: string) {
+export function displayName(name: string, quantity: string, unit = "") {
+  if (unit.trim()) return name;
   const parsed = parseAmount(quantity);
   const n = parsed.max ?? parsed.value;
   if (n == null || Math.abs(n - 1) < 0.02) return name;
   const trimmed = name.trim();
-  if (!trimmed || /s$/i.test(trimmed)) return trimmed;
+  if (!trimmed || /[)s]$/i.test(trimmed)) return trimmed;
   const last = trimmed.split(/\s+/).pop()?.toLowerCase() ?? "";
   if (/\b(black|white) pepper\b/i.test(trimmed)) return trimmed;
   if (UNCOUNTABLE.has(last) || UNCOUNTABLE.has(trimmed.toLowerCase())) return trimmed;
@@ -168,13 +169,35 @@ export function displayName(name: string, quantity: string) {
   return `${trimmed}s`;
 }
 
+export function scaleNote(note: string, scale: number) {
+  const trimmed = note.trim();
+  if (!trimmed || scale === 1) return trimmed;
+  return trimmed.replace(/(^|;\s*)(\d+(?:\.\d+)?|\d+\s*\/\s*\d+|[½¼¾⅓⅔⅛⅜⅝⅞⅙⅚]|\d+[½¼¾⅓⅔⅛⅜⅝⅞⅙⅚])(?=\s*(?:tsp|tbsp|cups?|oz|lbs?|g|kg|ml|l)\b)/gi, (_, prefix: string, amount: string) => `${prefix}${scaleAmount(amount, scale)}`);
+}
+
 export function scaleIngredient<T extends { amount: string; unit: string; name: string; note: string }>(item: T, scale: number): T {
   const amount = scale === 1 ? item.amount : scaleAmount(item.amount, scale);
-  return { ...item, amount, name: displayName(item.name, amount) };
+  return { ...item, amount, note: scaleNote(item.note, scale), name: displayName(item.name, amount, item.unit) };
 }
 
 export function ingredientLine(item: { amount: string; unit: string; name: string; note?: string }) {
   const qty = [item.amount, item.unit].filter(Boolean).join(" ");
-  const note = item.note ? ` (${item.note})` : "";
-  return `${qty ? `${qty} ` : ""}${displayName(item.name, item.amount)}${note}`;
+  const parts = (item.note ?? "").split(";").map((part) => part.trim()).filter(Boolean);
+  const dual = parts[0] ?? "";
+  const looksDual = Boolean(dual && /^(?:\d|[½¼¾⅓⅔⅛⅜⅝⅞⅙⅚]|two |three |four )/i.test(dual) && /\b(tsp|tbsp|cups?|oz|lbs?|lb|g|kg|ml|l|cans?)\b/i.test(dual));
+  const rest = looksDual ? parts.slice(1).join("; ") : (item.note ?? "");
+  const dualText = looksDual ? ` (${dual})` : "";
+  const restText = rest ? (looksDual ? `, ${rest}` : ` (${rest})`) : "";
+  return `${qty}${dualText}${qty || dualText ? " " : ""}${displayName(item.name, item.amount, item.unit)}${restText}`.trim();
+}
+
+export function groupedIngredients<T extends { group?: string }>(items: T[]) {
+  const groups: { name: string; items: T[] }[] = [];
+  for (const item of items) {
+    const name = item.group?.trim() ?? "";
+    const last = groups[groups.length - 1];
+    if (!last || last.name !== name) groups.push({ name, items: [item] });
+    else last.items.push(item);
+  }
+  return groups;
 }

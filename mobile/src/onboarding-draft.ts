@@ -16,7 +16,7 @@ export function setOnboardingDraft(recipe: SpokenRecipe) {
     tags: recipe.tags.join(", "),
     ingredients: recipe.ingredients.length ? recipe.ingredients : emptyDraft().ingredients,
     steps: recipe.steps.length
-      ? recipe.steps.map((step) => ({ body: step.body, timerSeconds: step.minutes ? Number(step.minutes) * 60 : null, clips: [] }))
+      ? recipe.steps.map((step) => ({ title: step.title ?? "", body: step.body, note: step.note ?? "", timerSeconds: step.minutes ? Number(step.minutes) * 60 : null, clips: [] }))
       : emptyDraft().steps,
   };
 }

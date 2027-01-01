@@ -99,7 +99,7 @@ async function insertItem(
     recipeTitle?: string;
   },
 ) {
-  const name = input.name.trim().slice(0, 80);
+  const name = input.name.trim().slice(0, 160);
   if (name.length < 1) throw new HttpError(400, "Add an ingredient name.");
   const normalized = normalizeName(name) || name.toLowerCase();
   const quantity = input.quantity.trim().slice(0, 40);
@@ -117,7 +117,7 @@ async function insertItem(
       `update grocery_items
        set ingredient_name = $6, quantity = $2, unit = $3, checked = false, source_recipe_ids = $4::jsonb, source_recipe_titles = $5::jsonb, updated_at = now()
        where id = $1`,
-      [existing.id, mergedQty, nextUnit, JSON.stringify(sources.ids), JSON.stringify(sources.titles), displayName(existing.ingredientName, mergedQty)],
+      [existing.id, mergedQty, nextUnit, JSON.stringify(sources.ids), JSON.stringify(sources.titles), displayName(existing.ingredientName, mergedQty, nextUnit)],
     );
     return { merged: true as const, id: existing.id };
   }
@@ -127,7 +127,7 @@ async function insertItem(
     `insert into grocery_items
       (id, user_id, ingredient_name, normalized_name, quantity, unit, aisle, checked, source_recipe_ids, source_recipe_titles)
      values ($1,$2,$3,$4,$5,$6,$7,false,$8::jsonb,$9::jsonb)`,
-    [id, input.userId, displayName(name, quantity), normalized, quantity, unit, classifyAisle(name), JSON.stringify(sources.ids), JSON.stringify(sources.titles)],
+    [id, input.userId, displayName(name, quantity, unit), normalized, quantity, unit, classifyAisle(name), JSON.stringify(sources.ids), JSON.stringify(sources.titles)],
   );
   return { merged: false as const, id };
 }
@@ -192,7 +192,7 @@ export async function patchGroceryItem(user: SessionUser, id: string, body: Reco
     body.ingredientName != null || body.name != null
       ? String(body.ingredientName ?? body.name)
           .trim()
-          .slice(0, 80)
+          .slice(0, 160)
       : current.ingredientName;
   const quantity = body.quantity != null ? String(body.quantity).trim().slice(0, 40) : current.quantity;
   const unit = body.unit != null ? String(body.unit).trim().slice(0, 24) : current.unit;

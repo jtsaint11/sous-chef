@@ -11,7 +11,7 @@ import { StepClipReel } from "../../../src/step-clip";
 import { clipsOf, type Recipe } from "../../../src/types";
 import { prefetchClip, prefetchRecipeClips } from "../../../src/video-cache";
 import { ServingsScale } from "../../../src/servings-scale";
-import { clampScale, ingredientLine, scaleIngredient } from "../../../src/quantity";
+import { clampScale, groupedIngredients, ingredientLine, scaleIngredient } from "../../../src/quantity";
 import { CookedItPrompt } from "../../../src/cooked-it-prompt";
 
 export default function CookScreen() {
@@ -52,7 +52,8 @@ export default function CookScreen() {
 
   const steps = recipe?.steps ?? [];
   const last = steps.length;
-  const body = index === 0 ? "Ingredients" : index > last ? "Done" : steps[index - 1]?.body;
+  const current = index > 0 && index <= last ? steps[index - 1] : null;
+  const body = index === 0 ? "Ingredients" : index > last ? "Done" : current?.title || current?.body;
   const clips = index > 0 && index <= last ? clipsOf(steps[index - 1] ?? {}) : [];
   const hasMedia = clips.length > 0;
   const mediaHeight = Math.round(Math.min(height * 0.44, 400));
@@ -89,8 +90,13 @@ export default function CookScreen() {
                 <ServingsScale servings={recipe.servings} scale={scale} onChange={setScale} tone="cook" />
               </View>
             ) : null}
-            {recipe?.ingredients.map((item, itemIndex) => (
-              <Text key={itemIndex} style={styles.item}>{ingredientLine(scaleIngredient(item, scale))}</Text>
+            {groupedIngredients(recipe?.ingredients ?? []).map((group) => (
+              <View key={group.name || "ingredients"}>
+                {group.name ? <Text style={styles.kicker}>{group.name}</Text> : null}
+                {group.items.map((item, itemIndex) => (
+                  <Text key={`${item.name}-${itemIndex}`} style={styles.item}>{ingredientLine(scaleIngredient(item, scale))}</Text>
+                ))}
+              </View>
             ))}
           </>
         ) : (
@@ -106,6 +112,8 @@ export default function CookScreen() {
               <>
                 <Text style={[styles.kicker, hasMedia ? styles.kickerAfterMedia : null, !hasMedia ? styles.centerText : null]}>{finished ? "Finished" : `Step ${index}`}</Text>
                 <Text style={[styles.title, !hasMedia ? styles.centerText : null]}>{body}</Text>
+                {current?.title && current.body && current.body !== current.title ? <Text style={[styles.item, !hasMedia ? styles.centerText : null]}>{current.body}</Text> : null}
+                {current?.note ? <Text style={[styles.item, !hasMedia ? styles.centerText : null]}>{current.note}</Text> : null}
               </>
             )}
           </>

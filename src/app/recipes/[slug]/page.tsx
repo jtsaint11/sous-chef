@@ -134,7 +134,9 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
                       {String(index + 1).padStart(2, "0")}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[17px] leading-[25px] text-ink">{step.body}</p>
+                      {step.title ? <p className="font-display text-2xl leading-tight">{step.title}</p> : null}
+                      <p className={`text-[17px] leading-[25px] text-ink ${step.title ? "mt-1.5" : ""}`}>{step.body}</p>
+                      {step.note ? <p className="mt-2 text-sm leading-relaxed text-muted">{step.note}</p> : null}
                       {step.timerSeconds ? <p className="nums mt-1.5 text-sm text-muted">Timer {clock(step.timerSeconds)}</p> : null}
                     </div>
                   </div>
