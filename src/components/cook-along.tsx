@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { act } from "@/lib/client";
-import { clock, ingredientLine } from "@/lib/format";
-import { clampScale, groupedIngredients, scaleIngredient } from "@/lib/quantity";
+import { clock } from "@/lib/format";
+import { tap } from "@/lib/haptics";
+import { clampScale, scaleIngredient } from "@/lib/quantity";
+import { CookIngredients } from "./cook-ingredients";
 import type { Ingredient, Step } from "@/lib/types";
 import { stepClips } from "@/lib/step-clips";
 import { StepClipReel } from "./step-clip";
@@ -192,7 +194,7 @@ export function CookAlong({
   return (
     <div className="fixed inset-0 z-[80] flex flex-col bg-[#121110] text-[#f6efe6]" onPointerDown={wake === "denied" ? armWake : undefined}>
       <header className="grid grid-cols-[5.5rem_minmax(0,1fr)_5.5rem] items-center px-4 pb-2 pt-4 sm:px-8">
-        <Link href={`/recipes/${slug}`} className="inline-flex min-h-[38px] w-fit items-center justify-self-start rounded-full border border-white/25 px-3.5 text-sm font-semibold text-[#f6efe6]">
+        <Link href={`/recipes/${slug}`} className="press inline-flex min-h-[38px] w-fit items-center justify-self-start rounded-full border border-white/25 px-3.5 text-sm font-semibold text-[#f6efe6]" onClick={() => tap(8)}>
           Exit
         </Link>
         <p className="truncate text-center font-display text-lg">{title}</p>
@@ -208,25 +210,11 @@ export function CookAlong({
       <main className={`flex min-h-0 flex-1 flex-col overflow-auto px-5 py-4 sm:px-16 sm:py-6 ${step && !hasMedia ? "justify-center" : "justify-start"}`}>
         {index === 0 ? (
           <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#E65F29]">Before you start</p>
-            <h1 className="mt-2 font-display text-4xl sm:text-6xl">Ingredients</h1>
+            <h1 className="font-display text-4xl sm:text-6xl">Ingredients</h1>
             <div className="mt-6 max-w-xl">
               <ServingsScale servings={servings} scale={scale} onChange={setScale} tone="cook" />
             </div>
-            <div className="mt-8 grid gap-6">
-              {groupedIngredients(scaled).map((group) => (
-                <div key={group.name || "ingredients"}>
-                  {group.name ? <p className="mb-3 text-sm font-semibold uppercase tracking-[0.18em] text-[#E65F29]">{group.name}</p> : null}
-                  <ul className="grid gap-3 sm:grid-cols-2">
-                    {group.items.map((item, i) => (
-                      <li key={`${item.name}-${i}`} className="text-xl leading-snug sm:text-2xl">
-                        {ingredientLine(item)}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
+            <CookIngredients items={scaled} />
           </div>
         ) : null}
         {step ? (
@@ -284,16 +272,20 @@ export function CookAlong({
       <footer className="grid grid-cols-2 gap-3 px-4 pb-6 pt-2 sm:px-8">
         <button
           type="button"
-          className="min-h-[52px] rounded-full border border-white/25 bg-white/[0.06] py-3 text-lg font-semibold text-[#f6efe6] disabled:opacity-40"
+          className="press min-h-[52px] rounded-full border border-white/25 bg-white/[0.06] py-3 text-lg font-semibold text-[#f6efe6] disabled:opacity-40"
           disabled={index === 0}
-          onClick={() => setIndex((value) => Math.max(0, value - 1))}
+          onClick={() => {
+            tap(8);
+            setIndex((value) => Math.max(0, value - 1));
+          }}
         >
           Back
         </button>
         <button
           type="button"
-          className="min-h-[52px] rounded-full bg-[#E65F29] py-3 text-lg font-semibold text-white disabled:opacity-40"
+          className="press min-h-[52px] rounded-full bg-[#E65F29] py-3 text-lg font-semibold text-white disabled:opacity-40"
           onClick={() => {
+            tap(10);
             if (index >= last) {
               router.replace(`/recipes/${slug}`);
               return;

@@ -32,7 +32,6 @@ export default function MyRecipesScreen() {
       {recipes && recipes.length === 0 ? (
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>No recipes yet</Text>
-          <Text style={styles.meta}>The recipes you publish land here, newest first.</Text>
           <Button label="Create your first recipe" onPress={() => router.push("/(tabs)/create")} />
         </View>
       ) : (

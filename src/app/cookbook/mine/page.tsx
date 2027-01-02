@@ -31,7 +31,6 @@ async function Mine() {
       {recipes.length === 0 ? (
         <div className="mt-8">
           <p className="font-display text-2xl">No recipes yet</p>
-          <p className="mt-2 text-sm text-muted">The recipes you publish land here, newest first.</p>
           <Link href="/recipes/new" className="btn btn-primary mt-4 inline-flex">Create your first recipe</Link>
         </div>
       ) : (

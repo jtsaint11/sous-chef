@@ -3,6 +3,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "./api";
 import { useTheme, fonts } from "./theme";
 import { Button } from "./ui";
+import { hapticLight, hapticWarning } from "./haptics";
 
 export function DeleteContent({
   kind,
@@ -48,6 +49,7 @@ export function DeleteContent({
     setError("");
     try {
       await api(endpoint, { method: "DELETE" });
+      hapticWarning();
       setOpen(false);
       onDeleted();
     } catch (err) {
@@ -60,7 +62,7 @@ export function DeleteContent({
   return (
     <View>
       {hideTrigger ? null : (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${noun}`} onPress={() => setOpen(true)} style={styles.trigger}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${noun}`} onPress={() => { hapticWarning(); setOpen(true); }} style={styles.trigger}>
           <Text style={styles.triggerText}>Delete</Text>
         </Pressable>
       )}

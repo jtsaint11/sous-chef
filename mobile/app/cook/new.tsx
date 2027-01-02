@@ -65,7 +65,7 @@ export default function PlateScreen() {
       <BackButton />
       <Text style={styles.kicker}>The plate</Text>
       <Text style={styles.title}>I cooked this</Text>
-      <Text style={styles.body}>{title || slug ? `Linked to ${title || slug.replace(/-/g, " ")}.` : "A photo of your version, linked back to the recipe."}</Text>
+      {title || slug ? <Text style={styles.body}>{`Linked to ${title || slug.replace(/-/g, " ")}.`}</Text> : null}
       <Pressable style={styles.photo} onPress={() => void pick()}>
         {uri ? <Image source={{ uri }} style={styles.photoImage} contentFit="cover" /> : <Text style={styles.photoLabel}>Add a photo</Text>}
       </Pressable>

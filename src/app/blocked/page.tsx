@@ -23,8 +23,7 @@ async function Blocked() {
   return (
     <div className="mx-auto max-w-xl">
       <h1 className="font-display text-5xl">Blocked cooks</h1>
-      <p className="mt-2 text-muted">Their recipes and plates stay out of your feed until you unblock them.</p>
-      {people.length === 0 ? <p className="mt-8 text-muted">You haven&apos;t blocked anyone.</p> : null}
+      {people.length === 0 ? <p className="mt-8 font-display text-2xl">You haven&apos;t blocked anyone.</p> : null}
       <ul className="mt-6 space-y-3">
         {people.map((person) => (
           <li key={person.username} className="flex items-center justify-between gap-3 rounded-3xl bg-paper p-3">

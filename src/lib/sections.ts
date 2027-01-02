@@ -1,7 +1,5 @@
 export type MainSection = "home" | "discovery" | "create" | "cookbook" | "grocery" | "profile";
 
-const ORDER: MainSection[] = ["home", "discovery", "create", "cookbook", "grocery", "profile"];
-
 export function mainSection(path: string, profilePath: string | null): MainSection | null {
   if (path === "/") return "home";
   if (path === "/explore" || path.startsWith("/explore/") || path === "/search" || path.startsWith("/search/")) return "discovery";
@@ -18,12 +16,4 @@ export function mainSection(path: string, profilePath: string | null): MainSecti
   }
   if (profilePath && (path === profilePath || path.startsWith(`${profilePath}/`) || path.startsWith(`${profilePath}?`))) return "profile";
   return null;
-}
-
-export function sectionIndex(section: MainSection) {
-  return ORDER.indexOf(section);
-}
-
-export function prefersReducedMotion() {
-  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }

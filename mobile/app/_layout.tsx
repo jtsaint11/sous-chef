@@ -6,14 +6,12 @@ import { useEffect } from "react";
 import { StatusBar as RNStatusBar } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SessionProvider } from "../src/session";
-import { useReduceMotion } from "../src/reduce-motion";
 import { ThemeProvider, useTheme } from "../src/theme";
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 function ThemedStack() {
   const { colors, scheme } = useTheme();
-  const reduceMotion = useReduceMotion();
   const isDark = scheme === "dark";
   useEffect(() => {
     RNStatusBar.setBarStyle(isDark ? "light-content" : "dark-content", true);
@@ -21,7 +19,7 @@ function ThemedStack() {
   return (
     <>
       <StatusBar style={isDark ? "light" : "dark"} />
-      <Stack screenOptions={{ headerShown: false, statusBarStyle: isDark ? "light" : "dark", contentStyle: { backgroundColor: colors.paper } }}>
+      <Stack screenOptions={{ headerShown: false, animation: "none", statusBarStyle: isDark ? "light" : "dark", contentStyle: { backgroundColor: colors.paper } }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="sign-in" />
           <Stack.Screen name="sign-up" />
@@ -41,7 +39,7 @@ function ThemedStack() {
           <Stack.Screen name="cook/new" />
           <Stack.Screen name="settings" />
           <Stack.Screen name="edit-profile" />
-          <Stack.Screen name="search" options={{ animation: reduceMotion ? "none" : "fade" }} />
+          <Stack.Screen name="search" options={{ animation: "none" }} />
           <Stack.Screen name="notifications" />
           <Stack.Screen name="bites/new" options={{ presentation: "fullScreenModal", statusBarStyle: "light" }} />
           <Stack.Screen name="bites/[username]" options={{ presentation: "fullScreenModal", statusBarStyle: "light" }} />

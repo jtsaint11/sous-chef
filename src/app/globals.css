@@ -77,42 +77,6 @@ body {
   min-width: 0;
 }
 
-.section-stage.is-entering {
-  animation-duration: 180ms;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  animation-fill-mode: both;
-}
-
-.section-stage.is-entering-a {
-  animation-name: section-settle-a;
-}
-
-.section-stage.is-entering-b {
-  animation-name: section-settle-b;
-}
-
-@keyframes section-settle-a {
-  from {
-    opacity: 0.58;
-    transform: translate3d(calc(var(--section-dir, 0) * 8px), 5px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes section-settle-b {
-  from {
-    opacity: 0.58;
-    transform: translate3d(calc(var(--section-dir, 0) * 8px), 5px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
 .feed-tabs {
   display: grid;
   grid-template-rows: 0fr;
@@ -234,7 +198,11 @@ h3,
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: -0.01em;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn:active {
+  transform: scale(0.97);
 }
 
 .btn:disabled {
@@ -537,5 +505,5 @@ html.dark ::selection {
 .no-scrollbar { scrollbar-width: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .tap, .tap:active, .press, .press:active, .skeleton, .drawer-in, .like-hat-pop svg, .like-hat-pop::after, .save-book-pop svg, .section-stage.is-entering, .nav-indicator, .nav-link, .feed-tabs { transition: none; transform: none; animation: none; }
+  .tap, .tap:active, .press, .press:active, .skeleton, .drawer-in, .like-hat-pop svg, .like-hat-pop::after, .save-book-pop svg, .nav-indicator, .nav-link, .feed-tabs { transition: none; transform: none; animation: none; }
 }

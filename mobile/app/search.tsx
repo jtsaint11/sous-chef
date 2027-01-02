@@ -101,7 +101,6 @@ export default function SearchScreen() {
     <ScrollView style={styles.page} contentContainerStyle={[styles.content, { paddingTop: top }]}>
       <BackButton />
       <Text style={styles.title}>Search</Text>
-      <Text style={styles.kicker}>Find a plate, a cook, or tonight&apos;s craving.</Text>
       <View style={styles.searchRow}>
         <Search size={18} color={colors.muted} />
         <TextInput

@@ -26,8 +26,7 @@ async function Inbox() {
     <div className="mx-auto max-w-2xl">
       <MarkRead unread={unread} />
       <h1 className="font-display text-5xl">Notifications</h1>
-      <p className="mt-2 text-muted">Likes, comments, follows, cooks of your recipes, remixes, and recipes people send you.</p>
-      {items.length === 0 ? <p className="mt-8 text-muted">Nothing yet. Cook something worth a ping.</p> : null}
+      {items.length === 0 ? <p className="mt-8 font-display text-2xl">Nothing yet</p> : null}
       <ul className="mt-6 space-y-2">
         {items.map((item) => (
           <li key={item.id}>

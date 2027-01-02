@@ -11,8 +11,10 @@ import { StepClipReel } from "../../../src/step-clip";
 import { clipsOf, type Recipe } from "../../../src/types";
 import { prefetchClip, prefetchRecipeClips } from "../../../src/video-cache";
 import { ServingsScale } from "../../../src/servings-scale";
-import { clampScale, groupedIngredients, ingredientLine, scaleIngredient } from "../../../src/quantity";
+import { clampScale } from "../../../src/quantity";
 import { CookedItPrompt } from "../../../src/cooked-it-prompt";
+import { CookIngredients } from "../../../src/cook-ingredients";
+import { hapticLight, hapticSuccess } from "../../../src/haptics";
 
 export default function CookScreen() {
   const { colors } = useTheme();
@@ -83,21 +85,13 @@ export default function CookScreen() {
         {error ? <Text style={styles.item}>{error}</Text> : null}
         {index === 0 ? (
           <>
-            <Text style={styles.kicker}>Before you start</Text>
             <Text style={styles.title}>Ingredients</Text>
             {recipe ? (
               <View style={{ marginTop: 16 }}>
                 <ServingsScale servings={recipe.servings} scale={scale} onChange={setScale} tone="cook" />
               </View>
             ) : null}
-            {groupedIngredients(recipe?.ingredients ?? []).map((group) => (
-              <View key={group.name || "ingredients"}>
-                {group.name ? <Text style={styles.kicker}>{group.name}</Text> : null}
-                {group.items.map((item, itemIndex) => (
-                  <Text key={`${item.name}-${itemIndex}`} style={styles.item}>{ingredientLine(scaleIngredient(item, scale))}</Text>
-                ))}
-              </View>
-            ))}
+            <CookIngredients items={recipe?.ingredients ?? []} scale={scale} />
           </>
         ) : (
           <>
@@ -123,8 +117,11 @@ export default function CookScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Back"
-          onPress={() => setIndex((value) => Math.max(0, value - 1))}
-          style={[styles.navBtn, styles.navBack, index === 0 && styles.navDisabled]}
+          onPress={() => {
+            hapticLight();
+            setIndex((value) => Math.max(0, value - 1));
+          }}
+          style={({ pressed }) => [styles.navBtn, styles.navBack, index === 0 && styles.navDisabled, pressed && styles.navPressed]}
           disabled={index === 0}
         >
           <Text style={styles.navBackText}>Back</Text>
@@ -133,20 +130,23 @@ export default function CookScreen() {
           accessibilityRole="button"
           accessibilityLabel={finished ? "Done" : "Next"}
           onPress={() => {
+            hapticLight();
             if (finished) {
               if (recipe) {
                 void api("/api/mobile/cook-event", { method: "POST", body: JSON.stringify({ recipeId: recipe.id, phase: "complete", source: "cook_mode" }) }).catch(() => undefined);
               }
+              hapticSuccess();
               router.back();
               return;
             }
             const next = Math.min(last + 1, index + 1);
             if (next > last && recipe) {
+              hapticSuccess();
               void api("/api/mobile/cook-event", { method: "POST", body: JSON.stringify({ recipeId: recipe.id, phase: "complete", source: "cook_mode" }) }).catch(() => undefined);
             }
             setIndex((value) => Math.min(last + 1, value + 1));
           }}
-          style={[styles.navBtn, styles.navNext]}
+          style={({ pressed }) => [styles.navBtn, styles.navNext, pressed && styles.navPressed]}
         >
           <Text style={styles.navNextText}>{finished ? "Done" : "Next"}</Text>
         </Pressable>
@@ -179,6 +179,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   navBack: { borderWidth: 1, borderColor: "rgba(246,239,230,0.28)", backgroundColor: "rgba(255,255,255,0.06)" },
   navNext: { backgroundColor: "#E65F29" },
   navDisabled: { opacity: 0.4 },
+  navPressed: { transform: [{ scale: 0.97 }] },
   navBackText: { color: "#f6efe6", fontWeight: "700", fontSize: 17 },
   navNextText: { color: "#fff", fontWeight: "700", fontSize: 17 },
   });

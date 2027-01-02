@@ -12,13 +12,14 @@ export function ProfileLibrary({
   recipes,
   saved = [],
   own = false,
-  name,
+  name: _name,
 }: {
   recipes: RecipeCard[];
   saved?: SavedCard[];
   own?: boolean;
   name: string;
 }) {
+  void _name;
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   const router = useRouter();
@@ -41,10 +42,10 @@ export function ProfileLibrary({
 
   const empty =
     tab === "remixes"
-      ? { title: "No remixes yet", body: own ? "Open a recipe you love and make it yours." : `${name} hasn't remixed a recipe yet.` }
+      ? { title: "No remixes yet" }
       : tab === "saved"
-          ? { title: "Nothing saved yet", body: "Save recipes you want to cook later." }
-          : { title: own ? "Your kitchen is waiting" : "No recipes yet", body: own ? "Share the first recipe from this kitchen." : `${name} hasn't published a recipe yet.` };
+          ? { title: "Nothing saved yet" }
+          : { title: own ? "Your kitchen is waiting" : "No recipes yet" };
 
   return (
     <View>
@@ -64,7 +65,6 @@ export function ProfileLibrary({
       ) : (
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>{empty.title}</Text>
-          <Text style={styles.emptyBody}>{empty.body}</Text>
           {own && tab === "recipes" ? (
             <Pressable style={styles.cta} onPress={() => router.push("/(tabs)/create")}>
               <Text style={styles.ctaText}>Share Your First Recipe</Text>

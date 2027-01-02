@@ -114,7 +114,6 @@ export default function CookbookScreen() {
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>Cookbook</Text>
-          <Text style={styles.kicker}>Saved plates, filed like a private kitchen magazine.</Text>
         </View>
         <Text style={styles.count}>{saved.length} saved</Text>
       </View>
@@ -206,9 +205,6 @@ export default function CookbookScreen() {
             <OpenBookIcon color={colors.accent} size={24} />
           </View>
           <Text style={styles.emptyTitle}>{saved.length ? "Nothing in this view" : "Your cookbook is waiting"}</Text>
-          <Text style={styles.kicker}>
-            {saved.length ? "Try another filter, or browse Discovery for a plate worth saving." : "Save a dish from Discovery and it lands here, ready to cook."}
-          </Text>
           <Button label="Explore Discovery" onPress={() => router.push("/search")} />
         </View>
       ) : (

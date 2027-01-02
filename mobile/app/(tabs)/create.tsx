@@ -34,7 +34,7 @@ export default function CreateScreen() {
           method: "POST",
           body: JSON.stringify(recipePayload(draft)),
         });
-        router.push(`/recipe/${result.slug}`);
+        router.replace(`/recipe/${result.slug}?from=publish`);
       }}
     />
   );

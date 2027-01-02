@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
 import { Pressable, StyleSheet, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { hapticSelect } from "./haptics";
 import { useTheme } from "./theme";
 
 export function useScreenTop(extra = 16) {
@@ -29,7 +30,11 @@ export function BackButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={10}
-      onPress={onPress ?? (() => router.back())}
+      onPress={() => {
+        hapticSelect();
+        if (onPress) onPress();
+        else router.back();
+      }}
       style={({ pressed }) => [styles.button, flush && styles.flush, cook && styles.cook, pressed && (cook ? styles.cookPressed : styles.pressed)]}
     >
       <ChevronLeft size={18} color={cook ? "#f6efe6" : colors.ink} strokeWidth={1.8} />

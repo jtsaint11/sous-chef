@@ -3,22 +3,17 @@ import { Home, MessageCircle, Plus, User } from "lucide-react-native";
 import { requestHomeRefresh } from "../../src/home-refresh";
 import { OpenBookIcon } from "../../src/save-book";
 import { ENABLE_MESSAGES } from "../../src/flags";
-import { useReduceMotion } from "../../src/reduce-motion";
 import { PassataTabBar } from "../../src/tab-bar";
-import { forFadeLift, tabTransitionSpec } from "../../src/tab-transition";
 import { useTheme } from "../../src/theme";
 
 export default function TabsLayout() {
   const { colors } = useTheme();
-  const reduceMotion = useReduceMotion();
   return (
     <Tabs
       tabBar={(props) => <PassataTabBar {...props} />}
       screenOptions={{
         headerShown: false,
-        animation: reduceMotion ? "none" : "fade",
-        sceneStyleInterpolator: reduceMotion ? undefined : forFadeLift,
-        transitionSpec: reduceMotion ? undefined : tabTransitionSpec,
+        animation: "none",
         sceneStyle: { backgroundColor: colors.paper },
         tabBarActiveTintColor: colors.ink,
         tabBarInactiveTintColor: colors.muted,

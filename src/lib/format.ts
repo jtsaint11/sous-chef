@@ -40,6 +40,16 @@ export function roleLabel(role: "chef" | "home_cook") {
   return role === "chef" ? "Chef" : "Home cook";
 }
 
+export function ingredientParts(item: { amount: string; unit: string; name: string; note: string }) {
+  const qty = [item.amount, item.unit].filter(Boolean).join(" ");
+  const parts = item.note.split(";").map((part) => part.trim()).filter(Boolean);
+  const dual = parts[0] ?? "";
+  const looksDual = Boolean(dual && /^(?:\d|[½¼¾⅓⅔⅛⅜⅝⅞⅙⅚]|two |three |four )/i.test(dual) && /\b(tsp|tbsp|cups?|oz|lbs?|lb|g|kg|ml|l|cans?)\b/i.test(dual));
+  const rest = looksDual ? parts.slice(1).join("; ") : item.note.trim();
+  const note = [looksDual ? dual : "", rest].filter(Boolean).join(" · ");
+  return { qty, name: item.name, note };
+}
+
 export function ingredientLine(item: { amount: string; unit: string; name: string; note: string }) {
   const qty = [item.amount, item.unit].filter(Boolean).join(" ");
   const parts = item.note.split(";").map((part) => part.trim()).filter(Boolean);

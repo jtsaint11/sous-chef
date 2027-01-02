@@ -35,7 +35,6 @@ async function Home({ searchParams }: { searchParams: Promise<{ feed?: string }>
       {user ? null : (
         <section className="border-b border-line pb-4 pt-1">
           <h1 className="font-display text-[2.6rem] leading-[1.02] tracking-[-0.03em]">What got cooked.</h1>
-          <p className="mt-2 font-display text-lg italic text-muted">Step into a cook, then follow, remix, and keep a cookbook.</p>
           <div className="mt-4">
             <DemoGrid demos={demos} />
           </div>
@@ -55,7 +54,6 @@ async function Home({ searchParams }: { searchParams: Promise<{ feed?: string }>
       {following && items.length === 0 ? (
         <div className="border-b border-line py-8">
           <p className="font-display text-3xl">Nothing from the cooks you follow yet.</p>
-          <p className="mt-1 text-sm text-muted">Follow a cook and their plates land here.</p>
         </div>
       ) : null}
       <div className="px-0 pt-4">

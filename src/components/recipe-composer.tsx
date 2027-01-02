@@ -20,6 +20,7 @@ import { createPortal } from "react-dom";
 import { MediaPicker, type DraftSlide } from "@/components/media-picker";
 import { catalogByTab, CATALOG_TABS, searchCatalog, type CatalogItem } from "@/lib/catalog";
 import { act } from "@/lib/client";
+import { tap } from "@/lib/haptics";
 import type { OrganizedRecipe } from "@/lib/dictate";
 
 type Difficulty = "easy" | "medium" | "chef";
@@ -425,7 +426,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
         sourceCreatorName,
         sourcePlatform,
       })) as { slug?: string };
-      router.push(result.slug ? `/recipes/${result.slug}` : "/");
+      router.replace(result.slug ? `/recipes/${result.slug}?from=publish` : "/", { scroll: true });
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not publish that recipe.");
@@ -489,16 +490,16 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
         <SectionEyebrow icon={<MicIcon size={14} />} label="Quick Import" />
         <div className="rounded-[20px] bg-paper p-3">
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="inline-flex min-w-[9.5rem] flex-1 items-center justify-center gap-2 rounded-full bg-chip px-3 py-2.5 text-sm font-semibold" onClick={() => { setSpeakOpen(true); setNotesOpen(false); setSocialOpen(false); setPhotoOpen(false); }}>
+            <button type="button" className="press inline-flex min-h-11 min-w-[10.5rem] flex-1 items-center justify-center gap-2.5 whitespace-nowrap rounded-full bg-chip px-4 py-3 text-sm font-semibold leading-5" onClick={() => { tap(8); setSpeakOpen(true); setNotesOpen(false); setSocialOpen(false); setPhotoOpen(false); }}>
               <MicIcon size={16} /> Speak a Recipe
             </button>
-            <button type="button" className="inline-flex min-w-[9.5rem] flex-1 items-center justify-center gap-2 rounded-full bg-chip px-3 py-2.5 text-sm font-semibold" onClick={() => { setNotesOpen(true); setSpeakOpen(false); setSocialOpen(false); setPhotoOpen(false); }}>
+            <button type="button" className="press inline-flex min-h-11 min-w-[10.5rem] flex-1 items-center justify-center gap-2.5 whitespace-nowrap rounded-full bg-chip px-4 py-3 text-sm font-semibold leading-5" onClick={() => { tap(8); setNotesOpen(true); setSpeakOpen(false); setSocialOpen(false); setPhotoOpen(false); }}>
               Paste Notes
             </button>
-            <button type="button" className="inline-flex min-w-[9.5rem] flex-1 items-center justify-center gap-2 rounded-full bg-chip px-3 py-2.5 text-sm font-semibold" onClick={() => { setSocialOpen(true); setSpeakOpen(false); setNotesOpen(false); setPhotoOpen(false); }}>
+            <button type="button" className="press inline-flex min-h-11 min-w-[10.5rem] flex-1 items-center justify-center gap-2.5 whitespace-nowrap rounded-full bg-chip px-4 py-3 text-sm font-semibold leading-5" onClick={() => { tap(8); setSocialOpen(true); setSpeakOpen(false); setNotesOpen(false); setPhotoOpen(false); }}>
               <LinkIcon size={16} /> Paste a link
             </button>
-            <button type="button" className="inline-flex min-w-[9.5rem] flex-1 items-center justify-center gap-2 rounded-full bg-chip px-3 py-2.5 text-sm font-semibold" onClick={() => { setPhotoOpen(true); setSpeakOpen(false); setNotesOpen(false); setSocialOpen(false); }}>
+            <button type="button" className="press inline-flex min-h-11 min-w-[10.5rem] flex-1 items-center justify-center gap-2.5 whitespace-nowrap rounded-full bg-chip px-4 py-3 text-sm font-semibold leading-5" onClick={() => { tap(8); setPhotoOpen(true); setSpeakOpen(false); setNotesOpen(false); setSocialOpen(false); }}>
               Snap a photo
             </button>
           </div>
@@ -546,19 +547,11 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
         <SectionEyebrow icon={<PlayIcon size={14} />} label="Photos & Video" hint={slides.length ? `${slides.length} added` : "Cover first"} />
         <div className="rounded-[20px] bg-paper p-3">
           <MediaPicker slides={slides} onChange={setSlides} />
-          {photoOptional ? <p className="mt-2 text-sm text-muted">Private imports can save without a photo. A warm type cover is used until you add one.</p> : null}
         </div>
       </section>
 
       <section className="rounded-[20px] border border-line bg-paper px-4 py-3">
         <p className="text-sm font-semibold">{visibility === "private" ? "Private in your Cookbook" : "Public recipe"}</p>
-        <p className="mt-1 text-sm text-muted">
-          {originalRecipe
-            ? "Your original Reel or TikTok can publish as a public recipe."
-            : imported
-              ? "Imports default to private in your Cookbook. Only you can open this recipe until you share it."
-              : "Public recipes can appear on Home, Search, and your profile. Private recipes stay in your Cookbook."}
-        </p>
         <button type="button" className="btn btn-ghost mt-3" onClick={() => setVisibility((value) => (value === "private" ? "public" : "private"))}>
           {visibility === "private" ? "Make public" : "Keep private"}
         </button>

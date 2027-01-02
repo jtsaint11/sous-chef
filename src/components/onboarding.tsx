@@ -122,11 +122,11 @@ export function OnboardingFlow() {
         </section>
       ) : (
         <section>
-          <Header icon="book" title="Add your first recipe" subtitle="Paste a link, snap a photo, or start from scratch." />
+          <Header icon="book" title="Add your first recipe" />
           <div className="mt-8 grid gap-3">
-            <Choice title="Paste a link" subtitle="Instagram, TikTok, or any recipe site" onClick={() => void finish("/recipes/new?import=link")} />
-            <Choice title="Snap a photo" subtitle="Cookbook, magazine, or recipe card" onClick={() => void finish("/recipes/new?import=photo")} />
-            <Choice title="Write from scratch" subtitle="Manual entry" onClick={() => void finish("/recipes/new")} />
+            <Choice title="Paste a link" onClick={() => void finish("/recipes/new?import=link")} />
+            <Choice title="Snap a photo" onClick={() => void finish("/recipes/new?import=photo")} />
+            <Choice title="Write from scratch" onClick={() => void finish("/recipes/new")} />
           </div>
           <button type="button" className="mt-8 w-full text-center text-sm text-muted" onClick={() => void finish("/")}>Skip for now</button>
         </section>
@@ -147,15 +147,14 @@ function Header({ icon, title, subtitle }: { icon: "people" | "book"; title: str
   );
 }
 
-function Choice({ title, subtitle, onClick }: { title: string; subtitle: string; onClick: () => void }) {
+function Choice({ title, onClick }: { title: string; onClick: () => void }) {
   return (
-    <button type="button" className="flex w-full items-center gap-3 rounded-[22px] bg-chip px-4 py-4 text-left" onClick={onClick}>
+    <button type="button" className="press flex w-full items-center gap-3 rounded-[22px] bg-chip px-4 py-4 text-left" onClick={onClick}>
       <span className="grid h-11 w-11 place-items-center rounded-2xl bg-paper text-terra">
         <BookMark />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">{title}</span>
-        <span className="block text-sm text-muted">{subtitle}</span>
       </span>
       <span className="text-muted">›</span>
     </button>

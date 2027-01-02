@@ -17,6 +17,8 @@ import { ClaimForm } from "@/components/claim-form";
 import { RecipeByline } from "@/components/recipe-byline";
 import { RecipeOwnerMenu } from "@/components/recipe-owner-menu";
 import { RecipeTags } from "@/components/recipe-tags";
+import { BackLink } from "@/components/back-link";
+import { ScrollTop } from "@/components/scroll-top";
 import { getCurrentUser } from "@/lib/auth";
 import { cookedThisLabel } from "@/lib/cook-count";
 import { getChallenge, getRecipe } from "@/lib/data";
@@ -25,16 +27,29 @@ import type { LineageNode } from "@/lib/types";
 
 export const metadata = { title: "Recipe" };
 
-export default function Page({ params }: { params: Promise<{ slug: string }> }) {
+export default function Page({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ from?: string }>;
+}) {
   return (
     <Suspense fallback={<div className="h-[28rem] animate-pulse rounded-[1.75rem] bg-chip" />}>
-      <Recipe params={params} />
+      <Recipe params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
+async function Recipe({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ from?: string }>;
+}) {
   const { slug } = await params;
+  const { from } = await searchParams;
   const user = await getCurrentUser();
   const recipe = await getRecipe(slug, user);
   if (!recipe) notFound();
@@ -63,6 +78,12 @@ async function Recipe({ params }: { params: Promise<{ slug: string }> }) {
 
   return (
     <article className="mx-auto max-w-[640px]">
+      {from === "publish" ? (
+        <div className="mb-4">
+          <ScrollTop />
+          <BackLink href={user ? `/u/${user.username}` : "/"} label={user ? "Profile" : "Home"} />
+        </div>
+      ) : null}
       <header className="border-b pb-5" style={{ borderColor: "var(--hairline)" }}>
         <div className="flex items-start justify-between gap-3">
           <p className="pt-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">
@@ -229,7 +250,6 @@ function Lineage({ nodes, currentId }: { nodes: LineageNode[]; currentId: string
   return (
     <section className="mt-12">
       <h2 className="font-display text-3xl">Lineage</h2>
-      <p className="mt-1 text-sm text-muted">Original, then every remix that kept the method.</p>
       <ol className="relative mt-5 space-y-5 border-l border-line pl-6">
         {rows.map(({ node, depth }) => (
           <li key={node.id} className="relative">

@@ -13,6 +13,7 @@ import type { DraftSlide, Recipe } from "./types";
 import { clipsOf } from "./types";
 import { Button } from "./ui";
 import { MediaEditor, MediaReview, emptyMobileEdits, type MobileEdits } from "./media-editor";
+import { hapticLight } from "./haptics";
 import { DictateCard } from "./dictate";
 import { NotesCard } from "./notes-card";
 import { SocialCard } from "./social-card";
@@ -336,20 +337,20 @@ export function RecipeEditor({
           <SectionHead icon={<Mic size={14} color={colors.muted} />} label="Quick Import" />
           <View style={styles.panel}>
             <View style={[styles.row, { flexWrap: "wrap" }]}>
-              <Pressable onPress={() => { setSpeakOpen((value) => !value); setNotesOpen(false); setSocialOpen(false); setPhotoOpen(false); }} style={styles.importPill}>
-                <Mic size={14} color={colors.ink} />
-                <Text style={styles.importText}>Speak a Recipe</Text>
+              <Pressable onPress={() => { hapticLight(); setSpeakOpen((value) => !value); setNotesOpen(false); setSocialOpen(false); setPhotoOpen(false); }} style={({ pressed }) => [styles.importPill, pressed && styles.pressed]}>
+                <Mic size={15} color={colors.ink} />
+                <Text style={styles.importText} numberOfLines={1}>Speak a Recipe</Text>
               </Pressable>
-              <Pressable onPress={() => { setNotesOpen((value) => !value); setSpeakOpen(false); setSocialOpen(false); setPhotoOpen(false); }} style={styles.importPill}>
-                <ClipboardPaste size={14} color={colors.ink} />
-                <Text style={styles.importText}>Paste Notes</Text>
+              <Pressable onPress={() => { hapticLight(); setNotesOpen((value) => !value); setSpeakOpen(false); setSocialOpen(false); setPhotoOpen(false); }} style={({ pressed }) => [styles.importPill, pressed && styles.pressed]}>
+                <ClipboardPaste size={15} color={colors.ink} />
+                <Text style={styles.importText} numberOfLines={1}>Paste Notes</Text>
               </Pressable>
-              <Pressable onPress={() => { setSocialOpen((value) => !value); setSpeakOpen(false); setNotesOpen(false); setPhotoOpen(false); }} style={styles.importPill}>
-                <Link size={14} color={colors.ink} />
-                <Text style={styles.importText}>Paste a link</Text>
+              <Pressable onPress={() => { hapticLight(); setSocialOpen((value) => !value); setSpeakOpen(false); setNotesOpen(false); setPhotoOpen(false); }} style={({ pressed }) => [styles.importPill, pressed && styles.pressed]}>
+                <Link size={15} color={colors.ink} />
+                <Text style={styles.importText} numberOfLines={1}>Paste a link</Text>
               </Pressable>
-              <Pressable onPress={() => { setPhotoOpen((value) => !value); setSpeakOpen(false); setNotesOpen(false); setSocialOpen(false); }} style={styles.importPill}>
-                <Text style={styles.importText}>Snap a photo</Text>
+              <Pressable onPress={() => { hapticLight(); setPhotoOpen((value) => !value); setSpeakOpen(false); setNotesOpen(false); setSocialOpen(false); }} style={({ pressed }) => [styles.importPill, pressed && styles.pressed]}>
+                <Text style={styles.importText} numberOfLines={1}>Snap a photo</Text>
               </Pressable>
             </View>
             {speakOpen ? <DictateCard onOrganize={(recipe) => applyRecipe(recipe)} /> : null}
@@ -695,8 +696,9 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   railFill: { height: 3, backgroundColor: colors.accent },
   navText: { color: colors.muted, fontWeight: "700", fontSize: 12 },
   navTextOn: { color: colors.ink },
-  importPill: { flexGrow: 1, flexBasis: "30%", borderRadius: 999, backgroundColor: colors.chip, alignItems: "center", justifyContent: "center", paddingVertical: 10, paddingHorizontal: 8, flexDirection: "row", gap: 6 },
-  importText: { color: colors.ink, fontWeight: "700", fontSize: 13 },
+  importPill: { flexGrow: 1, flexBasis: "46%", minHeight: 46, borderRadius: 999, backgroundColor: colors.chip, alignItems: "center", justifyContent: "center", paddingVertical: 12, paddingHorizontal: 16, flexDirection: "row", gap: 8 },
+  importText: { color: colors.ink, fontWeight: "700", fontSize: 14, lineHeight: 18 },
+  pressed: { transform: [{ scale: 0.97 }] },
   mediaAdd: { borderRadius: 18, backgroundColor: colors.chip, alignItems: "center", paddingVertical: 16 },
   mediaAddText: { color: colors.ink, fontWeight: "700" },
   titleInput: { fontFamily: fonts.display, fontSize: 32, color: colors.ink, paddingVertical: 4 },

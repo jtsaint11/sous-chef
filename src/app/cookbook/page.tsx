@@ -31,7 +31,6 @@ async function Cookbook() {
       <div className="flex items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-4xl tracking-[-0.03em]">Cookbook</h1>
-          <p className="mt-1 font-display text-lg italic text-muted">Saved plates, filed like a private kitchen magazine.</p>
         </div>
         <p className="nums shrink-0 text-sm text-muted">{saved.length} saved</p>
       </div>

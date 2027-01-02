@@ -86,7 +86,6 @@ export function GroceryBoard({ initial }: { initial: GroceryList }) {
     <div className="mx-auto max-w-[640px] pb-4">
       <div>
         <h1 className="font-display text-4xl tracking-[-0.03em]">Cookbook</h1>
-        <p className="mt-1 font-display text-lg italic text-muted">Aisles first, recipes attached, nothing extra in the cart.</p>
         <div className="mt-4">
           <CookbookSwitch current="grocery" />
         </div>
@@ -131,7 +130,6 @@ export function GroceryBoard({ initial }: { initial: GroceryList }) {
             <GroceryIcon size={24} />
           </span>
           <p className="mt-4 font-display text-3xl tracking-[-0.03em]">The list is clear</p>
-          <p className="mx-auto mt-2 max-w-sm text-sm text-muted">Add a recipe from Cookbook or Discovery and the aisles fill themselves.</p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             <Link href="/cookbook" className="btn btn-primary">
               Open Cookbook
