@@ -1,9 +1,9 @@
 import { classifyAisle, AISLES, isAisle } from "./aisle";
 import { one, sql, transaction, type Querier } from "./db";
-import { getRecipe } from "./data";
 import { asFlag, asIso } from "./format";
 import type { GroceryItem, GroceryList } from "./grocery-types";
 import { HttpError } from "./http";
+import { recipeReadable } from "./visibility";
 import {
   clampScale,
   displayName,
@@ -132,18 +132,39 @@ async function insertItem(
   return { merged: false as const, id };
 }
 
-async function recipeById(id: string, user: SessionUser) {
-  const row = await one<{ slug: string }>(`select slug from recipes where id = $1`, [id]);
-  if (!row) return null;
-  return getRecipe(row.slug, user);
+async function recipeForGrocery(user: SessionUser, slug: string, recipeId: string) {
+  const row = slug
+    ? await one<Record<string, unknown>>(
+        `select r.id, r.slug, r.title, r.hidden from recipes r
+         where r.slug = $1 and ${recipeReadable("r", "$2")}`,
+        [slug, user.id],
+      )
+    : recipeId
+      ? await one<Record<string, unknown>>(
+          `select r.id, r.slug, r.title, r.hidden from recipes r
+           where r.id = $1 and ${recipeReadable("r", "$2")}`,
+          [recipeId, user.id],
+        )
+      : null;
+  if (!row || asFlag(row.hidden)) return null;
+  const ingredients = await sql<{ amount: string; unit: string; name: string }>(
+    `select amount, unit, name from ingredients where recipe_id = $1 order by position`,
+    [String(row.id)],
+  );
+  return {
+    id: String(row.id),
+    slug: String(row.slug),
+    title: String(row.title ?? "Recipe"),
+    ingredients,
+  };
 }
 
 export async function addRecipeToGrocery(user: SessionUser, body: Record<string, unknown>) {
   const slug = String(body.slug ?? body.recipeSlug ?? "").trim();
   const recipeId = String(body.recipeId ?? "").trim();
   const scale = clampScale(body.scale ?? 1);
-  const recipe = slug ? await getRecipe(slug, user) : recipeId ? await recipeById(recipeId, user) : null;
-  if (!recipe || recipe.hidden) throw new HttpError(404, "That recipe is gone.");
+  const recipe = await recipeForGrocery(user, slug, recipeId);
+  if (!recipe) throw new HttpError(404, "That recipe is gone.");
   let added = 0;
   let merged = 0;
   const list = await transaction(async (query) => {
