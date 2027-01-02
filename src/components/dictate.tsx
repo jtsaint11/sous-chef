@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import { MicIcon } from "@/components/icons";
-import { organizeSpeech, type OrganizedRecipe } from "@/lib/dictate";
+import { type OrganizedRecipe } from "@/lib/dictate";
+import { organizeNotes } from "@/lib/recipe-parse";
 
 export type VoiceSource = "ai" | "local";
 
@@ -116,11 +117,11 @@ export function DictatePanel({
         body: JSON.stringify({ transcript: spoken }),
       });
       const data = (await res.json()) as { recipe?: OrganizedRecipe & { difficulty?: "easy" | "medium" | "chef" }; source?: VoiceSource; error?: string };
-      const recipe = res.ok && data.recipe?.title ? data.recipe : organizeSpeech(spoken);
+      const recipe = res.ok && data.recipe?.title ? data.recipe : organizeNotes(spoken);
       const source = res.ok && data.source === "ai" ? "ai" : "local";
       onOrganize(recipe, source, source === "ai" ? data.recipe?.difficulty : undefined);
     } catch {
-      const recipe = organizeSpeech(spoken);
+      const recipe = organizeNotes(spoken);
       onOrganize(recipe, "local");
     } finally {
       setBusy(false);

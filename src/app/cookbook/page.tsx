@@ -42,7 +42,7 @@ async function Cookbook() {
           <CookingTonightCard dinner={plan.tonight} />
         </div>
       ) : (
-        <WeekInviteCard picked={plan.dinners.length} tonightTitle={null} />
+        <WeekInviteCard picked={(plan.meals ?? plan.dinners).length} tonightTitle={null} />
       )}
       <div className="mt-5">
         <CollectionGrid cards={cards} lead={<MyRecipesCard recipes={mine} />} />

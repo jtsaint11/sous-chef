@@ -34,7 +34,7 @@ export function CookedItPrompt({
     try {
       await api("/api/mobile/weekly-plan/cooked", {
         method: "POST",
-        body: JSON.stringify({ recipeId, dinnerId, source: "private" }),
+        body: JSON.stringify({ recipeId, dinnerId, mealId: dinnerId, source: "private" }),
       });
       setDone(true);
       onPrivate?.();

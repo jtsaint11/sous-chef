@@ -43,8 +43,6 @@ export type RecipeEditorValue = {
   sourceUrl: string;
   sourceCreatorName: string;
   sourcePlatform: string;
-  aiParsed: boolean;
-  quantitiesConfirmed: boolean;
 };
 
 export function draftFromRecipe(recipe: Recipe): RecipeEditorValue {
@@ -63,8 +61,6 @@ export function draftFromRecipe(recipe: Recipe): RecipeEditorValue {
     sourceUrl: recipe.sourceUrl ?? "",
     sourceCreatorName: recipe.sourceCreatorName ?? "",
     sourcePlatform: recipe.sourcePlatform ?? "",
-    aiParsed: false,
-    quantitiesConfirmed: true,
     ingredients: recipe.ingredients.length ? recipe.ingredients.map((item) => ({ ...item, group: item.group ?? "" })) : [{ amount: "", unit: "", name: "", note: "", group: "" }],
     steps: recipe.steps.length
       ? recipe.steps.map((step) => ({
@@ -101,8 +97,6 @@ export function emptyDraft(): RecipeEditorValue {
     sourceUrl: "",
     sourceCreatorName: "",
     sourcePlatform: "",
-    aiParsed: false,
-    quantitiesConfirmed: false,
   };
 }
 
@@ -126,8 +120,6 @@ export function recipePayload(draft: RecipeEditorValue) {
     sourceUrl: draft.sourceUrl,
     sourceCreatorName: draft.sourceCreatorName,
     sourcePlatform: draft.sourcePlatform,
-    aiParsed: draft.aiParsed,
-    quantitiesConfirmed: draft.quantitiesConfirmed,
   };
 }
 
@@ -206,8 +198,6 @@ export function RecipeEditor({
             clips: [],
           }))
         : value.steps,
-      aiParsed: true,
-      quantitiesConfirmed: false,
       imported: meta?.originalRecipe ? false : (meta?.imported ?? value.imported),
       originalRecipe: Boolean(meta?.originalRecipe),
       visibility: meta?.originalRecipe ? "public" : meta?.imported ? "private" : value.visibility,
@@ -293,10 +283,6 @@ export function RecipeEditor({
   }
 
   async function submit() {
-    if (value.aiParsed && !value.quantitiesConfirmed) {
-      setError("Confirm the quantities before saving.");
-      return;
-    }
     if (value.title.trim().length < 3 || namedCount < 1 || stepCount < 1) {
       setError("Add a title, at least one ingredient, and one step.");
       return;
@@ -591,27 +577,13 @@ export function RecipeEditor({
         <Text style={[styles.fieldLabel, { color: colors.ink }]}>{value.visibility === "private" ? "Private in your Cookbook" : "Public recipe"}</Text>
         <Text style={{ color: colors.muted, marginTop: 4 }}>
           {value.originalRecipe
-            ? "Your original Reel or TikTok can publish as a public recipe after you confirm the quantities."
+            ? "Your original Reel or TikTok can publish as a public recipe."
             : value.imported
               ? "Imports default to private in your Cookbook. Only you can open this recipe until you share it."
               : "Private recipes stay in your Cookbook and stay out of Home, Search, and profiles."}
         </Text>
         <Button label={value.visibility === "private" ? "Make public" : "Keep private"} tone="ghost" onPress={() => patch({ visibility: value.visibility === "private" ? "public" : "private" })} />
       </View>
-      {value.aiParsed ? (
-        <View style={styles.panel}>
-          <Text style={[styles.fieldLabel, { color: colors.ink }]}>Confirm quantities</Text>
-          <Text style={{ color: colors.muted, marginTop: 4 }}>Parsed recipes can mix up 1 tbsp and 1 tsp. Check every amount, unit, and food-safety step before saving.</Text>
-          {value.ingredients.filter((item) => item.name.trim()).map((item, index) => (
-            <Text key={`${item.name}-${index}`} style={{ color: colors.ink, marginTop: 6 }}>
-              {[item.amount, item.unit].filter(Boolean).join(" ") || "No amount"} {item.name}
-            </Text>
-          ))}
-          <Pressable onPress={() => patch({ quantitiesConfirmed: !value.quantitiesConfirmed })} style={{ marginTop: 10 }}>
-            <Text style={{ color: colors.ink, fontWeight: "700" }}>{value.quantitiesConfirmed ? "Checked the quantities" : "I've checked the quantities"}</Text>
-          </Pressable>
-        </View>
-      ) : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {review && !editing ? <MediaReview uri={review.uri} kind={review.kind} onCancel={() => { setReview(null); setQueue([]); }} onEdit={() => setEditing(review)} onUse={() => void uploadEdited(emptyMobileEdits())} /> : null}
       {editing ? <MediaEditor uri={editing.uri} kind={editing.kind} onCancel={() => setEditing(null)} onDone={(edits) => void uploadEdited(edits)} /> : null}

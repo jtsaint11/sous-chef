@@ -28,8 +28,9 @@ type Saved = {
 };
 type OwnRecipe = { id: string; slug: string; title: string; image: string; video: boolean };
 type WeekPreview = {
+  meals?: { id: string }[];
   dinners: { id: string }[];
-  tonight: { recipe: { title: string; slug: string }; servings: number } | null;
+  tonight: { title?: string; recipe: { title: string; slug: string } | null; servings: number } | null;
 };
 
 const PRESETS = [
@@ -118,14 +119,13 @@ export default function CookbookScreen() {
       </View>
       <CookbookTabs current="recipes" />
       <Pressable style={styles.weekCard} onPress={() => router.push("/cookbook/week")}>
-        <Text style={styles.weekKicker}>{week?.tonight ? "Cooking tonight" : "Sunday ritual"}</Text>
-        <Text style={styles.weekTitle}>{week?.tonight ? week.tonight.recipe.title : "Pick three dinners"}</Text>
+        <Text style={styles.weekTitle}>{week?.tonight ? week.tonight.title || week.tonight.recipe?.title : "This week"}</Text>
         <Text style={styles.weekBody}>
           {week?.tonight
-            ? "A planned dinner is waiting. Cook it, or mark it quietly when you are done."
-            : week?.dinners.length
-              ? `${week.dinners.length} ${week.dinners.length === 1 ? "dinner" : "dinners"} on this week's plan.`
-              : "Choose three plates from your cookbook and shop once."}
+            ? "Cooking today"
+            : (week?.meals ?? week?.dinners)?.length
+              ? `${(week?.meals ?? week?.dinners)?.length} ${(week?.meals ?? week?.dinners)?.length === 1 ? "meal" : "meals"} planned`
+              : "Plan meals"}
         </Text>
       </Pressable>
       {error ? <Text style={styles.error}>{error}</Text> : null}

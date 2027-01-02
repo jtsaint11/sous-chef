@@ -7,7 +7,7 @@ export function localTimezone() {
 }
 
 export function weekdayLabel(day: string | null) {
-  if (!day) return "This week";
+  if (!day) return "Anytime";
   const labels: Record<string, string> = {
     sun: "Sunday",
     mon: "Monday",
@@ -17,10 +17,10 @@ export function weekdayLabel(day: string | null) {
     fri: "Friday",
     sat: "Saturday",
   };
-  return labels[day] ?? "This week";
+  return labels[day] ?? "Anytime";
 }
 
 export function shortWeekday(day: string | null) {
-  if (!day) return "This week";
+  if (!day) return "Anytime";
   return day.slice(0, 1).toUpperCase() + day.slice(1);
 }

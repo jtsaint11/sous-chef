@@ -31,12 +31,20 @@ assert.equal(
   "Lemon pasta. Boil noodles.",
 );
 assert.equal(stripInstagramWrapper("Tomato &amp; basil"), "Tomato & basil");
+assert.equal(
+  stripInstagramWrapper('12 likes, 3 comments - chef on May 1, 2024: "Garlic shrimp.\n1 lb shrimp\n2 tbsp butter"'),
+  "Garlic shrimp.\n1 lb shrimp\n2 tbsp butter",
+);
 
 const igHtml = `<html><meta property="og:description" content="12 likes, 3 comments - chef on May 1, 2024: &quot;Garlic butter shrimp. 1 lb shrimp. Sear 3 minutes.&quot;" /></html>`;
 assert.match(captionFromHtml(igHtml, "instagram"), /Garlic butter shrimp/);
 
 const ttHtml = `<html><script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">{"item":{"desc":"Crispy potatoes\\n2 lb potatoes\\nRoast until golden."}}</script></html>`;
 assert.match(captionFromHtml(ttHtml, "tiktok"), /Crispy potatoes/);
+assert.match(captionFromHtml(ttHtml, "tiktok"), /2 lb potatoes/);
+
+const igJson = `<html><meta property="og:description" content="Short teaser..." /><script>{"edge_media_to_caption":{"edges":[{"node":{"text":"Weeknight chili\\n1 lb beef\\n1 onion\\nSimmer 30 minutes."}}]}}</script></html>`;
+assert.match(captionFromHtml(igJson, "instagram"), /1 lb beef/);
 
 assert.equal(looksLikeMissingRecipe("Comment RECIPE for the link in bio"), true);
 assert.equal(looksLikeMissingRecipe("How many frogs did you find? Check out the community today."), false);

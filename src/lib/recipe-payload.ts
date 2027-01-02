@@ -1,11 +1,11 @@
-import { organizeNotes } from "./recipe-parse";
+import { finalizeRecipe, organizeNotes } from "./recipe-parse";
 import { sourceFromUrl, type RecipeSource } from "./source";
 import { normalizeSourceUrl } from "./source-url";
 import { parseVoice, type VoiceDraft } from "./voice";
 
 export async function recipeFromText(text: string, link = "") {
   const parsed = await parseVoice(text);
-  const recipe = parsed.recipe.ingredients.length ? parsed.recipe : organizeNotes(text);
+  const recipe = finalizeRecipe(parsed.recipe.ingredients.length ? parsed.recipe : organizeNotes(text), text);
   if (recipe.ingredients.length < 1 || recipe.steps.length < 1) return null;
   const attribution: RecipeSource = link ? sourceFromUrl(link) : { sourceUrl: "", sourcePlatform: "", sourceCreatorName: "" };
   const canonical = link ? normalizeSourceUrl(link) : "";

@@ -211,8 +211,6 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
   const [ingredientQuery, setIngredientQuery] = useState("");
   const [pantryTab, setPantryTab] = useState<(typeof CATALOG_TABS)[number]["id"]>("popular");
   const [stepDraft, setStepDraft] = useState("");
-  const [aiParsed, setAiParsed] = useState(false);
-  const [quantitiesConfirmed, setQuantitiesConfirmed] = useState(false);
   const [imported, setImported] = useState(Boolean(draft.imported));
   const [originalRecipe, setOriginalRecipe] = useState(Boolean(draft.originalRecipe));
   const [visibility, setVisibility] = useState<"public" | "private">(draft.visibility ?? (draft.imported ? "private" : "public"));
@@ -357,8 +355,6 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
     const ingredientCount = recipe.ingredients.length;
     const stepCount = recipe.steps.length;
     setOrganized(`Organized: ${recipe.title || "recipe"}, ${ingredientCount} ingredients, ${stepCount} steps${source === "ai" ? "" : ""}`);
-    setAiParsed(true);
-    setQuantitiesConfirmed(false);
     setError("");
   }
 
@@ -380,7 +376,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
   const namedIngredients = ingredients.filter((item) => item.name.trim());
   const readySteps = steps.filter((step) => step.body.trim());
   const photoOptional = visibility === "private" || imported;
-  const ready = title.trim().length >= 3 && (slides.length > 0 || photoOptional) && namedIngredients.length > 0 && readySteps.length > 0 && (!aiParsed || quantitiesConfirmed);
+  const ready = title.trim().length >= 3 && (slides.length > 0 || photoOptional) && namedIngredients.length > 0 && readySteps.length > 0;
   const stepIndex = section === "basics" ? 0 : section === "ingredients" ? 1 : 2;
   const stepReady = [title.trim().length >= 3 || slides.length > 0, namedIngredients.length > 0, readySteps.length > 0];
   const publishLabel = pending ? "Saving…" : editing ? "Save Changes" : draft.forkedFromId ? "Publish Remix" : "Publish Recipe";
@@ -393,7 +389,7 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!ready) {
-      setError(aiParsed && !quantitiesConfirmed ? "Confirm the quantities before saving." : photoOptional ? "Add a title, at least one ingredient, and one step." : "Add a title, a cover, at least one ingredient, and one step.");
+      setError(photoOptional ? "Add a title, at least one ingredient, and one step." : "Add a title, a cover, at least one ingredient, and one step.");
       return;
     }
     setPending(true);
@@ -429,8 +425,6 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
         sourceUrl,
         sourceCreatorName,
         sourcePlatform,
-        aiParsed,
-        quantitiesConfirmed,
       })) as { slug?: string };
       router.replace(result.slug ? `/recipes/${result.slug}?from=publish` : "/", { scroll: true });
       router.refresh();
@@ -933,25 +927,6 @@ export function RecipeForm({ draft, challengeOpen, editing = false, initialImpor
           <PlusIcon size={22} /> Add Step
         </button>
       </section>
-
-      {aiParsed ? (
-        <section className="rounded-[20px] border border-line bg-paper px-4 py-4">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Confirm quantities</p>
-          <h2 className="mt-1 font-display text-2xl">Check the parsed amounts</h2>
-          <ul className="mt-3 space-y-1.5 text-sm">
-            {namedIngredients.map((item) => (
-              <li key={item.id}>
-                <span className="font-semibold text-terra">{[item.amount, item.unit].filter(Boolean).join(" ") || "No amount"}</span>
-                {" "}{item.name}{item.note ? ` · ${item.note}` : ""}{item.group ? ` · ${item.group}` : ""}
-              </li>
-            ))}
-          </ul>
-          <label className="mt-4 flex items-start gap-2 text-sm font-semibold">
-            <input type="checkbox" className="mt-1" checked={quantitiesConfirmed} onChange={(event) => setQuantitiesConfirmed(event.target.checked)} />
-            I&apos;ve checked the quantities
-          </label>
-        </section>
-      ) : null}
 
       <div className="h-16" aria-hidden />
       <div className="sticky -bottom-6 z-30 -mx-4 bg-bg px-4 py-2 after:absolute after:inset-x-0 after:top-full after:h-10 after:bg-bg md:bottom-0 md:mx-0 md:rounded-[22px] md:px-3 md:after:hidden relative">
