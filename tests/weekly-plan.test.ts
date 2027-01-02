@@ -61,6 +61,7 @@ after(async () => {
   await sql(`delete from weekly_plans where user_id = $1`, [user.id]).catch(() => undefined);
   await sql(`delete from grocery_items where user_id = $1`, [user.id]).catch(() => undefined);
   await sql(`delete from bookmarks where user_id = $1`, [user.id]).catch(() => undefined);
+  await sql(`delete from recipes where id in ('recipe_own_public', 'recipe_own_private')`).catch(() => undefined);
   await sql(`delete from users where id = $1`, [user.id]).catch(() => undefined);
   await closeDb();
   resetSeedCache();
@@ -186,5 +187,39 @@ describe("weekly meal planner", () => {
         return true;
       },
     );
+  });
+
+  test("adds picker recipes that are owned public, owned private, or saved, by id or slug", async () => {
+    await resetPlan();
+    await sql(
+      `insert into recipes (id, author_id, slug, title, description, cover_url, image_alt, visibility)
+       values
+         ('recipe_own_public', $1, 'own-public-pasta', 'Own Public Pasta', 'Weeknight pasta.', '/images/roast-chicken.jpg', 'Pasta', 'public'),
+         ('recipe_own_private', $1, 'own-private-stew', 'Own Private Stew', 'Family stew.', '/images/pepper-chicken.jpg', 'Stew', 'private')
+       on conflict (id) do nothing`,
+      [user.id],
+    );
+    await saveRecipe("recipe_gumbo");
+
+    const listed = await getWeeklyPlan(user, "America/New_York");
+    const ids = new Set(listed.candidates.map((candidate) => candidate.id));
+    assert.equal(ids.has("recipe_own_public"), true);
+    assert.equal(ids.has("recipe_own_private"), true);
+    assert.equal(ids.has("recipe_gumbo"), true);
+
+    let plan = await addMeal(user, { recipeId: "recipe_own_public", mealType: "dinner", weekday: "mon" }, "America/New_York");
+    plan = await addMeal(user, { recipeId: "own-private-stew", mealType: "lunch", weekday: "tue" }, "America/New_York");
+    plan = await addMeal(user, { slug: "ybor-shrimp-gumbo", mealType: "snack", weekday: "wed" }, "America/New_York");
+    plan = await addMeal(user, { recipe_id: "recipe_own_private", mealType: "breakfast", weekday: "thu" }, "America/New_York");
+
+    const titles = plan.meals.map((meal) => meal.title).sort();
+    assert.deepEqual(titles, ["Own Private Stew", "Own Private Stew", "Own Public Pasta", "Sunday Shrimp Gumbo"].sort());
+    assert.equal(plan.meals.find((meal) => meal.recipe?.id === "recipe_own_public")?.recipe?.slug, "own-public-pasta");
+    assert.equal(plan.meals.find((meal) => meal.weekday === "tue")?.recipe?.id, "recipe_own_private");
+    assert.equal(plan.meals.find((meal) => meal.recipe?.id === "recipe_gumbo")?.title, "Sunday Shrimp Gumbo");
+
+    const reloaded = await getWeeklyPlan(user, "America/New_York");
+    assert.equal(reloaded.meals.length, 4);
+    await sql(`delete from recipes where id in ('recipe_own_public', 'recipe_own_private')`);
   });
 });
