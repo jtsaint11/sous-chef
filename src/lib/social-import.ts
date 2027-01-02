@@ -81,7 +81,7 @@ export function decodeHtml(value: string) {
 }
 
 export function stripInstagramWrapper(value: string) {
-  const text = decodeHtml(value).replace(/\s+/g, " ").trim();
+  const text = decodeHtml(value).replace(/\r/g, "").replace(/[^\S\n]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
   const quoted = text.match(/likes?,\s*[\d,.]+[KMB]?\s+comments?\s+-\s+.+?:\s*[“"]([\s\S]+?)[”"]\s*$/i);
   if (quoted?.[1]) return quoted[1].trim();
   const plain = text.match(/likes?,\s*[\d,.]+[KMB]?\s+comments?\s+-\s+.+?:\s*([\s\S]+)$/i);
@@ -96,11 +96,19 @@ export function captionFromHtml(html: string, kind: SocialKind) {
     metaContent(html, "twitter:description"),
     jsonLdCaption(html),
     kind === "instagram" ? embedCaption(html) : "",
+    kind === "instagram" ? instagramJsonCaption(html) : "",
     kind === "tiktok" ? tiktokJsonCaption(html) : "",
   ]
-    .map((item) => (kind === "instagram" ? stripInstagramWrapper(item) : decodeHtml(item).trim()))
+    .map((item) => (kind === "instagram" ? stripInstagramWrapper(item) : decodeHtml(item).replace(/\r/g, "").trim()))
     .filter((item) => item.length >= 8);
-  return chunks.sort((a, b) => b.length - a.length)[0] ?? "";
+  return chunks.sort((a, b) => captionScore(b) - captionScore(a))[0] ?? "";
+}
+
+export function captionScore(text: string) {
+  const lines = text.split(/\n/).filter((line) => line.trim()).length;
+  const measures = (text.match(/\b\d+(?:[./]\d+)?\s*(?:cups?|tbsp|tsp|oz|lbs?|g|ml|cloves?)\b/gi) ?? []).length;
+  const truncated = /\.\.\.\s*$/.test(text) ? -80 : 0;
+  return text.length + lines * 48 + measures * 24 + truncated;
 }
 
 export function looksLikeMissingRecipe(caption: string) {
@@ -170,7 +178,32 @@ function jsonLdCaption(html: string) {
 
 function embedCaption(html: string) {
   const block = html.match(/class=["'][^"']*Caption[^"']*["'][^>]*>([\s\S]*?)<\/div>/i)?.[1] ?? "";
-  return block.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  return block
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|li)>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/[^\S\n]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function instagramJsonCaption(html: string) {
+  const patterns = [
+    /"caption"\s*:\s*\{\s*"text"\s*:\s*("(?:\\.|[^"\\])*")/,
+    /"edge_media_to_caption"\s*:\s*\{\s*"edges"\s*:\s*\[\s*\{\s*"node"\s*:\s*\{\s*"text"\s*:\s*("(?:\\.|[^"\\])*")/,
+    /"caption"\s*:\s*("(?:\\.|[^"\\])*")/,
+  ];
+  for (const pattern of patterns) {
+    const encoded = pattern.exec(html)?.[1];
+    if (!encoded) continue;
+    try {
+      const text = JSON.parse(encoded) as unknown;
+      if (typeof text === "string" && text.trim().length >= 8) return text;
+    } catch {
+      // Keep looking through the other caption shapes.
+    }
+  }
+  return "";
 }
 
 function tiktokJsonCaption(html: string) {
