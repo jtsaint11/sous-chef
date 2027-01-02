@@ -140,7 +140,15 @@ export default function WeekScreen() {
 
   async function send(path: string, init: RequestInit) {
     try {
-      const data = await api<Plan>(path, init);
+      let data: Plan;
+      try {
+        data = await api<Plan>(path, init);
+      } catch (err) {
+        const missingRoute = Boolean(err && typeof err === "object" && "missingRoute" in err && (err as { missingRoute?: boolean }).missingRoute);
+        const mealsPath = path.includes("/api/mobile/weekly-plan/meals") && !path.includes("/grocery");
+        if (!missingRoute || !mealsPath) throw err;
+        data = await api<Plan>(path.replace("/api/mobile/weekly-plan/meals", "/api/mobile/weekly-plan/dinners"), init);
+      }
       setPlan(data);
       setError("");
       await syncCookTonightReminders(data);
@@ -186,8 +194,10 @@ export default function WeekScreen() {
       setError("Name that custom meal type.");
       return;
     }
+    const selected = (plan?.candidates ?? []).find((candidate) => candidate.id === draft.recipeId || candidate.slug === draft.recipeId);
     const payload = {
       recipeId: draft.source === "recipe" ? draft.recipeId : null,
+      slug: draft.source === "recipe" ? selected?.slug : undefined,
       title: draft.source === "custom" ? draft.title : undefined,
       note: draft.note,
       weekday: draft.weekday === "anytime" ? null : draft.weekday,

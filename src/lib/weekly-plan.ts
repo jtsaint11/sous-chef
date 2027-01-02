@@ -221,15 +221,7 @@ export async function listPlanCandidates(user: SessionUser): Promise<PlanCandida
         (r.author_id = $1) as own
      from recipes r
      join users u on u.id = r.author_id
-     where ${recipeReadable("r", "$1")}
-       and coalesce(r.hidden, false) = false
-       and (
-         r.author_id = $1
-         or exists (
-           select 1 from bookmarks b
-           where b.user_id = $1 and b.target_type = 'recipe' and b.target_id = r.id
-         )
-       )
+     where ${cookbookRecipeSql("r", "$1")}
      order by own desc, r.title`,
     [user.id],
   );
@@ -245,18 +237,39 @@ export async function listPlanCandidates(user: SessionUser): Promise<PlanCandida
   }));
 }
 
-async function readableCandidate(user: SessionUser, recipeId: string) {
-  const row = await one<Record<string, unknown>>(
-    `select r.id, r.servings, r.title from recipes r
-     where r.id = $1 and ${recipeReadable("r", "$2")} and coalesce(r.hidden, false) = false
+function cookbookRecipeSql(alias: string, viewerParam: string) {
+  return `${recipeReadable(alias, viewerParam)}
+       and coalesce(${alias}.hidden, false) = false
        and (
-         r.author_id = $2
+         ${alias}.author_id = ${viewerParam}
          or exists (
            select 1 from bookmarks b
-           where b.user_id = $2 and b.target_type = 'recipe' and b.target_id = r.id
+           where b.user_id = ${viewerParam} and b.target_type = 'recipe' and b.target_id = ${alias}.id
          )
-       )`,
-    [recipeId, user.id],
+         or exists (
+           select 1 from collection_items i
+           join collections c on c.id = i.collection_id
+           where c.user_id = ${viewerParam} and i.target_type = 'recipe' and i.target_id = ${alias}.id
+         )
+       )`;
+}
+
+function recipeLookupKey(body: Record<string, unknown>) {
+  for (const raw of [body.recipeId, body.recipe_id, body.slug, body.recipeSlug]) {
+    if (raw == null) continue;
+    const value = String(raw).trim();
+    if (value) return value;
+  }
+  return "";
+}
+
+async function readableCandidate(user: SessionUser, recipeKey: string) {
+  const row = await one<Record<string, unknown>>(
+    `select r.id, r.servings, r.title from recipes r
+     where (r.id = $1 or r.slug = $1) and ${cookbookRecipeSql("r", "$2")}
+     order by case when r.id = $1 then 0 else 1 end
+     limit 1`,
+    [recipeKey, user.id],
   );
   if (!row) throw new HttpError(404, "Save that recipe to your cookbook first.");
   return { id: String(row.id), servings: Math.max(1, asNum(row.servings) || 4), title: String(row.title ?? "Recipe") };
@@ -328,14 +341,21 @@ type MealInput = {
 };
 
 async function parseMealInput(user: SessionUser, body: Record<string, unknown>, current?: PlannedMeal): Promise<MealInput> {
-  const recipeRaw = body.recipeId == null ? current?.recipe?.id ?? "" : String(body.recipeId).trim();
-  const wantsCustom = body.recipeId === null || body.recipeId === "" || (!recipeRaw && (body.title != null || body.customTitle != null || current?.recipe == null));
+  const recipeKeyPresent = "recipeId" in body || "recipe_id" in body || "slug" in body || "recipeSlug" in body;
+  const recipeRaw = recipeKeyPresent ? recipeLookupKey(body) : current?.recipe?.id ?? "";
+  const explicitEmptyRecipe =
+    (body.recipeId === null || body.recipeId === "") &&
+    (body.recipe_id == null || body.recipe_id === "") &&
+    (body.slug == null || body.slug === "") &&
+    (body.recipeSlug == null || body.recipeSlug === "");
+  const wantsCustom = explicitEmptyRecipe || (!recipeRaw && (body.title != null || body.customTitle != null || current?.recipe == null));
   let recipeId: string | null = recipeRaw || null;
   let customTitle = current?.recipe ? "" : current?.title ?? "";
   let servingsFallback = current?.servings ?? 4;
 
   if (recipeId && !wantsCustom) {
     const recipe = await readableCandidate(user, recipeId);
+    recipeId = recipe.id;
     servingsFallback = current?.recipe?.id === recipe.id ? current.servings : recipe.servings;
     customTitle = "";
   } else {

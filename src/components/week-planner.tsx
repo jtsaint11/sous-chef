@@ -51,11 +51,38 @@ const EMPTY_DRAFT: Draft = {
   customMealType: "",
 };
 
+class PlanRequestError extends Error {
+  status: number;
+  missingRoute: boolean;
+  constructor(message: string, status: number, missingRoute: boolean) {
+    super(message);
+    this.status = status;
+    this.missingRoute = missingRoute;
+  }
+}
+
 async function send(url: string, init: RequestInit) {
   const res = await fetch(url, init);
   const data = (await res.json().catch(() => ({}))) as WeeklyPlan & { error?: string; grocery?: { message?: string } };
-  if (!res.ok) throw new Error(data.error || "Could not update this week's plan.");
+  if (!res.ok) {
+    throw new PlanRequestError(data.error || "Could not update this week's plan.", res.status, res.status === 404 && !data.error);
+  }
   return data;
+}
+
+function dinnersFallbackUrl(url: string) {
+  return url.replace("/api/weekly-plan/meals", "/api/weekly-plan/dinners");
+}
+
+async function sendMeal(url: string, init: RequestInit) {
+  try {
+    return await send(url, init);
+  } catch (error) {
+    if (error instanceof PlanRequestError && error.missingRoute && url.includes("/api/weekly-plan/meals") && !url.includes("/grocery")) {
+      return send(dinnersFallbackUrl(url), init);
+    }
+    throw error;
+  }
 }
 
 function mealsOf(plan: WeeklyPlan) {
@@ -134,8 +161,10 @@ export function WeekPlanner({ initial }: { initial: WeeklyPlan }) {
   }
 
   async function saveDraft() {
+    const selected = plan.candidates.find((candidate) => candidate.id === draft.recipeId || candidate.slug === draft.recipeId);
     const payload = {
       recipeId: draft.source === "recipe" ? draft.recipeId : null,
+      slug: draft.source === "recipe" ? selected?.slug : undefined,
       title: draft.source === "custom" ? draft.title : undefined,
       note: draft.note,
       weekday: draft.weekday === "anytime" ? null : draft.weekday,
@@ -157,14 +186,14 @@ export function WeekPlanner({ initial }: { initial: WeeklyPlan }) {
     }
     const next = editingId
       ? await run(() =>
-          send(`/api/weekly-plan/meals/${editingId}?tz=${encodeURIComponent(tz)}`, {
+          sendMeal(`/api/weekly-plan/meals/${editingId}?tz=${encodeURIComponent(tz)}`, {
             method: "PATCH",
             headers: { "content-type": "application/json" },
             body: JSON.stringify(payload),
           }),
         )
       : await run(() =>
-          send(`/api/weekly-plan/meals?tz=${encodeURIComponent(tz)}`, {
+          sendMeal(`/api/weekly-plan/meals?tz=${encodeURIComponent(tz)}`, {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify(payload),
@@ -276,7 +305,7 @@ export function WeekPlanner({ initial }: { initial: WeeklyPlan }) {
                     onEdit={() => openEdit(meal)}
                     onPrompt={() => setPromptId(meal.id)}
                     onRemove={() =>
-                      void run(() => send(`/api/weekly-plan/meals/${meal.id}?tz=${encodeURIComponent(tz)}`, { method: "DELETE" }))
+                      void run(() => sendMeal(`/api/weekly-plan/meals/${meal.id}?tz=${encodeURIComponent(tz)}`, { method: "DELETE" }))
                     }
                     onGrocery={() =>
                       void run(async () => {
