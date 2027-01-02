@@ -147,7 +147,6 @@ export default function WeekScreen() {
       <CookbookTabs current="week" />
       <Text style={styles.kicker}>Sunday ritual</Text>
       <Text style={styles.sectionTitle}>Pick three dinners</Text>
-      <Text style={styles.sub}>A quiet plan for the week. Three plates, no more.</Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {note ? <Text style={styles.meta}>{note}</Text> : null}
 

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { CloseIcon } from "@/components/icons";
+import { tap } from "@/lib/haptics";
 
 export function DeleteContent({
   kind,
@@ -65,7 +66,10 @@ export function DeleteContent({
           type="button"
           className="text-sm font-semibold text-terra"
           data-testid={`delete-${kind}`}
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            tap(12);
+            setOpen(true);
+          }}
         >
           Delete
         </button>
@@ -84,7 +88,10 @@ export function DeleteContent({
               className="btn btn-primary"
               data-testid={`confirm-delete-${kind}`}
               disabled={pending}
-              onClick={() => void confirm()}
+              onClick={() => {
+                tap(16);
+                void confirm();
+              }}
             >
               {pending ? "Deleting…" : "Delete"}
             </button>

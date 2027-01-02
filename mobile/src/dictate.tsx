@@ -56,7 +56,6 @@ export function DictateCard({ onOrganize }: { onOrganize: (recipe: SpokenRecipe,
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>Speak a recipe</Text>
-          <Text style={styles.copy}>Talk through the dish. We will sort the ingredients and steps.</Text>
         </View>
       </Pressable>
       {open ? (

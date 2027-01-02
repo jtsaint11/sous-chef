@@ -21,9 +21,6 @@ export function AuthScreen({
         <h1 className="mt-7 font-display text-[2.05rem] leading-[1.08] tracking-[-0.03em] sm:mt-8 sm:text-[2.4rem]">
           {mode === "sign-in" ? "Welcome back" : "Pull up a chair"}
         </h1>
-        <p className="mt-2.5 font-display text-[1.0625rem] italic leading-relaxed text-muted sm:text-lg">
-          {mode === "sign-in" ? "Sign in to see what the table is cooking." : "Create an account and keep the recipes you cook."}
-        </p>
         <div className="mt-6 grid grid-cols-2 border-b border-line text-[0.9375rem] font-semibold">
           <Link href={`/sign-in?${nextQuery}`} className={`relative py-3 text-center ${mode === "sign-in" ? "text-ink" : "text-muted"}`}>
             Sign in

@@ -71,16 +71,16 @@ export function MediaEditor({
 
   return (
     <div className="fixed inset-0 z-[100] flex flex-col bg-[#121110] text-[#f6f3ee]">
-      <div className="flex items-center justify-between px-4 py-3">
-        <button type="button" className="text-sm font-semibold" onClick={onCancel}>Cancel</button>
+      <div className="flex items-center justify-between gap-3 bg-[#121110]/95 px-4 pb-3 pt-[max(1.15rem,calc(env(safe-area-inset-top)+0.7rem))] shadow-[0_10px_24px_rgba(0,0,0,0.28)] backdrop-blur-md">
+        <button type="button" className="press inline-flex min-h-10 min-w-[4.5rem] items-center justify-center rounded-full bg-white/12 px-3.5 text-sm font-semibold text-[#f6f3ee]" onClick={onCancel}>Cancel</button>
         {dirty ? (
-          <button type="button" className="text-sm font-semibold text-[#a8a097]" onClick={() => setEdits({ ...emptyEdits(), trimEnd: duration })}>
+          <button type="button" className="press inline-flex min-h-10 items-center justify-center rounded-full px-3 text-sm font-semibold text-[#a8a097]" onClick={() => setEdits({ ...emptyEdits(), trimEnd: duration })}>
             Reset
           </button>
         ) : (
           <span />
         )}
-        <button type="button" className="rounded-full bg-[#e65f29] px-4 py-1.5 text-sm font-semibold text-white" onClick={() => onDone(edits)}>Done</button>
+        <button type="button" className="press inline-flex min-h-10 min-w-[4.5rem] items-center justify-center rounded-full bg-[#e65f29] px-4 text-sm font-semibold text-white" onClick={() => onDone(edits)}>Done</button>
       </div>
       <div
         className="relative mx-auto flex min-h-0 w-full max-w-xl flex-1 items-center justify-center overflow-hidden bg-black"
@@ -263,10 +263,10 @@ export function MediaReview({
   }, [file]);
   return (
     <div className="fixed inset-0 z-[99] flex flex-col bg-[#121110] text-[#f6f3ee]">
-      <div className="flex items-center justify-between px-4 py-3">
-        <button type="button" className="text-sm font-semibold" onClick={onCancel}>Cancel</button>
+      <div className="flex items-center justify-between gap-3 bg-[#121110]/95 px-4 pb-3 pt-[max(1.15rem,calc(env(safe-area-inset-top)+0.7rem))] shadow-[0_10px_24px_rgba(0,0,0,0.28)] backdrop-blur-md">
+        <button type="button" className="press inline-flex min-h-10 min-w-[4.5rem] items-center justify-center rounded-full bg-white/12 px-3.5 text-sm font-semibold text-[#f6f3ee]" onClick={onCancel}>Cancel</button>
         <p className="font-display text-lg">{kind === "video" ? "Video" : "Photo"}</p>
-        <button type="button" className="text-sm font-semibold text-[#e65f29]" onClick={onUse}>Use</button>
+        <button type="button" className="press inline-flex min-h-10 min-w-[4.5rem] items-center justify-center rounded-full bg-[#e65f29] px-4 text-sm font-semibold text-white" onClick={onUse}>Use</button>
       </div>
       <div className="relative min-h-0 flex-1 bg-black">
         {url && kind === "video" ? <video src={url} className="h-full w-full object-contain" controls playsInline /> : null}
@@ -274,7 +274,7 @@ export function MediaReview({
           // eslint-disable-next-line @next/next/no-img-element
           <img src={url} alt="" className="h-full w-full object-contain" />
         ) : null}
-        <button type="button" className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-[#f6f3ee] px-5 py-2 text-sm font-semibold text-[#121110]" onClick={onEdit}>
+        <button type="button" className="press absolute bottom-4 left-1/2 min-h-10 -translate-x-1/2 rounded-full bg-[#f6f3ee] px-5 py-2 text-sm font-semibold text-[#121110]" onClick={onEdit}>
           Edit
         </button>
       </div>

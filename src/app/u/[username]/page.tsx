@@ -141,7 +141,6 @@ async function Profile({
                 <Grid
                   items={dishes.map((post) => ({ href: `/p/${post.id}`, image: post.image, alt: post.imageAlt, title: post.notes || "A cooked plate", video: looksLikeVideo(post.image) }))}
                   emptyTitle="No plates yet"
-                  emptyBody={profile.isSelf ? "Cook a recipe and the plate will live here." : `${profile.displayName} hasn't shared a cooked plate yet.`}
                 />
               ) : null}
               {tab === "recipes" ? (
@@ -157,7 +156,6 @@ async function Profile({
                     editHref: profile.isSelf ? `/recipes/${recipe.slug}/edit` : undefined,
                   }))}
                   emptyTitle={profile.isSelf ? "Your kitchen is waiting" : "No recipes yet"}
-                  emptyBody={profile.isSelf ? "Share the first recipe from this kitchen." : `${profile.displayName} hasn't published a recipe yet.`}
                   cta={profile.isSelf ? { href: "/recipes/new", label: "Share Your First Recipe" } : undefined}
                 />
               ) : null}
@@ -173,14 +171,12 @@ async function Profile({
                     editHref: profile.isSelf ? `/recipes/${recipe.slug}/edit` : undefined,
                   }))}
                   emptyTitle="No remixes yet"
-                  emptyBody={profile.isSelf ? "Open a recipe you love and make it yours." : `${profile.displayName} hasn't remixed a recipe yet.`}
                 />
               ) : null}
               {tab === "saved" ? (
                 <Grid
                   items={saved.map((item) => ({ href: item.href, image: item.image, alt: item.title, title: item.title, video: item.video }))}
                   emptyTitle="Nothing saved yet"
-                  emptyBody="Save recipes you want to cook later."
                 />
               ) : null}
               {tab === "followers" ? <People people={profile.followerList} empty="No followers yet." /> : null}
@@ -224,19 +220,16 @@ function Tab({ href, active, label, icon }: { href: string; active: boolean; lab
 function Grid({
   items,
   emptyTitle,
-  emptyBody,
   cta,
 }: {
   items: { href: string; image: string; alt: string; title: string; video?: boolean; likes?: number; cookCount?: number; editHref?: string }[];
   emptyTitle: string;
-  emptyBody: string;
   cta?: { href: string; label: string };
 }) {
   if (items.length === 0) {
     return (
       <div className="px-6 py-16 text-center">
         <p className="font-display text-3xl tracking-[-0.03em]">{emptyTitle}</p>
-        <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted">{emptyBody}</p>
         {cta ? (
           <Link href={cta.href} className="btn btn-primary mt-6 inline-flex">
             {cta.label}

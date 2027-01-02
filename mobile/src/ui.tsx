@@ -9,6 +9,7 @@ import { mediaUrl, posterUrl } from "./api";
 import { setFeedMuted, useFeedMuted } from "./feed-sound";
 import { cachedClipUri, prefetchClip } from "./video-cache";
 import { claimPlayer, preparePlayer, registerPlayer } from "./video-player";
+import { hapticLight } from "./haptics";
 import { useTheme, fonts } from "./theme";
 import type { Slide } from "./types";
 
@@ -247,7 +248,13 @@ export function Button({ label, onPress, tone = "ink" }: { label: string; onPres
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   return (
-    <Pressable onPress={onPress} style={[styles.button, tone === "ghost" && styles.ghost, tone === "accent" && styles.accent]}>
+    <Pressable
+      onPress={() => {
+        hapticLight();
+        onPress();
+      }}
+      style={({ pressed }) => [styles.button, tone === "ghost" && styles.ghost, tone === "accent" && styles.accent, pressed && styles.pressed]}
+    >
       <Text style={[styles.buttonText, tone === "ghost" && styles.ghostText]}>{label}</Text>
     </Pressable>
   );
@@ -267,6 +274,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   slide: { width: "100%", aspectRatio: 4 / 5, backgroundColor: colors.chip },
   poster: { position: "absolute", left: 0, right: 0, top: 0 },
   button: { backgroundColor: colors.button, paddingHorizontal: 16, paddingVertical: 12, alignItems: "center", borderRadius: 999 },
+  pressed: { transform: [{ scale: 0.97 }] },
   ghost: { backgroundColor: colors.chip },
   accent: { backgroundColor: colors.accent },
   buttonText: { color: colors.buttonText, fontWeight: "600" },

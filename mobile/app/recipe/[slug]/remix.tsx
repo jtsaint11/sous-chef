@@ -61,7 +61,7 @@ export default function RemixRecipeScreen() {
           method: "POST",
           body: JSON.stringify({ ...recipePayload(draft), forkedFromId: source.id }),
         });
-        router.replace(`/recipe/${result.slug}`);
+        router.replace(`/recipe/${result.slug}?from=publish`);
       }}
     />
   );

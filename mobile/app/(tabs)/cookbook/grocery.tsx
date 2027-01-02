@@ -18,6 +18,7 @@ import { useScreenTop } from "../../../src/back-button";
 import { CookbookTabs } from "../../../src/cookbook-tabs";
 import { fonts, useTheme } from "../../../src/theme";
 import { Button } from "../../../src/ui";
+import { hapticLight } from "../../../src/haptics";
 
 type GroceryItem = {
   id: string;
@@ -106,7 +107,6 @@ export default function GroceryScreen() {
       <CookbookTabs current="grocery" />
       <Text style={styles.kicker}>Kitchen list</Text>
       <Text style={styles.sectionTitle}>Grocery</Text>
-      <Text style={styles.sub}>Aisles first, recipes attached, nothing extra in the cart.</Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <View style={styles.addRow}>
         <TextInput
@@ -143,7 +143,6 @@ export default function GroceryScreen() {
             <ShoppingBag color={colors.accent} size={24} />
           </View>
           <Text style={styles.emptyTitle}>The list is clear</Text>
-          <Text style={styles.sub}>Add a recipe from Cookbook or Discovery and the aisles fill themselves.</Text>
           <Button label="Open Cookbook" onPress={() => router.push("/(tabs)/cookbook")} />
           <Button label="Explore Discovery" tone="ghost" onPress={() => router.push("/search")} />
         </View>
@@ -163,9 +162,10 @@ export default function GroceryScreen() {
                     key={item.id}
                     item={item}
                     colors={colors}
-                    onToggle={() =>
-                      void send(`/api/mobile/grocery-list/items/${item.id}`, { method: "PATCH", body: JSON.stringify({ checked: true }) })
-                    }
+                    onToggle={() => {
+                      hapticLight();
+                      void send(`/api/mobile/grocery-list/items/${item.id}`, { method: "PATCH", body: JSON.stringify({ checked: true }) });
+                    }}
                     onDelete={() => void send(`/api/mobile/grocery-list/items/${item.id}`, { method: "DELETE" })}
                   />
                 ))}

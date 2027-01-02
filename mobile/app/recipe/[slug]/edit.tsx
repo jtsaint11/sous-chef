@@ -43,7 +43,7 @@ export default function EditRecipeScreen() {
           method: "PATCH",
           body: JSON.stringify(recipePayload(draft)),
         });
-        router.replace(`/recipe/${slug}`);
+        router.replace(`/recipe/${slug}?from=publish`);
       }}
     />
   );

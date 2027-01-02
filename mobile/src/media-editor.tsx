@@ -5,6 +5,8 @@ import { Crop, FlipHorizontal, RotateCw, Scissors, SlidersHorizontal, Sparkles, 
 import { useEffect, useRef, useState } from "react";
 import { Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { hapticLight, hapticSelect } from "./haptics";
 import { useLightStatusBar } from "./theme";
 
 export type MobileEdits = {
@@ -76,14 +78,19 @@ export function MediaReview({
   onUse: () => void;
 }) {
   useLightStatusBar();
+  const insets = useSafeAreaInsets();
   return (
     <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onCancel}>
       <StatusBar style="light" />
       <View style={styles.page}>
-        <View style={styles.top}>
-          <Pressable onPress={onCancel}><Text style={styles.link}>Cancel</Text></Pressable>
+        <View style={[styles.top, { paddingTop: Math.max(18, insets.top + 10) }]}>
+          <Pressable accessibilityRole="button" onPress={() => { hapticSelect(); onCancel(); }} style={({ pressed }) => [styles.headerBtn, pressed && styles.pressed]}>
+            <Text style={styles.link}>Cancel</Text>
+          </Pressable>
           <Text style={styles.title}>{kind === "video" ? "Video" : "Photo"}</Text>
-          <Pressable onPress={onUse}><Text style={styles.done}>Use</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => { hapticLight(); onUse(); }} style={({ pressed }) => [styles.useBtn, pressed && styles.pressed]}>
+            <Text style={styles.useText}>Use</Text>
+          </Pressable>
         </View>
         <View style={styles.stage}>
           {kind === "video" ? <VideoPreview uri={uri} edits={emptyMobileEdits()} /> : <Image source={{ uri }} style={styles.media} contentFit="contain" />}
@@ -113,6 +120,7 @@ export function MediaEditor({
   const dirty = mobileDirty(edits, duration);
   const adjustValue = edits[adjust];
   const aspects = kind === "video" ? ["original", "3:4", "4:5", "9:16", "1:1"] : ["original", "3:4", "4:5", "1:1", "16:9"];
+  const insets = useSafeAreaInsets();
   useLightStatusBar();
   const drag = useRef({ ox: 0, oy: 0 });
   const editsRef = useRef(edits);
@@ -141,16 +149,18 @@ export function MediaEditor({
     <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onCancel}>
       <StatusBar style="light" />
       <View style={styles.page}>
-        <View style={styles.top}>
-          <Pressable onPress={onCancel}><Text style={styles.link}>Cancel</Text></Pressable>
+        <View style={[styles.top, { paddingTop: Math.max(18, insets.top + 10) }]}>
+          <Pressable accessibilityRole="button" onPress={() => { hapticSelect(); onCancel(); }} style={({ pressed }) => [styles.headerBtn, pressed && styles.pressed]}>
+            <Text style={styles.link}>Cancel</Text>
+          </Pressable>
           {dirty ? (
-            <Pressable onPress={() => { void Haptics.selectionAsync(); setEdits({ ...emptyMobileEdits(), trimEnd: duration }); }}>
+            <Pressable onPress={() => { hapticSelect(); setEdits({ ...emptyMobileEdits(), trimEnd: duration }); }} style={({ pressed }) => [styles.headerBtn, pressed && styles.pressed]}>
               <Text style={styles.reset}>Reset</Text>
             </Pressable>
           ) : (
             <View />
           )}
-          <Pressable onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); onDone(edits); }} style={styles.donePill}>
+          <Pressable onPress={() => { hapticLight(); onDone(edits); }} style={({ pressed }) => [styles.donePill, pressed && styles.pressed]}>
             <Text style={styles.doneText}>Done</Text>
           </Pressable>
         </View>
@@ -341,13 +351,17 @@ function tintStyle(edits: MobileEdits) {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: "#121110", paddingTop: 54 },
-  top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingBottom: 10 },
+  page: { flex: 1, backgroundColor: "#121110" },
+  top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingBottom: 12, backgroundColor: "rgba(18,17,16,0.96)", gap: 10 },
+  headerBtn: { minHeight: 44, minWidth: 72, paddingHorizontal: 14, borderRadius: 999, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.12)" },
   link: { color: "#f6f3ee", fontWeight: "600" },
   done: { color: "#e65f29", fontWeight: "700" },
   reset: { color: "#a8a097", fontWeight: "600" },
-  donePill: { backgroundColor: "#e65f29", borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
+  useBtn: { minHeight: 44, minWidth: 72, paddingHorizontal: 16, borderRadius: 999, alignItems: "center", justifyContent: "center", backgroundColor: "#e65f29" },
+  useText: { color: "#FFFFFF", fontWeight: "700" },
+  donePill: { minHeight: 44, backgroundColor: "#e65f29", borderRadius: 999, paddingHorizontal: 16, alignItems: "center", justifyContent: "center" },
   doneText: { color: "#FFFFFF", fontWeight: "700" },
+  pressed: { transform: [{ scale: 0.97 }], opacity: 0.92 },
   title: { color: "#f6f3ee", fontSize: 18, fontWeight: "600" },
   stage: { flex: 1, backgroundColor: "#000", overflow: "hidden" },
   media: { width: "100%", height: "100%" },

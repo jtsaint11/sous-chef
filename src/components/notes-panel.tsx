@@ -75,7 +75,6 @@ export function NotesPanel({
         </span>
         <span>
           <span className="block font-display text-xl leading-none">Paste Notes or a Recipe</span>
-          <span className="mt-1 block text-sm text-muted">Paste raw kitchen notes or a full recipe from anywhere — we&apos;ll sort the ingredients, steps, and details.</span>
         </span>
       </button>
       )}

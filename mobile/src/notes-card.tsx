@@ -49,7 +49,6 @@ export function NotesCard({ onOrganize }: { onOrganize: (recipe: SpokenRecipe, s
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>Paste Notes or a Recipe</Text>
-          <Text style={styles.copy}>Paste raw kitchen notes or a full recipe from anywhere. We will sort the ingredients, steps, and details.</Text>
         </View>
       </Pressable>
       {open ? (

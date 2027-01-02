@@ -1,6 +1,7 @@
 import { MoreHorizontal } from "lucide-react-native";
 import { useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { hapticLight, hapticSelect, hapticWarning } from "./haptics";
 import { useTheme, fonts } from "./theme";
 
 export type OverflowItem = {
@@ -24,7 +25,7 @@ export function OverflowMenu({
 
   return (
     <View>
-      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => setOpen(true)} style={styles.trigger}>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => { hapticLight(); setOpen(true); }} style={styles.trigger}>
         <MoreHorizontal size={20} color={iconColor ?? colors.ink} />
       </Pressable>
       <Modal visible={open} animationType="fade" transparent onRequestClose={() => setOpen(false)}>
@@ -35,6 +36,8 @@ export function OverflowMenu({
                 key={item.label}
                 accessibilityRole="button"
                 onPress={() => {
+                  if (item.danger) hapticWarning();
+                  else hapticSelect();
                   setOpen(false);
                   item.onPress();
                 }}

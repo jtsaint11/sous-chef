@@ -69,9 +69,8 @@ export default function NotificationsScreen() {
     <ScrollView style={styles.page} contentContainerStyle={[styles.content, { paddingTop: top }]}>
       <BackButton />
       <Text style={styles.title}>Notifications</Text>
-      <Text style={styles.lead}>Likes, comments, follows, and recipes people send you.</Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      {items.length === 0 && !error ? <Text style={styles.empty}>Nothing yet. Cook something worth a ping.</Text> : null}
+      {items.length === 0 && !error ? <Text style={styles.empty}>Nothing yet</Text> : null}
       {items.map((item) => (
         <Pressable
           key={item.id}

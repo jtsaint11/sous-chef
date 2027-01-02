@@ -136,7 +136,6 @@ export function DictatePanel({
         </span>
         <span>
           <span className="block font-display text-xl leading-none">Speak a recipe</span>
-          <span className="mt-1 block text-sm text-muted">Talk through the dish. We will sort the ingredients and steps.</span>
         </span>
       </button>
       )}

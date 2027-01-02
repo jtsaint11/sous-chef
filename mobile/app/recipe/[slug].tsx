@@ -25,7 +25,8 @@ import { DeleteContent } from "../../src/delete-content";
 export default function RecipeScreen() {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
-  const { slug } = useLocalSearchParams<{ slug: string }>();
+  const { slug, from } = useLocalSearchParams<{ slug: string; from?: string }>();
+  const published = (Array.isArray(from) ? from[0] : from) === "publish";
   const router = useRouter();
   const { width } = useWindowDimensions();
   const top = useScreenTop();
@@ -84,7 +85,7 @@ export default function RecipeScreen() {
   if (!recipe) {
     return (
       <View style={[styles.page, { paddingTop: top, paddingHorizontal: 16 }]}>
-        <BackButton />
+        <BackButton onPress={published ? () => router.replace(user ? "/(tabs)/profile" : "/(tabs)") : undefined} />
         <Text style={styles.error}>{error || "Loading"}</Text>
       </View>
     );
@@ -95,7 +96,7 @@ export default function RecipeScreen() {
   return (
     <ScrollView style={styles.page} contentContainerStyle={[styles.content, { paddingTop: top }]}>
       <View style={styles.topBar}>
-        <BackButton />
+        <BackButton onPress={published ? () => router.replace("/(tabs)/profile") : undefined} />
         {recipe.isAuthor ? (
           <OverflowMenu
             label="Recipe options"

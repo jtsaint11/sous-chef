@@ -78,8 +78,7 @@ async function Editor({ searchParams }: { searchParams: Promise<{ from?: string;
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="font-display text-3xl">{draft.forkedFromId ? "Remix this recipe" : "New recipe"}</h1>
-      <p className="mt-1 mb-3 text-sm text-muted">Tap a starting point. Type only the parts that are actually yours.</p>
+      <h1 className="mb-3 font-display text-3xl">{draft.forkedFromId ? "Remix this recipe" : "New recipe"}</h1>
       <RecipeForm draft={draft} challengeOpen={Boolean(challenge?.open)} initialImport={importMode === "link" || importMode === "photo" ? importMode : ""} />
     </div>
   );

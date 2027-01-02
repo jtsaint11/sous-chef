@@ -75,8 +75,7 @@ async function Editor({ params }: { params: Promise<{ slug: string }> }) {
   return (
     <div className="mx-auto max-w-3xl">
       <BackLink href={`/recipes/${recipe.slug}`} label="Back to the recipe" />
-      <h1 className="mt-4 font-display text-3xl">Edit recipe</h1>
-      <p className="mt-1 mb-3 text-sm text-muted">Change the words, the method, or the pictures. The link and the comments stay.</p>
+      <h1 className="mt-4 mb-3 font-display text-3xl">Edit recipe</h1>
       <RecipeForm draft={draft} challengeOpen={false} editing />
       <div className="mt-8 border-t border-line pt-6">
         <p className="text-sm text-muted">Delete this recipe if you no longer want it in the kitchen.</p>

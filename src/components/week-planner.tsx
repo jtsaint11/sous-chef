@@ -91,7 +91,6 @@ export function WeekPlanner({ initial }: { initial: WeeklyPlan }) {
     <div className="mx-auto max-w-[720px] pb-4">
       <div>
         <h1 className="font-display text-4xl tracking-[-0.03em]">Cookbook</h1>
-        <p className="mt-1 font-display text-lg italic text-muted">A quiet plan for the week. Three plates, no more.</p>
         <div className="mt-4">
           <CookbookSwitch current="week" />
         </div>

@@ -160,10 +160,9 @@ export default function OnboardingScreen() {
         <>
           <View style={styles.icon}><BookOpen size={28} color={colors.accent} /></View>
           <Text style={styles.title}>Add your first recipe</Text>
-          <Text style={styles.subtitle}>Paste a link, snap a photo, or start from scratch.</Text>
-          <Choice icon={<Link size={20} color={colors.accent} />} title="Paste a link" subtitle="Instagram, TikTok, or any recipe site" onPress={() => void finish("link")} />
-          <Choice icon={<Camera size={20} color={colors.accent} />} title="Snap a photo" subtitle="Cookbook, magazine, or recipe card" onPress={() => void finish("photo")} />
-          <Choice icon={<PenLine size={20} color={colors.accent} />} title="Write from scratch" subtitle="Manual entry" onPress={() => void finish("create")} />
+          <Choice icon={<Link size={20} color={colors.accent} />} title="Paste a link" onPress={() => void finish("link")} />
+          <Choice icon={<Camera size={20} color={colors.accent} />} title="Snap a photo" onPress={() => void finish("photo")} />
+          <Choice icon={<PenLine size={20} color={colors.accent} />} title="Write from scratch" onPress={() => void finish("create")} />
           <Pressable onPress={() => void finish("feed")}><Text style={styles.skip}>Skip for now</Text></Pressable>
         </>
       )}
@@ -188,15 +187,14 @@ function PersonRow({ person, onFollow }: { person: Person; onFollow: () => void 
   );
 }
 
-function Choice({ icon, title, subtitle, onPress }: { icon: ReactNode; title: string; subtitle: string; onPress: () => void }) {
+function Choice({ icon, title, onPress }: { icon: ReactNode; title: string; onPress: () => void }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   return (
-    <Pressable style={styles.choice} onPress={onPress}>
+    <Pressable style={({ pressed }) => [styles.choice, pressed && { transform: [{ scale: 0.98 }] }]} onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); onPress(); }}>
       <View style={styles.choiceIcon}>{icon}</View>
       <View style={{ flex: 1 }}>
         <Text style={styles.name}>{title}</Text>
-        <Text style={styles.body}>{subtitle}</Text>
       </View>
       <ChevronRight size={18} color={colors.muted} />
     </Pressable>

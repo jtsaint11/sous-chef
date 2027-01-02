@@ -16,7 +16,6 @@ async function Search({ searchParams }: { searchParams: Promise<{ q?: string }> 
   return (
     <div className="mx-auto max-w-[760px] pb-2">
       <h1 className="font-display text-4xl tracking-[-0.03em]">Search</h1>
-      <p className="mt-1 font-display text-lg italic text-muted">Find a plate, a cook, or tonight&apos;s craving.</p>
       <div className="mt-4">
         <SearchPanel initialQuery={q ?? ""} />
       </div>

@@ -189,10 +189,7 @@ export function SavedBoard({
         </div>
       </div>
       {shown.length === 0 ? (
-        <EmptyCookbook
-          title={items.length ? "Nothing in this view" : "Your cookbook is waiting"}
-          body={items.length ? "Try another filter, or browse Discovery for a plate worth saving." : "Save a dish from Discovery and it lands here, ready to cook."}
-        />
+        <EmptyCookbook title={items.length ? "Nothing in this view" : "Your cookbook is waiting"} />
       ) : (
         <ul className="mt-4 grid grid-cols-2 gap-3">
           {shown.map((item) => (
@@ -219,14 +216,13 @@ function FilterPill({ active, onClick, children }: { active: boolean; onClick: (
   );
 }
 
-function EmptyCookbook({ title, body }: { title: string; body: string }) {
+function EmptyCookbook({ title }: { title: string }) {
   return (
     <div className="mt-8 rounded-[22px] border border-line bg-paper px-5 py-8 text-center">
       <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-chip text-terra">
         <CookbookIcon size={24} />
       </span>
       <p className="mt-4 font-display text-3xl tracking-[-0.03em]">{title}</p>
-      <p className="mx-auto mt-2 max-w-sm text-sm text-muted">{body}</p>
       <Link href="/search" className="btn btn-primary mt-5 inline-flex">Explore Discovery</Link>
     </div>
   );
