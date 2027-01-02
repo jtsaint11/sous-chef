@@ -388,9 +388,6 @@ async function createRecipe(user: SessionUser, body: Body) {
       : body.visibility === "private"
         ? "private"
         : "public";
-  if (body.aiParsed === true && body.quantitiesConfirmed !== true) {
-    throw new HttpError(400, "Confirm the quantities before saving.");
-  }
   const slides = await slidesFrom(user.id, body);
   const cover = slides[0]?.url ?? "";
   if (!cover && visibility !== "private") throw new HttpError(400, "Add a photo or a video.");

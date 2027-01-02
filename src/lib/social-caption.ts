@@ -1,7 +1,9 @@
 import { lookup } from "node:dns/promises";
+import { cleanSocialCaption } from "@/lib/recipe-split";
 import {
   assertSafeSocialUrl,
   captionFromHtml,
+  captionScore,
   classifySocialUrl,
   extractSocialLink,
   looksLikeMissingRecipe,
@@ -18,7 +20,7 @@ export async function captionFromSocialInput(input: string) {
   const link = extractSocialLink(input);
   if (!link) throw new Error("Paste an Instagram or TikTok link.");
   const resolved = await resolveSocialLink(link);
-  const caption = resolved.kind === "tiktok" ? await tiktokCaption(resolved) : await instagramCaption(resolved);
+  const caption = cleanSocialCaption(resolved.kind === "tiktok" ? await tiktokCaption(resolved) : await instagramCaption(resolved));
   if (!caption || looksLikeMissingRecipe(caption)) {
     throw new Error("No recipe was found in that post's caption. Paste the recipe text into Notes to Recipe instead.");
   }
@@ -26,6 +28,8 @@ export async function captionFromSocialInput(input: string) {
 }
 
 async function resolveSocialLink(link: SocialLink): Promise<SocialLink> {
+  if (link.kind === "instagram" && link.shortcode) return link;
+  if (link.kind === "tiktok" && /\/video\/\d+|\/v\/\d+/i.test(link.url)) return link;
   const landed = await safeFetch(link.url, "text/html");
   const classified = classifySocialUrl(landed.url) ?? link;
   if (classified.kind === "instagram" && !classified.shortcode) {
@@ -35,29 +39,44 @@ async function resolveSocialLink(link: SocialLink): Promise<SocialLink> {
 }
 
 async function tiktokCaption(link: SocialLink) {
-  try {
-    const oembed = await safeFetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(link.url)}`, "application/json");
-    const data = JSON.parse(oembed.body) as { title?: unknown };
-    const title = typeof data.title === "string" ? data.title.trim() : "";
-    if (title.length >= 24 && !title.endsWith("...")) return title;
-    const page = await safeFetch(link.url, "text/html");
-    const fallback = captionFromHtml(page.body, "tiktok");
-    return fallback.length > title.length ? fallback : title;
-  } catch (error) {
-    if (error instanceof Error && /private|unavailable|not allowed|Instagram and TikTok/i.test(error.message)) throw error;
-    const page = await safeFetch(link.url, "text/html");
-    return captionFromHtml(page.body, "tiktok");
-  }
+  const [oembed, page] = await Promise.all([
+    safeFetch(`https://www.tiktok.com/oembed?url=${encodeURIComponent(link.url)}`, "application/json").catch(() => null),
+    safeFetch(link.url, "text/html").catch((error) => {
+      if (error instanceof Error && /private|unavailable|not allowed|Instagram and TikTok/i.test(error.message)) throw error;
+      return null;
+    }),
+  ]);
+  const title = oembed ? oembedTitle(oembed.body) : "";
+  const fromPage = page ? captionFromHtml(page.body, "tiktok") : "";
+  return richestCaption([fromPage, title]);
 }
 
 async function instagramCaption(link: SocialLink) {
   const code = link.shortcode;
   if (!code) throw new Error("That Instagram link does not point to a post.");
-  const embed = await safeFetch(`https://www.instagram.com/p/${encodeURIComponent(code)}/embed/captioned/`, "text/html").catch(() => null);
-  const fromEmbed = embed ? captionFromHtml(embed.body, "instagram") : "";
-  if (fromEmbed.length >= 24) return fromEmbed;
-  const page = await safeFetch(`https://www.instagram.com/p/${encodeURIComponent(code)}/`, "text/html");
-  return captionFromHtml(page.body, "instagram") || fromEmbed;
+  const [embed, page] = await Promise.all([
+    safeFetch(`https://www.instagram.com/p/${encodeURIComponent(code)}/embed/captioned/`, "text/html").catch(() => null),
+    safeFetch(`https://www.instagram.com/p/${encodeURIComponent(code)}/`, "text/html").catch(() => null),
+  ]);
+  const caption = richestCaption([
+    embed ? captionFromHtml(embed.body, "instagram") : "",
+    page ? captionFromHtml(page.body, "instagram") : "",
+  ]);
+  if (caption) return caption;
+  throw new Error("That post is private or unavailable. Paste the recipe into Notes to Recipe instead.");
+}
+
+function oembedTitle(body: string) {
+  try {
+    const data = JSON.parse(body) as { title?: unknown };
+    return typeof data.title === "string" ? data.title.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+function richestCaption(values: string[]) {
+  return values.filter((item) => item.trim().length >= 8).sort((a, b) => captionScore(b) - captionScore(a))[0] ?? "";
 }
 
 async function safeFetch(raw: string, accept: string) {
@@ -69,7 +88,7 @@ async function safeFetch(raw: string, accept: string) {
       method: "GET",
       redirect: "manual",
       headers: { ...BROWSER_HEADERS, accept },
-      signal: AbortSignal.timeout(12_000),
+      signal: AbortSignal.timeout(10_000),
     });
     if (res.status >= 300 && res.status < 400) {
       const location = res.headers.get("location");

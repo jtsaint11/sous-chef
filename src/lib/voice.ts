@@ -1,5 +1,6 @@
 import { organizeSpeech, type OrganizedRecipe, type SpokenIngredient, type SpokenStep } from "@/lib/dictate";
-import { looksLikeStructuredRecipe, organizeNotes } from "@/lib/recipe-parse";
+import { finalizeRecipe, looksLikeStructuredRecipe, organizeNotes } from "@/lib/recipe-parse";
+import { looksPackedIngredient } from "@/lib/recipe-split";
 
 export type VoiceDraft = OrganizedRecipe & { difficulty?: "easy" | "medium" | "chef"; cuisine?: string };
 
@@ -8,11 +9,14 @@ const SYSTEM = `You organize pasted kitchen notes or a copied recipe into one cl
 Rules:
 - Stay faithful to the source. Do not summarize away ingredients, dual units, prep notes, step titles, temperatures, times, or nested notes.
 - Ignore blog preambles, ads, Jump to Recipe, nutrition tables, copyright footers, and emoji.
-- If the source has no title, infer a clear dish title from the main ingredients and method. Never return Untitled recipe.
-- Write a 1-2 sentence description when missing. Convert times to minutes. Infer servings, difficulty, cuisine, prep, and cook time when missing. Cook time may be the sum of step durations.
+- Always return a clean dish title. Strip hashtags, @usernames, "Recipe:", clickbait prefixes, and raw URL fragments. If the source has no title, infer an accurate appetizing dish title from the ingredients and method. Never return Untitled recipe.
+- Always return a concise 1-2 sentence overview description of the dish: what it is, key flavors or protein, and why it works. Never leave description empty, and never copy hashtags or promo caption junk.
+- Convert times to minutes. Infer servings, difficulty, cuisine, prep, and cook time when missing. Cook time may be the sum of step durations.
 - difficulty is easy, medium, or chef. Treat hard as chef.
 - Keep ingredient section headings as group. Never turn a heading into an ingredient row.
 - Parse every ingredient into its own row. Never drop an ingredient or mash two items into one row.
+- Social captions are often one line, emoji-separated, comma-separated, or missing bullets. Split every ingredient anyway, including sauce, marinade, and main groups.
+- ingredients must be an array of objects with amount, unit, name, prep, and group. Never return a combined ingredient string.
 - Keep amounts as written, including decimals. Put dual-unit equivalents such as 1.5 lbs or 6 cups in prep, followed by the original prep notes.
 - Keep Unicode fractions as written. Keep parenthetical alternatives, optional flags, and for-serving notes.
 - Normalize units to tsp, tbsp, cup, oz, lb, g, kg, ml, L, cloves, pinch, bunch, slice, can, or empty.
@@ -23,23 +27,26 @@ Rules:
 - No markdown.`;
 
 export async function parseVoice(transcript: string): Promise<{ recipe: VoiceDraft; source: "ai" | "local" }> {
-  const notes = organizeNotes(transcript);
-  const local = notes.ingredients.length && notes.steps.length ? notes : organizeSpeech(transcript);
+  const notes = finalizeRecipe(organizeNotes(transcript), transcript);
+  const local = notes.ingredients.length && notes.steps.length ? notes : finalizeRecipe(organizeSpeech(transcript), transcript);
   const structured = looksLikeStructuredRecipe(transcript) && notes.ingredients.length > 0 && notes.steps.length > 0;
   try {
     const raw = await askModel(transcript);
-    const recipe = raw ? sanitize(raw) : null;
+    const recipe = raw ? sanitize(raw, transcript) : null;
     if (structured) return { recipe: mergeStructured(notes, recipe), source: recipe ? "ai" : "local" };
     if (!recipe) return { recipe: local, source: "local" };
-    return { recipe: fillFromLocal(recipe, local), source: "ai" };
+    return { recipe: fillFromLocal(recipe, local, transcript), source: "ai" };
   } catch {
     return { recipe: structured ? notes : local, source: "local" };
   }
 }
 
 function mergeStructured(local: VoiceDraft, ai: VoiceDraft | null): VoiceDraft {
-  if (!ai) return local;
-  return {
+  if (!ai) return finalizeRecipe(local);
+  const localPacked = local.ingredients.some(looksPackedIngredient) || local.ingredients.length < 2;
+  const ingredients = localPacked && ai.ingredients.length > local.ingredients.length ? ai.ingredients : local.ingredients;
+  const steps = local.steps.length >= ai.steps.length ? local.steps : ai.steps;
+  return finalizeRecipe({
     ...local,
     title: local.title && local.title !== "Untitled recipe" ? local.title : ai.title,
     description: local.description || ai.description,
@@ -49,20 +56,24 @@ function mergeStructured(local: VoiceDraft, ai: VoiceDraft | null): VoiceDraft {
     difficulty: local.difficulty ?? ai.difficulty,
     cuisine: local.cuisine || ai.cuisine,
     tags: local.tags.length ? local.tags : ai.tags,
-  };
+    ingredients,
+    steps,
+  });
 }
 
-function fillFromLocal(ai: VoiceDraft, local: VoiceDraft): VoiceDraft {
-  return {
+function fillFromLocal(ai: VoiceDraft, local: VoiceDraft, source: string): VoiceDraft {
+  const aiPacked = ai.ingredients.some(looksPackedIngredient);
+  const useLocalIngredients = local.ingredients.length > ai.ingredients.length || (aiPacked && local.ingredients.length >= ai.ingredients.length);
+  return finalizeRecipe({
     ...ai,
     title: ai.title && ai.title !== "Untitled recipe" ? ai.title : local.title,
     description: ai.description || local.description,
     prep: ai.prep || local.prep,
     cook: ai.cook || local.cook,
     servings: ai.servings || local.servings,
-    ingredients: ai.ingredients.length >= local.ingredients.length ? withLocalGroups(ai.ingredients, local.ingredients) : local.ingredients,
+    ingredients: useLocalIngredients ? local.ingredients : withLocalGroups(ai.ingredients, local.ingredients),
     steps: ai.steps.length === local.steps.length ? withLocalStepMeta(ai.steps, local.steps) : local.steps.length > ai.steps.length ? local.steps : ai.steps,
-  };
+  }, source);
 }
 
 function withLocalGroups(ai: SpokenIngredient[], local: SpokenIngredient[]) {
@@ -113,7 +124,7 @@ async function askModel(transcript: string) {
   return JSON.parse(content) as unknown;
 }
 
-function sanitize(raw: unknown): VoiceDraft | null {
+function sanitize(raw: unknown, source: string): VoiceDraft | null {
   if (!raw || typeof raw !== "object") return null;
   const body = raw as Record<string, unknown>;
   const title = clip(body.title, 100);
@@ -121,38 +132,41 @@ function sanitize(raw: unknown): VoiceDraft | null {
   const ingredients = ingredientsOf(body.ingredients);
   const steps = stepsOf(body.steps);
   if (!ingredients.length || !steps.length) return null;
-  const difficulty = body.difficulty === "medium" ? "medium" : body.difficulty === "chef" || body.difficulty === "hard" ? "chef" : "easy";
-  const cuisine = clip(body.cuisine, 24).toLowerCase();
-  const tags = tagsOf(body.tags);
-  if (cuisine && !tags.includes(cuisine) && tags.length < 8) tags.unshift(cuisine);
-  return {
+  const draft = finalizeRecipe({
     title,
     description: clip(body.description, 800),
     prep: num(body.prepMinutes, 0, 1440) || 15,
     cook: num(body.cookMinutes, 0, 1440),
     servings: num(body.servings, 1, 50) || 4,
-    difficulty,
-    cuisine,
-    tags,
+    difficulty: body.difficulty === "medium" ? "medium" : body.difficulty === "chef" || body.difficulty === "hard" ? "chef" : "easy",
+    cuisine: clip(body.cuisine, 24).toLowerCase(),
+    tags: tagsOf(body.tags),
     ingredients,
     steps,
-  };
+  }, source);
+  if (draft.cuisine && !draft.tags.includes(draft.cuisine) && draft.tags.length < 8) draft.tags.unshift(draft.cuisine);
+  return draft;
 }
 
 function ingredientsOf(value: unknown): SpokenIngredient[] {
-  if (!Array.isArray(value)) return [];
+  const rows = Array.isArray(value) ? value : typeof value === "string" ? [value] : [];
   const items: SpokenIngredient[] = [];
-  for (const row of value.slice(0, 60)) {
+  for (const row of rows.slice(0, 60)) {
+    if (typeof row === "string") {
+      const name = clip(row, 160);
+      if (name.length >= 2) items.push({ amount: "", unit: "", name, note: "", group: "" });
+      continue;
+    }
     if (!row || typeof row !== "object") continue;
     const item = row as Record<string, unknown>;
-    const name = clip(item.name, 160);
+    const name = clip(item.name ?? item.item, 160);
     if (name.length < 2) continue;
     items.push({
-      amount: clip(item.amount, 40),
+      amount: clip(item.amount ?? item.quantity, 40),
       unit: clip(item.unit, 24),
       name,
       note: clip(item.prep ?? item.note, 240),
-      group: clip(item.group ?? item.section, 80),
+      group: clip(item.group ?? item.group_name ?? item.section, 80),
     });
   }
   return items;
