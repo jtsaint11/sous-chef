@@ -1,13 +1,16 @@
 import { one, sql, transaction } from "./db";
 import { asFlag, asIso, asNum } from "./format";
-import { addRecipeToGrocery } from "./grocery";
+import { addManualGroceryItem, addRecipeToGrocery } from "./grocery";
 import { HttpError } from "./http";
 import { recipeReadable } from "./visibility";
 import type { SessionUser } from "./types";
 import {
+  MEAL_TYPES,
   WEEKDAYS,
+  mealTypeLabel,
+  type MealType,
   type PlanCandidate,
-  type PlannedDinner,
+  type PlannedMeal,
   type ReminderNight,
   type ReminderPrefs,
   type Weekday,
@@ -18,9 +21,21 @@ export type { WeeklyPlan };
 
 const DEFAULT_ZONE = "America/New_York";
 const DEFAULT_TIME = "17:00";
+const MEAL_TYPE_ORDER: Record<MealType, number> = {
+  breakfast: 0,
+  lunch: 1,
+  dinner: 2,
+  snack: 3,
+  prep: 4,
+  custom: 5,
+};
 
 export function isWeekday(value: unknown): value is Weekday {
   return typeof value === "string" && (WEEKDAYS as readonly string[]).includes(value);
+}
+
+export function isMealType(value: unknown): value is MealType {
+  return typeof value === "string" && (MEAL_TYPES as readonly string[]).includes(value);
 }
 
 export function cleanTimezone(raw: unknown) {
@@ -69,27 +84,84 @@ function dateForWeekday(weekStart: string, weekday: Weekday) {
   return addDays(weekStart, WEEKDAYS.indexOf(weekday));
 }
 
-function mapDinner(row: Record<string, unknown>): PlannedDinner {
+function cleanText(raw: unknown, max: number) {
+  return typeof raw === "string" ? raw.trim().slice(0, max) : "";
+}
+
+function parseWeekday(raw: unknown): Weekday | null {
+  if (raw == null || raw === "" || raw === "week" || raw === "anytime") return null;
+  if (!isWeekday(raw)) throw new HttpError(400, "Pick a day of the week.");
+  return raw;
+}
+
+function parseMealType(raw: unknown, fallback: MealType = "dinner"): MealType {
+  if (raw == null || raw === "") return fallback;
+  const value = String(raw).trim().toLowerCase().replace(/\s+/g, "");
+  if (value === "mealprep" || value === "meal-prep") return "prep";
+  if (!isMealType(value)) throw new HttpError(400, "Pick a meal type.");
+  return value;
+}
+
+function parseServings(raw: unknown, fallback: number) {
+  if (raw == null || raw === "") return fallback;
+  const next = Number(raw);
+  if (!Number.isFinite(next) || next < 1 || next > 50) {
+    throw new HttpError(400, "Servings should be between 1 and 50.");
+  }
+  return Math.round(next);
+}
+
+function mapMeal(row: Record<string, unknown>): PlannedMeal {
+  const recipeId = row.recipe_id ? String(row.recipe_id) : "";
   const recipeServings = Math.max(1, asNum(row.recipe_servings) || 4);
   const chosen = row.servings == null ? recipeServings : Math.max(1, asNum(row.servings));
   const weekday = isWeekday(row.weekday) ? row.weekday : null;
+  const mealType = isMealType(row.meal_type) ? row.meal_type : "dinner";
+  const customMealType = String(row.custom_meal_type ?? "");
+  const customTitle = String(row.custom_title ?? "").trim();
+  const recipe = recipeId
+    ? {
+        id: recipeId,
+        slug: String(row.slug ?? ""),
+        title: String(row.title ?? "Recipe"),
+        image: String(row.cover_url ?? ""),
+        servings: recipeServings,
+        minutes: asNum(row.minutes),
+        username: String(row.username ?? ""),
+      }
+    : null;
   return {
     id: String(row.id),
-    slot: asNum(row.slot),
+    slot: asNum(row.slot) || 1,
     weekday,
+    mealType,
+    customMealType,
+    mealLabel: mealTypeLabel(mealType, customMealType),
     servings: chosen,
     cooked: Boolean(row.cooked_at),
     cookedAt: row.cooked_at ? asIso(row.cooked_at) : null,
-    recipe: {
-      id: String(row.recipe_id),
-      slug: String(row.slug ?? ""),
-      title: String(row.title ?? "Recipe"),
-      image: String(row.cover_url ?? ""),
-      servings: recipeServings,
-      minutes: asNum(row.minutes),
-      username: String(row.username ?? ""),
-    },
+    title: recipe?.title || customTitle || "Meal",
+    note: String(row.note ?? ""),
+    recipe,
   };
+}
+
+function sortMeals(meals: PlannedMeal[]) {
+  return [...meals].sort((a, b) => {
+    const dayA = a.weekday ? WEEKDAYS.indexOf(a.weekday) : 7;
+    const dayB = b.weekday ? WEEKDAYS.indexOf(b.weekday) : 7;
+    if (dayA !== dayB) return dayA - dayB;
+    const typeA = MEAL_TYPE_ORDER[a.mealType] ?? 9;
+    const typeB = MEAL_TYPE_ORDER[b.mealType] ?? 9;
+    if (typeA !== typeB) return typeA - typeB;
+    return a.slot - b.slot;
+  });
+}
+
+function pickTonight(meals: PlannedMeal[], todayWeekday: Weekday) {
+  const today = meals.filter((meal) => meal.weekday === todayWeekday && !meal.cooked);
+  if (!today.length) return null;
+  return [...today].sort((a, b) => (MEAL_TYPE_ORDER[a.mealType] ?? 9) - (MEAL_TYPE_ORDER[b.mealType] ?? 9) || a.slot - b.slot)[0] ?? null;
 }
 
 async function reminderPrefs(userId: string): Promise<ReminderPrefs> {
@@ -124,18 +196,19 @@ async function ensurePlan(userId: string, weekStart: string) {
   return saved.id;
 }
 
-async function dinnerRows(userId: string, weekStart: string) {
+async function mealRows(userId: string, weekStart: string) {
   return sql<Record<string, unknown>>(
     `select d.id, d.slot, d.weekday, d.servings, d.cooked_at, d.recipe_id,
+        d.meal_type, d.custom_meal_type, d.custom_title, d.note,
         r.slug, r.title, r.cover_url, r.servings as recipe_servings,
         coalesce(r.prep_minutes + r.cook_minutes, 0) as minutes,
         u.username
      from weekly_plan_dinners d
      join weekly_plans p on p.id = d.plan_id
-     join recipes r on r.id = d.recipe_id
-     join users u on u.id = r.author_id
+     left join recipes r on r.id = d.recipe_id
+     left join users u on u.id = r.author_id
      where d.user_id = $1 and p.week_start = $2::date
-     order by d.slot`,
+     order by d.slot, d.created_at`,
     [userId, weekStart],
   );
 }
@@ -174,7 +247,7 @@ export async function listPlanCandidates(user: SessionUser): Promise<PlanCandida
 
 async function readableCandidate(user: SessionUser, recipeId: string) {
   const row = await one<Record<string, unknown>>(
-    `select r.id, r.servings from recipes r
+    `select r.id, r.servings, r.title from recipes r
      where r.id = $1 and ${recipeReadable("r", "$2")} and coalesce(r.hidden, false) = false
        and (
          r.author_id = $2
@@ -186,23 +259,48 @@ async function readableCandidate(user: SessionUser, recipeId: string) {
     [recipeId, user.id],
   );
   if (!row) throw new HttpError(404, "Save that recipe to your cookbook first.");
-  return { id: String(row.id), servings: Math.max(1, asNum(row.servings) || 4) };
+  return { id: String(row.id), servings: Math.max(1, asNum(row.servings) || 4), title: String(row.title ?? "Recipe") };
 }
 
-function reminderNights(weekStart: string, today: string, dinners: PlannedDinner[]): ReminderNight[] {
-  return dinners
-    .filter((dinner) => dinner.weekday && !dinner.cooked)
-    .map((dinner) => {
-      const weekday = dinner.weekday as Weekday;
+function reminderNights(weekStart: string, today: string, meals: PlannedMeal[]): ReminderNight[] {
+  return meals
+    .filter((meal) => meal.weekday && !meal.cooked)
+    .map((meal) => {
+      const weekday = meal.weekday as Weekday;
       return {
-        dinnerId: dinner.id,
+        dinnerId: meal.id,
+        mealId: meal.id,
         date: dateForWeekday(weekStart, weekday),
         weekday,
-        title: dinner.recipe.title,
-        slug: dinner.recipe.slug,
+        title: meal.title,
+        slug: meal.recipe?.slug ?? "",
       };
     })
     .filter((night) => night.date >= today);
+}
+
+function planPayload(
+  weekStart: string,
+  today: string,
+  meals: PlannedMeal[],
+  prefs: ReminderPrefs,
+  zone: string,
+  candidates: PlanCandidate[],
+): WeeklyPlan {
+  const todayWeekday = weekdayFromKey(today);
+  const sorted = sortMeals(meals);
+  return {
+    weekStart,
+    weekEnd: addDays(weekStart, 6),
+    today,
+    todayWeekday,
+    meals: sorted,
+    dinners: sorted,
+    tonight: pickTonight(sorted, todayWeekday),
+    reminders: { ...prefs, timezone: zone },
+    reminderNights: prefs.enabled ? reminderNights(weekStart, today, sorted) : [],
+    candidates,
+  };
 }
 
 export async function getWeeklyPlan(user: SessionUser, timezone?: string): Promise<WeeklyPlan> {
@@ -211,111 +309,151 @@ export async function getWeeklyPlan(user: SessionUser, timezone?: string): Promi
   const today = dateKeyInZone(new Date(), zone);
   const weekStart = weekStartSunday(today);
   await ensurePlan(user.id, weekStart);
-  const dinners = (await dinnerRows(user.id, weekStart)).map(mapDinner);
-  const todayWeekday = weekdayFromKey(today);
-  const tonight =
-    dinners.find((dinner) => dinner.weekday === todayWeekday && !dinner.cooked) ??
-    null;
-  return {
-    weekStart,
-    weekEnd: addDays(weekStart, 6),
-    today,
-    todayWeekday,
-    dinners,
-    tonight,
-    reminders: { ...prefs, timezone: zone },
-    reminderNights: prefs.enabled ? reminderNights(weekStart, today, dinners) : [],
-    candidates: await listPlanCandidates(user),
-  };
+  const meals = (await mealRows(user.id, weekStart)).map(mapMeal);
+  return planPayload(weekStart, today, meals, prefs, zone, await listPlanCandidates(user));
 }
 
-function nextSlot(dinners: PlannedDinner[]) {
-  for (const slot of [1, 2, 3]) {
-    if (!dinners.some((dinner) => dinner.slot === slot)) return slot;
-  }
-  return 0;
+function nextSlot(meals: PlannedMeal[]) {
+  return meals.reduce((max, meal) => Math.max(max, meal.slot), 0) + 1;
 }
 
-export async function addDinner(user: SessionUser, body: Record<string, unknown>, timezone?: string) {
-  const recipeId = String(body.recipeId ?? "").trim();
-  if (!recipeId) throw new HttpError(400, "Choose a recipe for this week.");
-  const recipe = await readableCandidate(user, recipeId);
-  const weekday = body.weekday == null || body.weekday === "" || body.weekday === "week" ? null : body.weekday;
-  if (weekday != null && !isWeekday(weekday)) throw new HttpError(400, "Pick a day of the week.");
-  const servingsRaw = body.servings == null || body.servings === "" ? recipe.servings : Number(body.servings);
-  if (!Number.isFinite(servingsRaw) || servingsRaw < 1 || servingsRaw > 50) {
-    throw new HttpError(400, "Servings should be between 1 and 50.");
+type MealInput = {
+  recipeId: string | null;
+  customTitle: string;
+  note: string;
+  weekday: Weekday | null;
+  mealType: MealType;
+  customMealType: string;
+  servings: number;
+};
+
+async function parseMealInput(user: SessionUser, body: Record<string, unknown>, current?: PlannedMeal): Promise<MealInput> {
+  const recipeRaw = body.recipeId == null ? current?.recipe?.id ?? "" : String(body.recipeId).trim();
+  const wantsCustom = body.recipeId === null || body.recipeId === "" || (!recipeRaw && (body.title != null || body.customTitle != null || current?.recipe == null));
+  let recipeId: string | null = recipeRaw || null;
+  let customTitle = current?.recipe ? "" : current?.title ?? "";
+  let servingsFallback = current?.servings ?? 4;
+
+  if (recipeId && !wantsCustom) {
+    const recipe = await readableCandidate(user, recipeId);
+    servingsFallback = current?.recipe?.id === recipe.id ? current.servings : recipe.servings;
+    customTitle = "";
+  } else {
+    recipeId = null;
+    customTitle = cleanText(body.title ?? body.customTitle, 80) || customTitle;
+    if (!customTitle) throw new HttpError(400, "Add a recipe or a meal title.");
   }
+
+  const weekday = "weekday" in body ? parseWeekday(body.weekday) : current?.weekday ?? null;
+  const mealType = "mealType" in body || "meal_type" in body ? parseMealType(body.mealType ?? body.meal_type, current?.mealType ?? "dinner") : current?.mealType ?? "dinner";
+  let customMealType = current?.customMealType ?? "";
+  if ("customMealType" in body || "custom_meal_type" in body) {
+    customMealType = cleanText(body.customMealType ?? body.custom_meal_type, 40);
+  }
+  if (mealType === "custom" && !customMealType) throw new HttpError(400, "Name that custom meal type.");
+  if (mealType !== "custom") customMealType = "";
+  const note = "note" in body ? cleanText(body.note, 240) : current?.note ?? "";
+  const servings = parseServings(body.servings, servingsFallback);
+  return { recipeId, customTitle, note, weekday, mealType, customMealType, servings };
+}
+
+export async function addMeal(user: SessionUser, body: Record<string, unknown>, timezone?: string) {
+  const input = await parseMealInput(user, body);
   const plan = await getWeeklyPlan(user, timezone);
-  if (plan.dinners.length >= 3) throw new HttpError(400, "This week already has three dinners.");
-  if (plan.dinners.some((dinner) => dinner.recipe.id === recipe.id)) {
-    throw new HttpError(400, "That dinner is already on this week's plan.");
-  }
-  if (weekday && plan.dinners.some((dinner) => dinner.weekday === weekday)) {
-    throw new HttpError(400, "That night already has a dinner.");
-  }
-  const slot = nextSlot(plan.dinners);
+  const slot = nextSlot(plan.meals);
   const planId = await ensurePlan(user.id, plan.weekStart);
   await sql(
-    `insert into weekly_plan_dinners (id, plan_id, user_id, recipe_id, slot, weekday, servings)
-     values ($1,$2,$3,$4,$5,$6,$7)`,
-    [crypto.randomUUID(), planId, user.id, recipe.id, slot, weekday, Math.round(servingsRaw)],
+    `insert into weekly_plan_dinners
+      (id, plan_id, user_id, recipe_id, slot, weekday, servings, meal_type, custom_meal_type, custom_title, note)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+    [
+      crypto.randomUUID(),
+      planId,
+      user.id,
+      input.recipeId,
+      slot,
+      input.weekday,
+      input.servings,
+      input.mealType,
+      input.customMealType,
+      input.customTitle,
+      input.note,
+    ],
   );
   await sql(`update weekly_plans set updated_at = now() where id = $1`, [planId]);
   return getWeeklyPlan(user, timezone);
 }
 
-async function ownedDinner(userId: string, dinnerId: string) {
+export async function addDinner(user: SessionUser, body: Record<string, unknown>, timezone?: string) {
+  return addMeal(user, { mealType: "dinner", ...body }, timezone);
+}
+
+async function ownedMeal(userId: string, mealId: string) {
   const row = await one<Record<string, unknown>>(
     `select d.*, p.week_start from weekly_plan_dinners d
      join weekly_plans p on p.id = d.plan_id
      where d.id = $1 and d.user_id = $2`,
-    [dinnerId, userId],
+    [mealId, userId],
   );
-  if (!row) throw new HttpError(404, "That dinner is gone.");
+  if (!row) throw new HttpError(404, "That meal is gone.");
   return row;
 }
 
-export async function patchDinner(user: SessionUser, dinnerId: string, body: Record<string, unknown>, timezone?: string) {
-  const current = await ownedDinner(user.id, dinnerId);
+export async function patchMeal(user: SessionUser, mealId: string, body: Record<string, unknown>, timezone?: string) {
+  await ownedMeal(user.id, mealId);
   const plan = await getWeeklyPlan(user, timezone);
-  let recipeId = String(current.recipe_id);
-  if (body.recipeId != null && String(body.recipeId).trim()) {
-    const recipe = await readableCandidate(user, String(body.recipeId).trim());
-    if (plan.dinners.some((dinner) => dinner.id !== dinnerId && dinner.recipe.id === recipe.id)) {
-      throw new HttpError(400, "That dinner is already on this week's plan.");
-    }
-    recipeId = recipe.id;
-  }
-  let weekday: Weekday | null = isWeekday(current.weekday) ? current.weekday : null;
-  if ("weekday" in body) {
-    if (body.weekday == null || body.weekday === "" || body.weekday === "week") weekday = null;
-    else if (isWeekday(body.weekday)) weekday = body.weekday;
-    else throw new HttpError(400, "Pick a day of the week.");
-    if (weekday && plan.dinners.some((dinner) => dinner.id !== dinnerId && dinner.weekday === weekday)) {
-      throw new HttpError(400, "That night already has a dinner.");
-    }
-  }
-  let servings = current.servings == null ? null : asNum(current.servings);
-  if (body.servings != null && body.servings !== "") {
-    const next = Number(body.servings);
-    if (!Number.isFinite(next) || next < 1 || next > 50) throw new HttpError(400, "Servings should be between 1 and 50.");
-    servings = Math.round(next);
-  }
+  const current = plan.meals.find((meal) => meal.id === mealId);
+  if (!current) throw new HttpError(404, "That meal is gone.");
+  const input = await parseMealInput(user, body, current);
+  const recipeChanged = (current.recipe?.id ?? null) !== input.recipeId;
   await sql(
     `update weekly_plan_dinners
-     set recipe_id = $3, weekday = $4, servings = $5, cooked_at = case when recipe_id = $3 then cooked_at else null end,
-         cook_event_id = case when recipe_id = $3 then cook_event_id else null end
+     set recipe_id = $3, weekday = $4, servings = $5, meal_type = $6, custom_meal_type = $7,
+         custom_title = $8, note = $9,
+         cooked_at = case when $10 then null else cooked_at end,
+         cook_event_id = case when $10 then null else cook_event_id end
      where id = $1 and user_id = $2`,
-    [dinnerId, user.id, recipeId, weekday, servings],
+    [
+      mealId,
+      user.id,
+      input.recipeId,
+      input.weekday,
+      input.servings,
+      input.mealType,
+      input.customMealType,
+      input.customTitle,
+      input.note,
+      recipeChanged,
+    ],
   );
+  if (typeof body.cooked === "boolean") {
+    if (body.cooked) {
+      await sql(
+        `update weekly_plan_dinners set cooked_at = coalesce(cooked_at, now()) where id = $1 and user_id = $2`,
+        [mealId, user.id],
+      );
+    } else {
+      await sql(
+        `update weekly_plan_dinners set cooked_at = null, cook_event_id = null where id = $1 and user_id = $2`,
+        [mealId, user.id],
+      );
+    }
+  }
+  return getWeeklyPlan(user, timezone);
+}
+
+export async function patchDinner(user: SessionUser, dinnerId: string, body: Record<string, unknown>, timezone?: string) {
+  return patchMeal(user, dinnerId, body, timezone);
+}
+
+export async function removeMeal(user: SessionUser, mealId: string, timezone?: string) {
+  await ownedMeal(user.id, mealId);
+  await sql(`delete from weekly_plan_dinners where id = $1 and user_id = $2`, [mealId, user.id]);
   return getWeeklyPlan(user, timezone);
 }
 
 export async function removeDinner(user: SessionUser, dinnerId: string, timezone?: string) {
-  await ownedDinner(user.id, dinnerId);
-  await sql(`delete from weekly_plan_dinners where id = $1 and user_id = $2`, [dinnerId, user.id]);
-  return getWeeklyPlan(user, timezone);
+  return removeMeal(user, dinnerId, timezone);
 }
 
 export async function saveReminderPrefs(user: SessionUser, body: Record<string, unknown>, timezone?: string) {
@@ -333,14 +471,33 @@ export async function saveReminderPrefs(user: SessionUser, body: Record<string, 
   return getWeeklyPlan(user, zone);
 }
 
+async function addMealItemsToGrocery(user: SessionUser, meal: PlannedMeal) {
+  if (meal.recipe) {
+    const scale = meal.recipe.servings > 0 ? meal.servings / meal.recipe.servings : 1;
+    return addRecipeToGrocery(user, { recipeId: meal.recipe.id, slug: meal.recipe.slug, scale });
+  }
+  const list = await addManualGroceryItem(user, { name: meal.title });
+  return { ...list, added: 1, merged: 0, message: "Added 1 item" };
+}
+
+export async function addMealToGrocery(user: SessionUser, mealId: string, timezone?: string) {
+  const plan = await getWeeklyPlan(user, timezone);
+  const meal = plan.meals.find((item) => item.id === mealId);
+  if (!meal) throw new HttpError(404, "That meal is gone.");
+  const result = await addMealItemsToGrocery(user, meal);
+  return {
+    ...plan,
+    grocery: { added: result.added, merged: result.merged, message: result.message },
+  };
+}
+
 export async function addWeekToGrocery(user: SessionUser, timezone?: string) {
   const plan = await getWeeklyPlan(user, timezone);
-  if (!plan.dinners.length) throw new HttpError(400, "Pick a dinner before filling the grocery list.");
+  if (!plan.meals.length) throw new HttpError(400, "Add a meal before filling the grocery list.");
   let added = 0;
   let merged = 0;
-  for (const dinner of plan.dinners) {
-    const scale = dinner.recipe.servings > 0 ? dinner.servings / dinner.recipe.servings : 1;
-    const result = await addRecipeToGrocery(user, { recipeId: dinner.recipe.id, slug: dinner.recipe.slug, scale });
+  for (const meal of plan.meals) {
+    const result = await addMealItemsToGrocery(user, meal);
     added += result.added;
     merged += result.merged;
   }
@@ -353,74 +510,83 @@ export async function addWeekToGrocery(user: SessionUser, timezone?: string) {
 
 export async function markDinnerCooked(
   user: SessionUser,
-  input: { dinnerId?: string; recipeId?: string; cookEventId?: string | null },
+  input: { dinnerId?: string; mealId?: string; recipeId?: string; cookEventId?: string | null },
   timezone?: string,
 ) {
   const plan = await getWeeklyPlan(user, timezone);
-  const dinner = input.dinnerId
-    ? plan.dinners.find((item) => item.id === input.dinnerId)
-    : plan.dinners.find((item) => item.recipe.id === input.recipeId);
-  if (!dinner) return plan;
-  if (dinner.cooked) return plan;
+  const mealId = input.mealId || input.dinnerId;
+  const meal = mealId
+    ? plan.meals.find((item) => item.id === mealId)
+    : plan.meals.find((item) => item.recipe?.id === input.recipeId && !item.cooked) ??
+      plan.meals.find((item) => item.recipe?.id === input.recipeId);
+  if (!meal) return plan;
+  if (meal.cooked) return plan;
   await sql(
     `update weekly_plan_dinners
      set cooked_at = now(), cook_event_id = coalesce($3, cook_event_id)
      where id = $1 and user_id = $2 and cooked_at is null`,
-    [dinner.id, user.id, input.cookEventId ?? null],
+    [meal.id, user.id, input.cookEventId ?? null],
   );
   return getWeeklyPlan(user, timezone);
 }
+
+export const markMealCooked = markDinnerCooked;
 
 export async function markRecipeCookedThisWeek(userId: string, recipeId: string, cookEventId?: string | null) {
   const prefs = await reminderPrefs(userId);
   const today = dateKeyInZone(new Date(), prefs.timezone);
   const weekStart = weekStartSunday(today);
-  await sql(
-    `update weekly_plan_dinners d
-     set cooked_at = now(), cook_event_id = coalesce($4, d.cook_event_id)
-     from weekly_plans p
-     where d.plan_id = p.id
-       and d.user_id = $1
+  const row = await one<{ id: string }>(
+    `select d.id
+     from weekly_plan_dinners d
+     join weekly_plans p on p.id = d.plan_id
+     where d.user_id = $1
        and d.recipe_id = $2
        and d.cooked_at is null
-       and p.week_start = $3::date`,
-    [userId, recipeId, weekStart, cookEventId ?? null],
+       and p.week_start = $3::date
+     order by d.slot, d.created_at
+     limit 1`,
+    [userId, recipeId, weekStart],
+  );
+  if (!row) return;
+  await sql(
+    `update weekly_plan_dinners
+     set cooked_at = now(), cook_event_id = coalesce($2, cook_event_id)
+     where id = $1 and cooked_at is null`,
+    [row.id, cookEventId ?? null],
   );
 }
 
-export async function replaceWeekDinners(user: SessionUser, body: Record<string, unknown>, timezone?: string) {
-  const raw = Array.isArray(body.dinners) ? body.dinners : null;
-  if (!raw) throw new HttpError(400, "Send the dinners for this week.");
-  if (raw.length > 3) throw new HttpError(400, "Pick up to three dinners.");
+export async function replaceWeekMeals(user: SessionUser, body: Record<string, unknown>, timezone?: string) {
+  const raw = Array.isArray(body.meals) ? body.meals : Array.isArray(body.dinners) ? body.dinners : null;
+  if (!raw) throw new HttpError(400, "Send the meals for this week.");
   const plan = await getWeeklyPlan(user, timezone);
   const planId = await ensurePlan(user.id, plan.weekStart);
-  const seenRecipes = new Set<string>();
-  const seenDays = new Set<string>();
-  const prepared: { recipeId: string; weekday: Weekday | null; servings: number; slot: number }[] = [];
-  for (const [index, item] of raw.entries()) {
+  const prepared: MealInput[] = [];
+  for (const item of raw) {
     const row = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
-    const recipe = await readableCandidate(user, String(row.recipeId ?? "").trim());
-    if (seenRecipes.has(recipe.id)) throw new HttpError(400, "Each dinner can appear once this week.");
-    seenRecipes.add(recipe.id);
-    const weekday = row.weekday == null || row.weekday === "" || row.weekday === "week" ? null : row.weekday;
-    if (weekday != null && !isWeekday(weekday)) throw new HttpError(400, "Pick a day of the week.");
-    if (weekday) {
-      if (seenDays.has(weekday)) throw new HttpError(400, "That night already has a dinner.");
-      seenDays.add(weekday);
-    }
-    const servings = row.servings == null || row.servings === "" ? recipe.servings : Number(row.servings);
-    if (!Number.isFinite(servings) || servings < 1 || servings > 50) {
-      throw new HttpError(400, "Servings should be between 1 and 50.");
-    }
-    prepared.push({ recipeId: recipe.id, weekday, servings: Math.round(servings), slot: index + 1 });
+    prepared.push(await parseMealInput(user, { mealType: row.mealType ?? "dinner", ...row }));
   }
   await transaction(async (query) => {
     await query(`delete from weekly_plan_dinners where plan_id = $1 and user_id = $2`, [planId, user.id]);
-    for (const dinner of prepared) {
+    for (const [index, meal] of prepared.entries()) {
       await query(
-        `insert into weekly_plan_dinners (id, plan_id, user_id, recipe_id, slot, weekday, servings)
-         values ($1,$2,$3,$4,$5,$6,$7)`,
-        [crypto.randomUUID(), planId, user.id, dinner.recipeId, dinner.slot, dinner.weekday, dinner.servings],
+        `insert into weekly_plan_dinners
+          (id, plan_id, user_id, recipe_id, slot, weekday, servings, meal_type, custom_meal_type, custom_title, note)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+        [
+          crypto.randomUUID(),
+          planId,
+          user.id,
+          meal.recipeId,
+          index + 1,
+          meal.weekday,
+          meal.servings,
+          meal.mealType,
+          meal.customMealType,
+          meal.customTitle,
+          meal.note,
+        ],
       );
     }
     await query(`update weekly_plans set updated_at = now() where id = $1`, [planId]);
@@ -429,4 +595,8 @@ export async function replaceWeekDinners(user: SessionUser, body: Record<string,
     return saveReminderPrefs(user, body.reminders as Record<string, unknown>, timezone);
   }
   return getWeeklyPlan(user, timezone);
+}
+
+export async function replaceWeekDinners(user: SessionUser, body: Record<string, unknown>, timezone?: string) {
+  return replaceWeekMeals(user, body, timezone);
 }

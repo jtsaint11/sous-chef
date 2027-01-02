@@ -33,7 +33,7 @@ export function CookedItPrompt({
       const res = await fetch("/api/weekly-plan/cooked", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ recipeId, dinnerId, source: "private" }),
+        body: JSON.stringify({ recipeId, dinnerId, mealId: dinnerId, source: "private" }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
       if (!res.ok) {
